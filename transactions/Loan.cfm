@@ -458,13 +458,25 @@ limitations under the License.
 				}
 			}
 			var itemUpdateTimer = null;
-			/** scheduleItemUpdate refreshes the loan item sections once, a second after the last of a run of
-			 * changes made on another page, as each refresh makes six requests and parts are often added to a
-			 * loan in quick succession.
+			var itemUpdatePendingSince = null;
+			var itemUpdateLastRun = 0;
+			/** scheduleItemUpdate refreshes the loan item sections after changes made on another page: a second
+			 * after the last of a run of changes, but within two seconds of the first, so a long automated run does
+			 * not hold it back until the run ends, and no more than once in two seconds, as each refresh makes six
+			 * requests and changes slowed by a busy server can arrive more than a second apart.
 			 */
 			function scheduleItemUpdate() {
+				var now = Date.now();
+				if (itemUpdatePendingSince === null) {
+					itemUpdatePendingSince = now;
+				}
+				var delay = Math.max(0, itemUpdateLastRun + 2000 - now, Math.min(1000, itemUpdatePendingSince + 2000 - now));
 				clearTimeout(itemUpdateTimer);
-				itemUpdateTimer = setTimeout(doItemUpdate, 1000);
+				itemUpdateTimer = setTimeout(function () {
+					itemUpdatePendingSince = null;
+					itemUpdateLastRun = Date.now();
+					doItemUpdate();
+				}, delay);
 			}
 			function reloadLoanSummaryData(){ 
 				// reload dispositions of loan items
