@@ -690,16 +690,34 @@ limitations under the License.
 					if (message.data.source == "loan" && message.data.transaction_id == "#transaction_id#") { 
 						reloadSummary();
 					}
-					if (message.data.source == "addloanitems" && message.data.transaction_id == "#transaction_id#") { 
-						console.log("reloading item list and summary from addloanitems message");
+					if (message.data.source == "addloanitems" && message.data.transaction_id == "#transaction_id#") {
+						scheduleItemReload();
+					}
+					if (message.data.source == "reviewitems" && message.data.transaction_id == "#transaction_id#") {
+						scheduleItemReload();
+					}
+				}
+				var itemReloadTimer = null;
+				var itemReloadPendingSince = null;
+				var itemReloadLastRun = 0;
+				/** scheduleItemReload reloads the item list and summary after changes made on another page: a second
+				 * after the last of a run of changes, but within two seconds of the first, so a long automated run does
+				 * not hold it back until the run ends, and no more than once in two seconds, as changes slowed by a
+				 * busy server can arrive more than a second apart.
+				 */
+				function scheduleItemReload() {
+					var now = Date.now();
+					if (itemReloadPendingSince === null) {
+						itemReloadPendingSince = now;
+					}
+					var delay = Math.max(0, itemReloadLastRun + 2000 - now, Math.min(1000, itemReloadPendingSince + 2000 - now));
+					clearTimeout(itemReloadTimer);
+					itemReloadTimer = setTimeout(function () {
+						itemReloadPendingSince = null;
+						itemReloadLastRun = Date.now();
 						reloadDataNoBroadcast();
 						reloadSummary();
-					}
-					if (message.data.source == "reviewitems" && message.data.transaction_id == "#transaction_id#") { 
-						console.log("reloading item list and summary from reviewitems message");
-						reloadDataNoBroadcast();
-						reloadSummary();
-					}
+					}, delay);
 				}
 			</script>
 		</cfoutput>
