@@ -127,13 +127,6 @@ function findPart(partFld,part_name,collCde){
 	partpick=window.open(popurl,"","width=400,height=338, resizable,scrollbars");
 }
 
-function findPart_Atrribute(partFld2,attType,partName){
-    var url="/picks/findPart_Attribute.cfm";
-    var attType=attType.replace("%","_");
-    var popurl=url+"?attribute_type="+attType+"&part_name="+partName+"&partFld2="+partFld2;
-    attributepick=window.open(popurl,"","width=400,height=338, resizable,scrollbars");
-}
-
 function npPage(offset,rpp,tnid){
 	var stm = "/includes/taxonomy/specTaxMedia.cfm";
 	var v="?Result_Per_Page=" + rpp + "&offset=" + offset + "&taxon_name_id=" + tnid;
@@ -675,14 +668,6 @@ function gotAgentId (id) {
 	   	alert('Error: Agent selection failed. Try changing the value and leaving the field with TAB. The background should change to green when you have successfullly run the check routine.');
 		return false;
 	}
-}
-function chgCondition(collection_object_id) {
-	var collection_object_id;
-	helpWin=windowOpener("/picks/condition.cfm?collection_object_id="+collection_object_id,"conditionWin","width=800,height=338, resizable,scrollbars");
-}
-function chgPreserve(collection_object_id) {
-	var collection_object_id;
-	helpWin=windowOpener("/picks/preserve.cfm?collection_object_id="+collection_object_id,"conditionWin","width=800,height=338, resizable,scrollbars");
 }
 function getAgent(agentIdFld,agentNameFld,formName,agentNameString){
 	var url="/picks/findAgent.cfm";
