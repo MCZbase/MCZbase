@@ -1,5 +1,5 @@
 <cfinclude template="/includes/_frameHeader.cfm">
-<cfif not isDefined("action") OR action="nothing"><cfset action="entryPoint"></cfif>
+<cfif not isDefined("action") OR action EQ "nothing"><cfset action="entryPoint"></cfif>
 <div style="width:900px; padding: 1em; margin:0;">
 	<cfif #action# is "entryPoint">
 		<cfoutput>
@@ -44,7 +44,7 @@
 				<cfset i = 1>
 				<cfloop query="localityResults">
 					<cfif i MOD 2><cfset rclass="class='evenRow'"><cfelse><cfset rclass="class='oddRow'"></cfif>
-					<tr #rowClass#>
+					<tr #rclass#>
 						<td rowspan="3">
 							<font size="-2">
 								#higher_geog#
@@ -102,7 +102,7 @@
 							#island#
 						</td>
 					</tr>
-					<tr #rowClass#>
+					<tr #rclass#>
 						<td colspan="2">
 							<font size="-1">
 								#LatitudeString# / #LongitudeString# &plusmn; #max_error_distance# #max_error_units# <em><strong>Ref:</strong></em> #lat_long_ref_source#
