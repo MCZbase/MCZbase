@@ -853,14 +853,6 @@ function taxaPickOptional(taxonIdFld,taxonNameFld,formName,scientificName){
 	var popurl=url+"?keepValue=1&taxonIdFld="+taxonIdFld+"&taxonNameFld="+taxonNameFld+"&formName="+formName+"&scientific_name="+scientificName;
 	taxapick=window.open(popurl,"","width=400,height=338, resizable,scrollbars");
 }
-function addrPick(addrIdFld,addrFld,formName){
-	var url="/picks/AddrPick.cfm";
-	var addrIdFld;
-	var addrFld;
-	var formName;
-	var popurl=url+"?addrIdFld="+addrIdFld+"&addrFld="+addrFld+"&formName="+formName;
-	addrpick=window.open(popurl,"","width=400,height=338, resizable,scrollbars");
-}
 function LocalityPick(localityIdFld,speclocFld,formName,fireEvent){
 	var url="/picks/LocalityPick.cfm";
 	var localityIdFld;
