@@ -1,15 +1,24 @@
 <cfset pageTitle = "Append specimen remarks for Search Result">
 <cfinclude template="/shared/_header.cfm">
 
-<cfif not isDefined("result_id") OR len(result_id) EQ 0>
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.remark" default="">
+<cfparam name="form.multiplicity" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfif len(variables.result_id) EQ 0>
 	<cfthrow message = "No result_id provided for result set on which to add remarks.">
 </cfif>
-<cfif not isDefined("action") OR len(action) EQ 0>
-	<cfset action="entryPoint">
+<!--- the change is made only from the posted form --->
+<cfset variables.action = "entryPoint">
+<cfif form.action EQ "addRemark">
+	<cfset variables.action = "addRemark">
 </cfif>
 
 <!--------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<cfquery name="getItemCount" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT
@@ -18,7 +27,7 @@
 				user_search_table 
 				JOIN cataloged_item on user_search_table.collection_object_id = cataloged_item.collection_object_id
 			WHERE
-				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 		</cfquery>
 		<cfquery name="getItems" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT
@@ -40,7 +49,7 @@
 				JOIN geog_auth_rec on locality.geog_auth_rec_id = geog_auth_rec.geog_auth_rec_id
 				JOIN collection on cataloged_item.collection_id = collection.collection_id
 			WHERE
-				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 				and rownum < 1001
 			ORDER BY cataloged_item.collection_cde, cataloged_item.cat_num
 		</cfquery>
@@ -49,7 +58,7 @@
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$("##s_btn").prop("disabled",true);
 						$("##s_btn").addClass("disabled");
@@ -64,7 +73,7 @@
 						</h1>
 						<form name="addRemark" method="post" action="/specimens/changeQuerySpecimenRemark.cfm">
 							<input type="hidden" name="Action" value="addRemark">
-							<input type="hidden" name="result_id" value="#result_id#">
+							<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 							<div class="form-row mb-2">
 								<div class="col-12 pb-2">
 									<label for="remark" class="data-entry-label">Text to append to remarks.  (<span id="length_remark">0 characters, 4000 left</span>) </label>
@@ -140,7 +149,7 @@
 			
 	<!--------------------------------------------------------------------------------->
 	<cfcase value="addRemark">
-		<cfif not isDefined("remark") or len(remark) EQ 0>
+		<cfif len(form.remark) EQ 0>
 			<cfthrow message="No Remark specified, no update to make to specimens">
 		</cfif>
 		<!---
@@ -150,8 +159,9 @@
 			If many, then support one to many coll_object_remarks to one collection_object
          and write the remark into a new coll_object_remarks record.
 		--->
-		<cfif not isDefined("multiplicity") or len(multiplicity) EQ 0>
-			<cfset multiplicity = "one">
+		<cfset variables.multiplicity = "one">
+		<cfif form.multiplicity EQ "many">
+			<cfset variables.multiplicity = "many">
 		</cfif>
 		<cftransaction>
 			<cfquery name="getRecords" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getRecords_result">
@@ -159,10 +169,10 @@
 				FROM user_search_table
 					left join FLAT on user_search_table.collection_object_id = flat.collection_object_id
 				WHERE
-					user_search_table.result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					user_search_table.result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 			</cfquery>
 			<cfloop query="getRecords">
-				<cfif multiplicity EQ "many">
+				<cfif variables.multiplicity EQ "many">
 					<cfquery name="countDuplicates" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						SELECT
 							count(*) ct
@@ -170,7 +180,7 @@
 							coll_object_remark 
 						WHERE
 							collection_object_id = <cfqueryparam value="#getRecords.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
-							and coll_object_remarks = <cfqueryparam value="#remark#" cfsqltype="CF_SQL_VARCHAR">
+							and coll_object_remarks = <cfqueryparam value="#form.remark#" cfsqltype="CF_SQL_VARCHAR">
 					</cfquery>
 					<cfif countDuplicates.ct EQ 0> 
 						<cfquery name="addRemark" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="addRemark_result">
@@ -179,7 +189,7 @@
 								coll_object_remarks,
 								collection_object_id 
 							) values (
-								<cfqueryparam value="#remark#" cfsqltype="CF_SQL_VARCHAR">,
+								<cfqueryparam value="#form.remark#" cfsqltype="CF_SQL_VARCHAR">,
 								<cfqueryparam value="#getRecords.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
 							)
 						</cfquery>
@@ -192,7 +202,7 @@
 							coll_object_remark 
 						WHERE
 							collection_object_id = <cfqueryparam value="#getRecords.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
-							and coll_object_remarks like <cfqueryparam value="%#remark#%" cfsqltype="CF_SQL_VARCHAR">
+							and coll_object_remarks like <cfqueryparam value="%#form.remark#%" cfsqltype="CF_SQL_VARCHAR">
 					</cfquery>
 					<cfif countDuplicates.ct EQ 0> 
 						<cfquery name="remarksExist" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -209,7 +219,7 @@
 									coll_object_remarks,
 									collection_object_id 
 								) values (
-									<cfqueryparam value="#remark#" cfsqltype="CF_SQL_VARCHAR">,
+									<cfqueryparam value="#form.remark#" cfsqltype="CF_SQL_VARCHAR">,
 									<cfqueryparam value="#getRecords.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
 								)
 							</cfquery>
@@ -221,7 +231,7 @@
 								WHERE
 									collection_object_id = <cfqueryparam value="#getRecords.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
 							</cfquery>
-							<cfif len(checkLength.coll_object_remarks) + len(remark) GT 4000>
+							<cfif len(checkLength.coll_object_remarks) + len(form.remark) GT 4000>
 								<cfthrow message="Unable to append, length of collection object remarks would exceed 4000 for #guid# collection_object_id=[#getRecords.collection_object_id#]">
 							</cfif>
 							<cfif len(checkLength.coll_object_remarks) EQ 0>
@@ -229,7 +239,7 @@
 									UPDATE
 										coll_object_remark 
 									SET 
-										coll_object_remarks = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#remark#">
+										coll_object_remarks = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.remark#">
 									WHERE
 										collection_object_id = <cfqueryparam value="#getRecords.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
 								</cfquery>
@@ -238,7 +248,7 @@
 									UPDATE
 										coll_object_remark 
 									SET 
-										coll_object_remarks = coll_object_remarks || ' | ' || <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#remark#">
+										coll_object_remarks = coll_object_remarks || ' | ' || <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.remark#">
 									WHERE
 										collection_object_id = <cfqueryparam value="#getRecords.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
 								</cfquery>
@@ -252,7 +262,7 @@
 			<cftransaction action="commit">
 		</cftransaction>
 		
-		<cflocation url="/specimens/changeQuerySpecimenRemark.cfm?result_id=#encodeForURL(result_id)#" addtoken="false">
+		<cflocation url="/specimens/changeQuerySpecimenRemark.cfm?result_id=#encodeForURL(variables.result_id)#" addtoken="false">
 	</cfcase>
 
 </cfswitch>

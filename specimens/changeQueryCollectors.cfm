@@ -1,13 +1,23 @@
 <cfset pageTitle = "Change Collectors in Search Result">
 <cfinclude template="/shared/_header.cfm">
 
-<cfif not isDefined("result_id") OR len(result_id) EQ 0>
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.agent_id" default="">
+<cfparam name="form.collector_role" default="">
+<cfparam name="form.coll_order" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfif len(variables.result_id) EQ 0>
 	<cfthrow message = "No result_id provided for result set on which to change collectors.">
 </cfif>
-<cfif not isDefined("action") OR len(action) EQ 0>
-	<cfset action="entryPoint">
+<!--- changes are made only from the posted form --->
+<cfset variables.action = "entryPoint">
+<cfif listFind("insertColl,deleteColl", form.action) GT 0>
+	<cfset variables.action = form.action>
 </cfif>
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<cfoutput> 
 			<cfquery name="getItemCount" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -17,7 +27,7 @@
 					user_search_table 
 					JOIN cataloged_item on user_search_table.collection_object_id = cataloged_item.collection_object_id
 				WHERE
-					result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 			</cfquery>
 			<cfquery name="getItems" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				SELECT 
@@ -40,7 +50,7 @@
 					JOIN geog_auth_rec on locality.geog_auth_rec_id = geog_auth_rec.geog_auth_rec_id 
 					JOIN collection on cataloged_item.collection_id = collection.collection_id
 				WHERE 
-					result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 					and rownum < 1001
 				ORDER BY 
 					cataloged_item.collection_object_id
@@ -54,7 +64,7 @@
 					user_search_table 
 					JOIN collector on user_search_table.collection_object_id = collector.collection_object_id
 				WHERE 
-					result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 					AND collector.collector_role = 'c'
 				GROUP BY
 					collector.agent_id
@@ -70,7 +80,7 @@
 					user_search_table 
 					JOIN collector on user_search_table.collection_object_id = collector.collection_object_id
 				WHERE 
-					result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 					AND collector.collector_role = 'p'
 				GROUP BY
 					collector.agent_id
@@ -81,7 +91,7 @@
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$("##insert_button").prop("disabled",true);
 						$("##insert_button").addClass("disabled");
@@ -106,7 +116,7 @@
 						</div>
 						<div class="py-2">
 				  			<form name="tweakColls" method="post" action="/specimens/changeQueryCollectors.cfm">
-								<input type="hidden" name="result_id" value="#result_id#">
+								<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 								<input type="hidden" name="action" value="">
 								<div class="form-row mb-2">
 									<div class="col-12 col-md-4 col-lg-3">
@@ -224,16 +234,16 @@
 	</cfcase>
 	<!----------------------------------------------------------------------------------->
 	<cfcase value="insertColl">
-		<cfif NOT isDefined("agent_id") OR len(agent_id) EQ 0>
+		<cfif len(form.agent_id) EQ 0>
 			<cfthrow message = "No agent_id provided for collector/preparator to change.  Agent was not selected.">
 		</cfif>
 		<cfoutput>
 			<cftransaction>
 				<cfquery name="getObjects" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT collection_object_id FROM user_search_table
-					WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 				</cfquery>
-				<cfif coll_order is "first" and collector_role is 'c'>
+				<cfif form.coll_order is "first" and form.collector_role is 'c'>
 					<!--- increment existing collector order by 1 --->
 					<cfquery name="bumpAll" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						update 
@@ -244,7 +254,7 @@
 							collector_role='c' and
 							collection_object_id IN (
 								SELECT collection_object_id FROM user_search_table
-								WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+								WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 							)
 					</cfquery>
 					<!--- insert collectors at position 1 --->
@@ -257,13 +267,13 @@
 								coll_order
 							) values (
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#">,
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#">,
+								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#">,
 								'c',
 								1
 							)
 						</cfquery>				
 					</cfloop>
-				<cfelseif coll_order is "last" and collector_role is 'c'>
+				<cfelseif form.coll_order is "last" and form.collector_role is 'c'>
 					<cfloop query="getObjects">
 						<!--- find highest numbered collector for this cataloged item--->
 						<cfquery name="max" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -287,13 +297,13 @@
 								coll_order
 							) values (
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#">,
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#">,
+								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#">,
 								'c',
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#newM#">
 							)
 						</cfquery>
 					</cfloop>
-				<cfelseif coll_order is "first" and collector_role is 'p'>
+				<cfelseif form.coll_order is "first" and form.collector_role is 'p'>
 					<!--- increment existing preparator order by 1 --->
 					<cfquery name="bumpAll" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						update 
@@ -304,7 +314,7 @@
 							collector_role='p' and
 							collection_object_id IN (
 								SELECT collection_object_id FROM user_search_table
-								WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+								WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 							)
 					</cfquery>			
 					<cfloop query="getObjects">
@@ -328,13 +338,13 @@
 								coll_order
 							) values (
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#">,
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#">,
+								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#">,
 								'p',
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#newM#">
 							)
 						</cfquery>
 					</cfloop>
-				<cfelseif coll_order is "last" and collector_role is 'p'>
+				<cfelseif form.coll_order is "last" and form.collector_role is 'p'>
 					<cfloop query="getObjects">
 						<cfquery name="max" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 							SELECT max(coll_order) +1 m 
@@ -350,7 +360,7 @@
 								coll_order
 							) values (
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#">,
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#">,
+								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#">,
 								'p',
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#max.m#">
 							)
@@ -358,19 +368,19 @@
 					</cfloop>				
 				</cfif>
 			</cftransaction>
-			<cflocation url="/specimens/changeQueryCollectors.cfm?result_id=#result_id#">
+			<cflocation url="/specimens/changeQueryCollectors.cfm?result_id=#encodeForURL(variables.result_id)#" addtoken="false">
 		</cfoutput>
 	</cfcase>
 	<!----------------------------------------------------------------------------------->
 	<cfcase value="deleteColl">
-		<cfif NOT isDefined("agent_id") OR len(agent_id) EQ 0>
+		<cfif len(form.agent_id) EQ 0>
 			<cfthrow message = "No agent_id provided for collector/preparator to remove.   Agent was not selected.">
 		</cfif>
 		<cfoutput>
 			<cftransaction>
 				<cfquery name="getObjects" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT collection_object_id FROM user_search_table
-					WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 				</cfquery>
 				<cfloop query="getObjects">
 					<!--- find the coll_order position for the collector/preparator to be removed, positions above this will be decremented --->
@@ -382,8 +392,8 @@
 							collector 
 						where 
 							collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#"> and
-							agent_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#"> and
-							collector_role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collector_role#">
+							agent_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#"> and
+							collector_role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.collector_role#">
 					</cfquery>
 					<cfif max.collection_object_id gt 0>
 						<!--- remove the collector/preparator --->
@@ -392,8 +402,8 @@
 								collector 
 							where
 								collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#"> and
-								agent_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#"> and
-								collector_role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collector_role#">
+								agent_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#"> and
+								collector_role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.collector_role#">
 						</cfquery>
 						<!--- decrement the coll_order for collectors above the removed collector in order --->
 						<cfquery name="decrement" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -408,7 +418,7 @@
 					</cfif>
 				</cfloop>
 			</cftransaction>
-			<cflocation url="/specimens/changeQueryCollectors.cfm?result_id=#result_id#">
+			<cflocation url="/specimens/changeQueryCollectors.cfm?result_id=#encodeForURL(variables.result_id)#" addtoken="false">
 		</cfoutput>
 	</cfcase>
 </cfswitch>

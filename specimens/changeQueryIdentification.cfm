@@ -23,9 +23,31 @@ limitations under the License.
 
 <script type='text/javascript' src='/specimens/js/identification.js'></script>
 
-<cfif isDefined("result_id") and len(result_id) GT 0>
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="url.collection_object_id" default="">
+<cfparam name="form.collection_object_id" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.taxa_formula" default="">
+<cfparam name="form.user_identification" default="">
+<cfparam name="form.taxona" default="">
+<cfparam name="form.taxonb" default="">
+<cfparam name="form.taxona_id" default="">
+<cfparam name="form.taxonb_id" default="">
+<cfparam name="form.made_date" default="">
+<cfparam name="form.nature_of_id" default="">
+<cfparam name="form.identification_remarks" default="">
+<cfparam name="form.newIdById" default="">
+<cfparam name="form.newIdById_two" default="">
+<cfparam name="form.newIdById_three" default="">
+<cfparam name="form.publication_id" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfset variables.collection_object_id = form.collection_object_id>
+<cfif len(variables.collection_object_id) EQ 0><cfset variables.collection_object_id = url.collection_object_id></cfif>
+<cfif len(variables.result_id) GT 0>
 	<cfset mode="result_id">
-<cfelseif isDefined("collection_object_id") and len(collection_object_id) GT 0>
+<cfelseif len(variables.collection_object_id) GT 0>
 	<cfset mode="collection_object_id">
 <cfelse>
 	<cfthrow message="No specimens identified (by either collection_object_id or result_id) to add identifications to.">
@@ -34,22 +56,22 @@ limitations under the License.
 
 <main class="container-fluid" id="content">
 	<!----------------------------------------------------------------------------------->
-	<cfif isDefined("action") AND #action# is "createManyNew">
+	<cfif form.action EQ "createManyNew">
 		<cfoutput>
-			<cfif taxa_formula is "A {string}">
+			<cfif form.taxa_formula is "A {string}">
 				<!--- unused special case handling --->
-				<cfset scientific_name = user_identification>
-			<cfelseif taxa_formula is "A">
-				<cfset scientific_name = taxona>
-			<cfelseif Find("B",taxa_formula) GT 0>
-				<cfif Find("A",taxa_formula) LT Find("B",taxa_formula)>
-					<cfset scientific_name = Replace(taxa_formula,"B",taxonb, "one")>
-					<cfset scientific_name = Replace(scientific_name,"A",taxona,"one")>
+				<cfset scientific_name = form.user_identification>
+			<cfelseif form.taxa_formula is "A">
+				<cfset scientific_name = form.taxona>
+			<cfelseif Find("B",form.taxa_formula) GT 0>
+				<cfif Find("A",form.taxa_formula) LT Find("B",form.taxa_formula)>
+					<cfset scientific_name = Replace(form.taxa_formula,"B",form.taxonb, "one")>
+					<cfset scientific_name = Replace(scientific_name,"A",form.taxona,"one")>
 				<cfelse>
 					<cfthrow message="The taxa formula you entered isn&apos;t handled yet! Please submit a bug report.">
 				</cfif>
 			<cfelse>
-				<cfset scientific_name = Replace(taxa_formula,"A",taxona, "one")>
+				<cfset scientific_name = Replace(form.taxa_formula,"A",form.taxona, "one")>
 			</cfif>
 			<cfset success=false>
 			<cfset errorMessage ="">
@@ -67,10 +89,10 @@ limitations under the License.
 									SELECT collection_object_id 
 									FROM user_search_table 
 									WHERE
-										result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+										result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 									)
 							<cfelse>
-								cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+								cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 							</cfif>
 					</cfquery>
 					<cfloop query="specimenList">
@@ -83,34 +105,34 @@ limitations under the License.
 							INSERT INTO identification (
 								IDENTIFICATION_ID,
 								COLLECTION_OBJECT_ID
-								<cfif len(MADE_DATE) gt 0>
+								<cfif len(form.made_date) gt 0>
 									,MADE_DATE
 								</cfif>
 								,NATURE_OF_ID
 								 ,ACCEPTED_ID_FG
-								 <cfif len(#IDENTIFICATION_REMARKS#) gt 0>
+								 <cfif len(form.identification_remarks) gt 0>
 									,IDENTIFICATION_REMARKS
 								</cfif>
 								,taxa_formula
 								,scientific_name
-								<cfif isDefined("publication_id") and len(publication_id) GT 0>
+								<cfif len(form.publication_id) GT 0>
 									,publication_id
 								</cfif>
 							) VALUES (
 								sq_identification_id.nextval,
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#specimenList.collection_object_id#">
-								<cfif len(#MADE_DATE#) gt 0>
-									,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#MADE_DATE#">
+								<cfif len(form.made_date) gt 0>
+									,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.made_date#">
 								</cfif>
-								,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#NATURE_OF_ID#">
+								,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.nature_of_id#">
 								,1
-								<cfif len(#IDENTIFICATION_REMARKS#) gt 0>
-									,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#IDENTIFICATION_REMARKS#">
+								<cfif len(form.identification_remarks) gt 0>
+									,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.identification_remarks#">
 								</cfif>
-								,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#taxa_formula#">
+								,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.taxa_formula#">
 								,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#scientific_name#">
-								<cfif isDefined("publication_id") and len(publication_id) GT 0>
-									,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#publication_id#">
+								<cfif len(form.publication_id) GT 0>
+									,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.publication_id#">
 								</cfif>
 							)
 						</cfquery>
@@ -121,11 +143,11 @@ limitations under the License.
 								identifier_order)
 							values (
 								sq_identification_id.currval,
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#newIdById#">,
+								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.newIdById#">,
 								1
 								)
 						</cfquery>
-						<cfif len(#newIdById_two#) gt 0>
+						<cfif len(form.newIdById_two) gt 0>
 							<cfquery name="newIdAgent" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 								insert into identification_agent (
 									identification_id,
@@ -133,12 +155,12 @@ limitations under the License.
 									identifier_order)
 								values (
 									sq_identification_id.currval,
-									<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#newIdById_two#">,
+									<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.newIdById_two#">,
 									2
 									)
 							</cfquery>
 						</cfif>
-						<cfif len(#newIdById_three#) gt 0>
+						<cfif len(form.newIdById_three) gt 0>
 							<cfquery name="newIdAgent" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 								insert into identification_agent (
 									identification_id,
@@ -146,7 +168,7 @@ limitations under the License.
 									identifier_order)
 								values (
 									sq_identification_id.currval,
-									<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#newIdById_three#">,
+									<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.newIdById_three#">,
 									3
 									)
 							</cfquery>
@@ -158,10 +180,10 @@ limitations under the License.
 								variable)
 							VALUES (
 								sq_identification_id.currval,
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#taxona_id#">,
+								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.taxona_id#">,
 								'A')
 						</cfquery>
-						<cfif #taxa_formula# contains "B">
+						<cfif form.taxa_formula contains "B">
 							<cfquery name="newId3" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 								INSERT INTO identification_taxonomy (
 									identification_id,
@@ -169,7 +191,7 @@ limitations under the License.
 									variable)
 								VALUES (
 									sq_identification_id.currval,
-									<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#taxonb_id#">,
+									<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.taxonb_id#">,
 									'B')
 							</cfquery>
 						</cfif>
@@ -203,7 +225,7 @@ limitations under the License.
 						<h2 class="h2" id="resultHead">Added new current identification to these specimens.</h2> 
 					<cfelse>
 						<h2 class="h2" id="resultHead">Error: Unable to add identification to these specimens.</h2> 
-						<div>#errorMessage#</div>
+						<div>#encodeForHtml(errorMessage)#</div>
 					</cfif>
 				</div>
 			</section>
@@ -225,7 +247,7 @@ limitations under the License.
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$("##s_btn").prop("disabled",true);
 						$("##s_btn").addClass("disabled");
@@ -237,9 +259,9 @@ limitations under the License.
 				<form name="newID" method="post" action="/specimens/changeQueryIdentification.cfm">
 					<input type="hidden" name="Action" value="createManyNew">
 					<cfif mode EQ "result_id">
-						<input type="hidden" name="result_id" value="#result_id#" >
+						<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#" >
 					<cfelse>
-						<input type="hidden" name="collection_object_id" value="#collection_object_id#" >
+						<input type="hidden" name="collection_object_id" value="#encodeForHtmlAttribute(variables.collection_object_id)#" >
 					</cfif>
 					<div class="form-row mb-2">
 						<div class="col-12 col-md-2">
@@ -247,13 +269,13 @@ limitations under the License.
 								ID Formula: 
 								<a href="/vocabularies/ControlledVocabulary.cfm?table=CTTAXA_FORMULA" target="_blank"><i class="fas fa-info-circle" aria-label="help link to controlled vocabulariy for taxon formula"></i></a>
 							</label>
-							<cfif not isdefined("taxa_formula")>
-								<cfset taxa_formula='A'>
+							<cfset thisForm = "A">
+							<cfif len(form.taxa_formula) GT 0>
+								<cfset thisForm = form.taxa_formula>
 							</cfif>
-							<cfset thisForm = "#taxa_formula#">
 							<select name="taxa_formula" id="taxa_formula" size="1" class="data-entry-select reqdClr" onchange="newIdFormula(this.value);">
 								<cfloop query="ctFormula">
-									<option <cfif #thisForm# is "#ctFormula.taxa_formula#"> selected </cfif>value="#ctFormula.taxa_formula#">#taxa_formula#</option>
+									<option <cfif #thisForm# is "#ctFormula.taxa_formula#"> selected </cfif>value="#ctFormula.taxa_formula#">#ctFormula.taxa_formula#</option>
 								</cfloop>
 							</select>
 						</div>
@@ -426,10 +448,10 @@ limitations under the License.
 							SELECT collection_object_id 
 							FROM user_search_table 
 							WHERE
-								result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+								result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 							)
 					<cfelse>
-						AND cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+						AND cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 					</cfif>
 				ORDER BY
 					collection_object_id
@@ -457,9 +479,9 @@ limitations under the License.
 							<tr>
 								<td><a href="/guid/MCZ:#collection_cde#:#cat_num#" target="_blank">MCZ:#collection_cde#:#cat_num#</a></td>
 								<td>#CustomID#</td>
-								<td><i>#Scientific_Name#</i></td>
+								<td><i>#specimenList.scientific_name#</i></td>
 								<td>#determiners#</td>
-								<td>#made_date# (#nature_of_id#)</td>
+								<td>#specimenList.made_date# (#specimenList.nature_of_id#)</td>
 								<td>#Country#</td>
 								<td>#State_Prov#</td>
 								<td>#county#</td>
