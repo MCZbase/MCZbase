@@ -684,14 +684,13 @@ function chgPreserve(collection_object_id) {
 	var collection_object_id;
 	helpWin=windowOpener("/picks/preserve.cfm?collection_object_id="+collection_object_id,"conditionWin","width=800,height=338, resizable,scrollbars");
 }
-function getAgent(agentIdFld,agentNameFld,formName,agentNameString,allowCreation){
+function getAgent(agentIdFld,agentNameFld,formName,agentNameString){
 	var url="/picks/findAgent.cfm";
 	var agentIdFld;
 	var agentNameFld;
 	var formName;
 	var agentNameString;
-	var allowCreation;
-	var oawin=url+"?agentIdFld="+agentIdFld+"&agentNameFld="+agentNameFld+"&formName="+formName+"&agent_name="+agentNameString+"&allowCreation="+allowCreation;
+	var oawin=url+"?agentIdFld="+agentIdFld+"&agentNameFld="+agentNameFld+"&formName="+formName+"&agent_name="+agentNameString;
 	agentpickwin=window.open(oawin,"","width=400,height=338, resizable,scrollbars");
 }
 /** Bind a paired hidden id and text name control into a project picker, for use by the
