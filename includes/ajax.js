@@ -127,13 +127,6 @@ function findPart(partFld,part_name,collCde){
 	partpick=window.open(popurl,"","width=400,height=338, resizable,scrollbars");
 }
 
-function findPart_Atrribute(partFld2,attType,partName){
-    var url="/picks/findPart_Attribute.cfm";
-    var attType=attType.replace("%","_");
-    var popurl=url+"?attribute_type="+attType+"&part_name="+partName+"&partFld2="+partFld2;
-    attributepick=window.open(popurl,"","width=400,height=338, resizable,scrollbars");
-}
-
 function npPage(offset,rpp,tnid){
 	var stm = "/includes/taxonomy/specTaxMedia.cfm";
 	var v="?Result_Per_Page=" + rpp + "&offset=" + offset + "&taxon_name_id=" + tnid;
@@ -676,22 +669,13 @@ function gotAgentId (id) {
 		return false;
 	}
 }
-function chgCondition(collection_object_id) {
-	var collection_object_id;
-	helpWin=windowOpener("/picks/condition.cfm?collection_object_id="+collection_object_id,"conditionWin","width=800,height=338, resizable,scrollbars");
-}
-function chgPreserve(collection_object_id) {
-	var collection_object_id;
-	helpWin=windowOpener("/picks/preserve.cfm?collection_object_id="+collection_object_id,"conditionWin","width=800,height=338, resizable,scrollbars");
-}
-function getAgent(agentIdFld,agentNameFld,formName,agentNameString,allowCreation){
+function getAgent(agentIdFld,agentNameFld,formName,agentNameString){
 	var url="/picks/findAgent.cfm";
 	var agentIdFld;
 	var agentNameFld;
 	var formName;
 	var agentNameString;
-	var allowCreation;
-	var oawin=url+"?agentIdFld="+agentIdFld+"&agentNameFld="+agentNameFld+"&formName="+formName+"&agent_name="+agentNameString+"&allowCreation="+allowCreation;
+	var oawin=url+"?agentIdFld="+agentIdFld+"&agentNameFld="+agentNameFld+"&formName="+formName+"&agent_name="+agentNameString;
 	agentpickwin=window.open(oawin,"","width=400,height=338, resizable,scrollbars");
 }
 /** Bind a paired hidden id and text name control into a project picker, for use by the
@@ -852,14 +836,6 @@ function taxaPickOptional(taxonIdFld,taxonNameFld,formName,scientificName){
 	var scientificName;
 	var popurl=url+"?keepValue=1&taxonIdFld="+taxonIdFld+"&taxonNameFld="+taxonNameFld+"&formName="+formName+"&scientific_name="+scientificName;
 	taxapick=window.open(popurl,"","width=400,height=338, resizable,scrollbars");
-}
-function addrPick(addrIdFld,addrFld,formName){
-	var url="/picks/AddrPick.cfm";
-	var addrIdFld;
-	var addrFld;
-	var formName;
-	var popurl=url+"?addrIdFld="+addrIdFld+"&addrFld="+addrFld+"&formName="+formName;
-	addrpick=window.open(popurl,"","width=400,height=338, resizable,scrollbars");
 }
 function LocalityPick(localityIdFld,speclocFld,formName,fireEvent){
 	var url="/picks/LocalityPick.cfm";

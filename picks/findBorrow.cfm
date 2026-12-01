@@ -8,7 +8,7 @@
 <cfparam name="form.action" default="">
 <cfparam name="form.collection_id" default="">
 <cfparam name="form.borrow_number" default="">
-<cfset variables.action = "nothing">
+<cfset variables.action = "entryPoint">
 <cfif form.action EQ "srch">
 	<cfset variables.action = "srch">
 </cfif>
@@ -40,7 +40,7 @@
 			self.close();
 		}
 	</script>
-	<cfif variables.action EQ "nothing">
+	<cfif variables.action EQ "entryPoint">
 		<cfquery name="ctcollection" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select collection_id,collection from collection order by collection
 		</cfquery>

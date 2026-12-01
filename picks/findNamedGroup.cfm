@@ -7,7 +7,7 @@
 <cfparam name="form.formName" default="">
 <cfparam name="form.action" default="">
 <cfparam name="form.collection_name" default="">
-<cfset variables.action = "nothing">
+<cfset variables.action = "entryPoint">
 <cfif form.action EQ "srch">
 	<cfset variables.action = "srch">
 </cfif>
@@ -39,7 +39,7 @@
 			self.close();
 		}
 	</script>
-	<cfif variables.action EQ "nothing">
+	<cfif variables.action EQ "entryPoint">
 		<form name="searchForNamedCollection" action="findNamedGroup.cfm" method="post">
 			<input type="hidden" name="action" value="srch">
 			<input type="hidden" name="NameFld" value="#encodeForHtmlAttribute(variables.NameFld)#">
