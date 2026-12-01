@@ -27,6 +27,50 @@
 			$('#commentiframe').attr('src', guts);
 		}
 		
+		/** Check the edit media form's relationship and label rows before it is posted: a relationship
+		 * needs a picked related record unless it is set to delete, and a label needs a value.  New rows
+		 * left blank or set to delete are fine, the save skips them.
+		 * @param form the edit media form.
+		 * @param feedbackId the id of the element in which to list the rows to fix.
+		 * @return true if the form may be posted.
+		 */
+		function checkMediaEdits(form, feedbackId) {
+			var problems = [];
+			var firstProblem = null;
+			$(form).find('.reqdClr').removeClass('reqdClr');
+			var relationCount = parseInt($(form).find('[name="number_of_relations"]').val());
+			for (var n = 1; n <= relationCount; n++) {
+				var relationship = $('#relationship__' + n).val() || '';
+				if (relationship != '' && relationship != 'delete' && $('#related_id__' + n).val() == '') {
+					var relatedValue = $('#related_value__' + n);
+					relatedValue.addClass('reqdClr');
+					problems.push('Relationship ' + n + ' (' + relationship + '): pick the related record, or set it to delete.');
+					if (firstProblem == null) { firstProblem = $('#relationship__' + n); }
+				}
+			}
+			var labelCount = parseInt($(form).find('[name="number_of_labels"]').val());
+			for (var n = 1; n <= labelCount; n++) {
+				var label = $('#label__' + n).val() || '';
+				var labelValue = $('#label_value__' + n);
+				if (label != '' && label != 'delete' && $.trim(labelValue.val()) == '') {
+					labelValue.addClass('reqdClr');
+					problems.push('Label ' + n + ' (' + label + '): enter a value, or set it to delete.');
+					if (firstProblem == null) { firstProblem = labelValue; }
+				}
+			}
+			var feedback = $('#' + feedbackId);
+			feedback.empty();
+			if (problems.length == 0) {
+				return true;
+			}
+			feedback.append($('<p>').text('Not saved. Fix these and save again:'));
+			var list = $('<ul>');
+			$.each(problems, function(i, problem) { list.append($('<li>').text(problem)); });
+			feedback.append(list);
+			firstProblem.focus();
+			return false;
+		}
+
 		function popupDefine() {
 	    	window.open("/info/mediaDocumentation.cfm", "_blank", "toolbar=no,scrollbars=yes,resizable=no,menubar=no,top=70,left=580,width=860,height=650");
 		}
@@ -83,12 +127,14 @@
       </cfcatch>
       </cftry>
       <cfif thisRelatedId EQ '' AND thisRelationship NEQ "delete"><cfset failure=1></cfif>
-      <cfif failure EQ 0>
-      <cfif isdefined("media_relations_id__#n#")>
-        <cfset thisRelationID=#evaluate("media_relations_id__" & n)#>
-        <cfelse>
+      <cfif structKeyExists(form, "media_relations_id__#n#")>
+        <cfset thisRelationID = form["media_relations_id__#n#"]>
+      <cfelse>
         <cfset thisRelationID=-1>
+        <!--- a relationship added on the page, then left blank or set to delete, is not saved --->
+        <cfif thisRelationship EQ "" OR thisRelationship EQ "delete"><cfset failure=1></cfif>
       </cfif>
+      <cfif failure EQ 0>
       <cfif thisRelationID is -1>
         <cfquery name="makeRelation" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				insert into media_relations (
@@ -125,10 +171,13 @@
         <cfset thisLabelID=-1>
       </cfif>
       <cfif thisLabelID is -1>
-        <cfquery name="makeLabel" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
+        <!--- a label added on the page, then left blank or set to delete, is not saved --->
+        <cfif thisLabel NEQ "" AND thisLabel NEQ "delete" AND len(trim(thisLabelValue)) GT 0>
+          <cfquery name="makeLabel" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				insert into media_labels (media_id,media_label,label_value)
 				values (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabel#">,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabelValue#">)
 			</cfquery>
+        </cfif>
         <cfelse>
         <cfif #thisLabel# is "delete">
           <cfquery name="upRelation" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -201,7 +250,7 @@
 			</h2>
 
     <a href="/TAG.cfm?media_id=#media_id#">edit #tag.c# TAGs</a> ~ <a href="/showTAG.cfm?media_id=#media_id#">View #tag.c# TAGs</a> ~ <a href="/media/#media_id#">Detail Page</a>
-    <form name="editMedia" method="post" action="media.cfm">
+    <form name="editMedia" method="post" action="media.cfm" onsubmit="return checkMediaEdits(this, 'mediaEditFeedback');">
       <input type="hidden" name="action" value="saveEdit">
       <input type="hidden" id="number_of_relations" name="number_of_relations" value="#relns.recordcount#">
       <input type="hidden" id="number_of_labels" name="number_of_labels" value="#labels.recordcount#">
@@ -355,10 +404,11 @@
         <span class="infoLink" id="addLabel" onclick="addLabel(#i#)">Add Label</span> </div>
       <br>
       <input type="submit" 
-				value="Save Edits" 
+				value="Save Edits"
 				class="insBtn"
-				onmouseover="this.className='insBtn btnhov'" 
+				onmouseover="this.className='insBtn btnhov'"
 				onmouseout="this.className='insBtn'">
+      <output id="mediaEditFeedback" class="red"></output>
     </form>
 
 			<cfif media.auto_host EQ "mczbase.mcz.harvard.edu">

@@ -447,15 +447,36 @@ limitations under the License.
 			function loanModifiedHere() { 
 				bc.postMessage({"source":"loan","transaction_id":"#transaction_id#"});
 			}
-			bc.onmessage = function (message) { 
+			bc.onmessage = function (message) {
 				console.log(message);
-				if (message.data.source == "addloanitems" && message.data.transaction_id == "#transaction_id#") { 
-					doItemUpdate();
+				if (message.data.source == "addloanitems" && message.data.transaction_id == "#transaction_id#") {
+					scheduleItemUpdate();
 					// TODO: check if loan state has changed from open (in form) to open partially returned (in loan record), and change selection
 				}
-				if (message.data.source == "reviewitems" && message.data.transaction_id == "#transaction_id#") { 
-					doItemUpdate();
+				if (message.data.source == "reviewitems" && message.data.transaction_id == "#transaction_id#") {
+					scheduleItemUpdate();
 				}
+			}
+			var itemUpdateTimer = null;
+			var itemUpdatePendingSince = null;
+			var itemUpdateLastRun = 0;
+			/** scheduleItemUpdate refreshes the loan item sections after changes made on another page: a second
+			 * after the last of a run of changes, but within two seconds of the first, so a long automated run does
+			 * not hold it back until the run ends, and no more than once in two seconds, as each refresh makes six
+			 * requests and changes slowed by a busy server can arrive more than a second apart.
+			 */
+			function scheduleItemUpdate() {
+				var now = Date.now();
+				if (itemUpdatePendingSince === null) {
+					itemUpdatePendingSince = now;
+				}
+				var delay = Math.max(0, itemUpdateLastRun + 2000 - now, Math.min(1000, itemUpdatePendingSince + 2000 - now));
+				clearTimeout(itemUpdateTimer);
+				itemUpdateTimer = setTimeout(function () {
+					itemUpdatePendingSince = null;
+					itemUpdateLastRun = Date.now();
+					doItemUpdate();
+				}, delay);
 			}
 			function reloadLoanSummaryData(){ 
 				// reload dispositions of loan items
