@@ -9,7 +9,7 @@
 <cfparam name="url.fireEvent" default="">
 <cfparam name="form.fireEvent" default="">
 <cfparam name="form.action" default="">
-<cfset variables.action = "nothing">
+<cfset variables.action = "entryPoint">
 <cfif form.action EQ "findLocality">
 	<cfset variables.action = "findLocality">
 </cfif>
@@ -43,7 +43,7 @@
 		}
 	</script>
 </cfoutput>
-<cfif variables.action EQ "nothing">
+<cfif variables.action EQ "entryPoint">
 	<cfoutput>
 		<cfset showLocality=1>
 		<form name="getLoc" method="post" action="LocalityPick.cfm">
