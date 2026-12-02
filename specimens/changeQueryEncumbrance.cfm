@@ -62,7 +62,7 @@
 							<a class="btn btn-xs btn-primary" target="_blank" href="/encumbrances/Encumbrance.cfm?action=new">Create New Encumbrance</a>
 						</cfif>
 					</h1>
-					<form name="changeEncumbrance" method="post" action="/specimens/changeQueryEncumbrance.cfm">
+					<form name="changeEncumbrance" method="post" action="/specimens/changeQueryEncumbrance.cfm" onsubmit="return checkPickFields([ { name: 'encumbrance', id: 'encumbrance_id', label: 'Encumbrance', required: true } ], 'changeEncumbranceFeedback');">
 						<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 						<div class="form-row mb-2">
 							<div class="col-12 col-md-8 pb-2">
@@ -86,6 +86,7 @@
 							<div class="col-12 col-md-4 col-lg-4 mb-2 mb-md-0">
 								<div class="data-entry-label">&nbsp;</div>
 								<input type="submit" id="s_btn" value="Change" class="btn btn-xs btn-warning">
+								<output id="changeEncumbranceFeedback" class="d-block text-danger mt-1"></output>
 							</div>
 						</div>
 					</form>

@@ -109,7 +109,7 @@
 								Move all the catloged items listed below (#getItems.recordcount#) to accession:
 							</cfif>
 						</h1>
-						<form name="addItems" method="post" action="/specimens/changeQueryAccession.cfm">
+						<form name="addItems" method="post" action="/specimens/changeQueryAccession.cfm" onsubmit="return checkPickFields([ { name: 'accn_number', id: 'trans_id', label: 'Accession', required: true } ], 'addItemsFeedback');">
 							<input type="hidden" name="Action" value="addItems">
 							<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 							<div class="form-row mb-2">
@@ -139,6 +139,7 @@
 								<div class="col-12 col-md-4 col-lg-4 mb-2 mb-md-0">
 									<div class="data-entry-label">&nbsp;</div>
 									<input type="submit" id="s_btn" value="Change Accession" class="btn btn-xs btn-warning">
+									<output id="addItemsFeedback" class="d-block text-danger mt-1"></output>
 								</div>
 							</div>
 						</form>
