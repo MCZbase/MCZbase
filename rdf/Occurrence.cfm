@@ -455,15 +455,15 @@ limitations under the License.
    <dwc:formation>#xmlFormat(formation)#</dwc:formation>
    <dwc:member>#xmlFormat(member)#</dwc:member>
    <dwc:bed>#xmlFormat(bed)#</dwc:bed>
-   <dwc:lithostratigraphicterms>#xmlFormat(lithostratigraphicterms)#</dwc:lithostratigraphicterms>
-   <dwc:earliesteraorlowesterathem>#xmlFormat(earliesteraorlowesterathem)#</dwc:earliesteraorlowesterathem>
-   <dwc:latesteraorhighesterathem>#xmlFormat(latesteraorhighesterathem)#</dwc:latesteraorhighesterathem>
-   <dwc:earliestperiodorlowestsystem>#xmlFormat(earliestperiodorlowestsystem)#</dwc:earliestperiodorlowestsystem>
-   <dwc:latestperiodorhighestsystem>#xmlFormat(latestperiodorhighestsystem)#</dwc:latestperiodorhighestsystem>
-   <dwc:earliestepochorlowestseries>#xmlFormat(earliestepochorlowestseries)#</dwc:earliestepochorlowestseries>
-   <dwc:latestepochorhighestseries>#xmlFormat(latestepochorhighestseries)#</dwc:latestepochorhighestseries>
-   <dwc:earliestageorloweststage>#xmlFormat(earliestageorloweststage)#</dwc:earliestageorloweststage>
-   <dwc:latestageorhigheststage>#xmlFormat(latestageorhigheststage)#</dwc:latestageorhigheststage>
+   <dwc:lithostratigraphicTerms>#xmlFormat(lithostratigraphicterms)#</dwc:lithostratigraphicTerms>
+   <dwc:earliestEraOrLowestErathem>#xmlFormat(earliesteraorlowesterathem)#</dwc:earliestEraOrLowestErathem>
+   <dwc:latestEraOrHighestErathem>#xmlFormat(latesteraorhighesterathem)#</dwc:latestEraOrHighestErathem>
+   <dwc:earliestPeriodOrLowestSystem>#xmlFormat(earliestperiodorlowestsystem)#</dwc:earliestPeriodOrLowestSystem>
+   <dwc:latestPeriodOrHighestSystem>#xmlFormat(latestperiodorhighestsystem)#</dwc:latestPeriodOrHighestSystem>
+   <dwc:earliestEpochOrLowestSeries>#xmlFormat(earliestepochorlowestseries)#</dwc:earliestEpochOrLowestSeries>
+   <dwc:latestEpochOrHighestSeries>#xmlFormat(latestepochorhighestseries)#</dwc:latestEpochOrHighestSeries>
+   <dwc:earliestAgeOrLowestStage>#xmlFormat(earliestageorloweststage)#</dwc:earliestAgeOrLowestStage>
+   <dwc:latestAgeOrHighestStage>#xmlFormat(latestageorhigheststage)#</dwc:latestAgeOrHighestStage>
 </cfif>
 <cfif parts.recordcount GT 0><cfloop query="parts">
 	<dwciri:materialSampleID rdf:resource="#xmlFormat(parts.materialSampleID)#"/>
@@ -525,15 +525,15 @@ limitations under the License.
    dwc:formation "#variables.rdfEscape.escapeForTurtle(formation)#";
    dwc:member "#variables.rdfEscape.escapeForTurtle(member)#";
    dwc:bed "#variables.rdfEscape.escapeForTurtle(bed)#";
-   dwc:lithostratigraphicterms "#variables.rdfEscape.escapeForTurtle(lithostratigraphicterms)#";
-   dwc:earliesteraorlowesterathem "#variables.rdfEscape.escapeForTurtle(earliesteraorlowesterathem)#";
-   dwc:latesteraorhighesterathem "#variables.rdfEscape.escapeForTurtle(latesteraorhighesterathem)#";
-   dwc:earliestperiodorlowestsystem "#variables.rdfEscape.escapeForTurtle(earliestperiodorlowestsystem)#";
-   dwc:latestperiodorhighestsystem "#variables.rdfEscape.escapeForTurtle(latestperiodorhighestsystem)#";
-   dwc:earliestepochorlowestseries "#variables.rdfEscape.escapeForTurtle(earliestepochorlowestseries)#";
-   dwc:latestepochorhighestseries "#variables.rdfEscape.escapeForTurtle(latestepochorhighestseries)#";
-   dwc:earliestageorloweststage "#variables.rdfEscape.escapeForTurtle(earliestageorloweststage)#";
-   dwc:latestageorhigheststage "#variables.rdfEscape.escapeForTurtle(latestageorhigheststage)#";
+   dwc:lithostratigraphicTerms "#variables.rdfEscape.escapeForTurtle(lithostratigraphicterms)#";
+   dwc:earliestEraOrLowestErathem "#variables.rdfEscape.escapeForTurtle(earliesteraorlowesterathem)#";
+   dwc:latestEraOrHighestErathem "#variables.rdfEscape.escapeForTurtle(latesteraorhighesterathem)#";
+   dwc:earliestPeriodOrLowestSystem "#variables.rdfEscape.escapeForTurtle(earliestperiodorlowestsystem)#";
+   dwc:latestPeriodOrHighestSystem "#variables.rdfEscape.escapeForTurtle(latestperiodorhighestsystem)#";
+   dwc:earliestEpochOrLowestSeries "#variables.rdfEscape.escapeForTurtle(earliestepochorlowestseries)#";
+   dwc:latestEpochOrHighestSeries "#variables.rdfEscape.escapeForTurtle(latestepochorhighestseries)#";
+   dwc:earliestAgeOrLowestStage "#variables.rdfEscape.escapeForTurtle(earliestageorloweststage)#";
+   dwc:latestAgeOrHighestStage "#variables.rdfEscape.escapeForTurtle(latestageorhigheststage)#";
 </cfif>
 <cfif parts.recordcount GT 0>   dwciri:materialSampleID <cfloop query="parts">#chr(60)##variables.rdfEscape.escapeForIri(parts.materialSampleID)##chr(62)# <cfif parts.currentRow LT parts.recordcount>,
       </cfif></cfloop>;
@@ -594,15 +594,15 @@ limitations under the License.
   "dwc:formation":"#variables.rdfEscape.escapeForJson(formation)#",
   "dwc:member":"#variables.rdfEscape.escapeForJson(member)#",
   "dwc:bed":"#variables.rdfEscape.escapeForJson(bed)#",
-  "dwc:lithostratigraphicterms":"#variables.rdfEscape.escapeForJson(lithostratigraphicterms)#",
-  "dwc:earliesteraorlowesterathem":"#variables.rdfEscape.escapeForJson(earliesteraorlowesterathem)#",
-  "dwc:latesteraorhighesterathem":"#variables.rdfEscape.escapeForJson(latesteraorhighesterathem)#",
-  "dwc:earliestperiodorlowestsystem":"#variables.rdfEscape.escapeForJson(earliestperiodorlowestsystem)#",
-  "dwc:latestperiodorhighestsystem":"#variables.rdfEscape.escapeForJson(latestperiodorhighestsystem)#",
-  "dwc:earliestepochorlowestseries":"#variables.rdfEscape.escapeForJson(earliestepochorlowestseries)#",
-  "dwc:latestepochorhighestseries":"#variables.rdfEscape.escapeForJson(latestepochorhighestseries)#",
-  "dwc:earliestageorloweststage":"#variables.rdfEscape.escapeForJson(earliestageorloweststage)#",
-  "dwc:latestageorhigheststage":"#variables.rdfEscape.escapeForJson(latestageorhigheststage)#",
+  "dwc:lithostratigraphicTerms":"#variables.rdfEscape.escapeForJson(lithostratigraphicterms)#",
+  "dwc:earliestEraOrLowestErathem":"#variables.rdfEscape.escapeForJson(earliesteraorlowesterathem)#",
+  "dwc:latestEraOrHighestErathem":"#variables.rdfEscape.escapeForJson(latesteraorhighesterathem)#",
+  "dwc:earliestPeriodOrLowestSystem":"#variables.rdfEscape.escapeForJson(earliestperiodorlowestsystem)#",
+  "dwc:latestPeriodOrHighestSystem":"#variables.rdfEscape.escapeForJson(latestperiodorhighestsystem)#",
+  "dwc:earliestEpochOrLowestSeries":"#variables.rdfEscape.escapeForJson(earliestepochorlowestseries)#",
+  "dwc:latestEpochOrHighestSeries":"#variables.rdfEscape.escapeForJson(latestepochorhighestseries)#",
+  "dwc:earliestAgeOrLowestStage":"#variables.rdfEscape.escapeForJson(earliestageorloweststage)#",
+  "dwc:latestAgeOrHighestStage":"#variables.rdfEscape.escapeForJson(latestageorhigheststage)#",
 </cfif><cfif parts.recordcount GT 0>
   "dwciri:materialSampleID": [ 
 <cfset separator=""><cfloop query="parts">    #separator#{
