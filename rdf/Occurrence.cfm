@@ -183,6 +183,9 @@ limitations under the License.
 <cfset superfamily = "">
 <cfset family = "">
 <cfset subfamily = "">
+<cfset tribe = "">
+<cfset genus = "">
+<cfset nomenclatural_code = "">
 <cfset identification_id = "">
 <cfif lookup EQ "guid">
 	<cfquery name="checkMultiple" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -226,7 +229,8 @@ limitations under the License.
 				<!--- lookup taxonomy from the sole taxon in the identification --->
 				<cfquery name="getTaxonomy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" timeout="#Application.short_timeout#">
 					SELECT taxonomy.taxon_name_id, taxonid, scientificnameid, author_text,
-						kingdom, phylum, phylclass, phylorder, superfamily, family, subfamily
+						kingdom, phylum, phylclass, phylorder, superfamily, family, subfamily,
+						tribe, genus, nomenclatural_code
 					FROM
 						identification_taxonomy	
 						join taxonomy on identification_taxonomy.taxon_name_id = taxonomy.taxon_name_id
@@ -243,6 +247,9 @@ limitations under the License.
 					<cfset superfamily = getTaxonomy.superfamily>
 					<cfset family = getTaxonomy.family>
 					<cfset subfamily = getTaxonomy.subfamily>
+					<cfset tribe = getTaxonomy.tribe>
+					<cfset genus = getTaxonomy.genus>
+					<cfset nomenclatural_code = getTaxonomy.nomenclatural_code>
 				</cfif>
 			</cfif>
 		</cfif>
@@ -280,6 +287,9 @@ limitations under the License.
 			flat.superfamily,
 			flat.family,
 			flat.subfamily,
+			flat.tribe,
+			flat.genus,
+			flat.nomenclatural_code,
 		<cfelse>
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#scientificName#"> as scientific_name,
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#taxonId#"> as taxonid,
@@ -296,6 +306,9 @@ limitations under the License.
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#superfamily#"> as superfamily,
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#family#"> as family,
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#subfamily#"> as subfamily,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#tribe#"> as tribe,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#genus#"> as genus,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#nomenclatural_code#"> as nomenclatural_code,
 		</cfif>
 		flat.collectors,
 		flat.recordedbyid,
@@ -323,6 +336,35 @@ limitations under the License.
 		flat.datum as geodeticdatum,
 		flat.coordinateuncertaintyinmeters,
 		flat.georeferencedbyid,
+		flat.field_num,
+		flat.individualcount,
+		flat.associatedsequences,
+		flat.higher_geog,
+		flat.continent,
+		flat.waterbody,
+		flat.island_group,
+		flat.island,
+		flat.countrycode,
+		flat.verbatimlocality,
+		flat.locality_remarks,
+		flat.min_elev_in_m,
+		flat.max_elev_in_m,
+		flat.verbatimelevation,
+		flat.min_depth_in_m,
+		flat.max_depth_in_m,
+		flat.verbatim_date,
+		flat.collecting_time,
+		flat.habitat,
+		flat.collecting_method,
+		flat.verbatimlatitude,
+		flat.verbatimlongitude,
+		flat.verbatimsrs,
+		flat.georefmethod,
+		flat.lat_long_ref_source,
+		flat.lat_long_remarks,
+		flat.pointradiusspatialfit,
+		flat.earliesteonorlowesteonothem,
+		flat.latesteonorhighesteonothem,
 		flat.last_edit_date
 	FROM coll_object 
 		left join specimen_part on coll_object.collection_object_id = specimen_part.collection_object_id
@@ -433,10 +475,30 @@ limitations under the License.
 </cfif><cfif len(occur.superfamily) GT 0>   <dwc:superfamily>#xmlFormat(occur.superfamily)#</dwc:superfamily>
 </cfif><cfif len(occur.family) GT 0>   <dwc:family>#xmlFormat(occur.family)#</dwc:family>
 </cfif><cfif len(occur.subfamily) GT 0>   <dwc:subfamily>#xmlFormat(occur.subfamily)#</dwc:subfamily>
+</cfif><cfif len(occur.tribe) GT 0>   <dwc:tribe>#xmlFormat(occur.tribe)#</dwc:tribe>
+</cfif><cfif len(occur.genus) GT 0>   <dwc:genus>#xmlFormat(occur.genus)#</dwc:genus>
+</cfif><cfif len(occur.nomenclatural_code) GT 0>   <dwc:nomenclaturalCode>#xmlFormat(occur.nomenclatural_code)#</dwc:nomenclaturalCode>
 </cfif>   <dwc:identifiedBy>#xmlFormat(identifiedby)#</dwc:identifiedBy>
 <cfif len(identifiedbyid) GT 0>   <dwciri:identifiedBy rdf:resource="#xmlFormat(identifiedbyid)#"/>
 </cfif><cfif len(date_identified) GT 0>   <dwc:dateIdentified>#xmlFormat(date_identified)#</dwc:dateIdentified>
 </cfif><cfif len(typestatus) GT 0>   <dwc:typeStatus>#xmlFormat(typestatus)#</dwc:typeStatus>
+</cfif><cfif singleOccurrence AND len(occur.individualcount) GT 0>   <dwc:individualCount>#xmlFormat(occur.individualcount)#</dwc:individualCount>
+</cfif><cfif len(occur.associatedsequences) GT 0>   <dwc:associatedSequences>#xmlFormat(occur.associatedsequences)#</dwc:associatedSequences>
+</cfif><cfif len(occur.highergeographyid) GT 0>   <dwc:higherGeographyID>#xmlFormat(occur.highergeographyid)#</dwc:higherGeographyID>
+</cfif><cfif len(occur.higher_geog) GT 0>   <dwc:higherGeography>#xmlFormat(occur.higher_geog)#</dwc:higherGeography>
+</cfif><cfif len(occur.continent) GT 0>   <dwc:continent>#xmlFormat(occur.continent)#</dwc:continent>
+</cfif><cfif len(occur.waterbody) GT 0>   <dwc:waterBody>#xmlFormat(occur.waterbody)#</dwc:waterBody>
+</cfif><cfif len(occur.island_group) GT 0>   <dwc:islandGroup>#xmlFormat(occur.island_group)#</dwc:islandGroup>
+</cfif><cfif len(occur.island) GT 0>   <dwc:island>#xmlFormat(occur.island)#</dwc:island>
+</cfif><cfif len(occur.countrycode) GT 0>   <dwc:countryCode>#xmlFormat(occur.countrycode)#</dwc:countryCode>
+</cfif><cfif len(occur.county) GT 0>   <dwc:county>#xmlFormat(occur.county)#</dwc:county>
+</cfif><cfif len(occur.verbatimlocality) GT 0>   <dwc:verbatimLocality>#xmlFormat(occur.verbatimlocality)#</dwc:verbatimLocality>
+</cfif><cfif len(occur.locality_remarks) GT 0>   <dwc:locationRemarks>#xmlFormat(occur.locality_remarks)#</dwc:locationRemarks>
+</cfif><cfif len(occur.min_elev_in_m) GT 0>   <dwc:minimumElevationInMeters>#xmlFormat(occur.min_elev_in_m)#</dwc:minimumElevationInMeters>
+</cfif><cfif len(occur.max_elev_in_m) GT 0>   <dwc:maximumElevationInMeters>#xmlFormat(occur.max_elev_in_m)#</dwc:maximumElevationInMeters>
+</cfif><cfif len(occur.verbatimelevation) GT 0>   <dwc:verbatimElevation>#xmlFormat(occur.verbatimelevation)#</dwc:verbatimElevation>
+</cfif><cfif len(occur.min_depth_in_m) GT 0>   <dwc:minimumDepthInMeters>#xmlFormat(occur.min_depth_in_m)#</dwc:minimumDepthInMeters>
+</cfif><cfif len(occur.max_depth_in_m) GT 0>   <dwc:maximumDepthInMeters>#xmlFormat(occur.max_depth_in_m)#</dwc:maximumDepthInMeters>
 </cfif>   <dwc:country>#xmlFormat(country)#</dwc:country>
    <dwc:stateProvince>#xmlFormat(state_prov)#</dwc:stateProvince>
    <dwc:locality>#xmlFormat(spec_locality)#</dwc:locality>
@@ -450,12 +512,26 @@ limitations under the License.
    <dwc:decimalLongitude>#xmlFormat(variables.outDecLong)#</dwc:decimalLongitude>
    <dwc:geodeticDatum>#xmlFormat(geodeticdatum)#</dwc:geodeticDatum>
    <dwc:coordinateUncertaintyInMeters>#xmlFormat(coordinateuncertaintyinmeters)#</dwc:coordinateUncertaintyInMeters>
-<cfif len(georeferencedbyid) GT 0>   <dwciri:georeferencedBy rdf:resource="#xmlFormat(georeferencedbyid)#"/>
+<cfif len(occur.verbatim_date) GT 0>   <dwc:verbatimEventDate>#xmlFormat(occur.verbatim_date)#</dwc:verbatimEventDate>
+</cfif><cfif len(occur.collecting_time) GT 0>   <dwc:eventTime>#xmlFormat(occur.collecting_time)#</dwc:eventTime>
+</cfif><cfif len(occur.field_num) GT 0>   <dwc:fieldNumber>#xmlFormat(occur.field_num)#</dwc:fieldNumber>
+</cfif><cfif len(occur.habitat) GT 0>   <dwc:habitat>#xmlFormat(occur.habitat)#</dwc:habitat>
+</cfif><cfif len(occur.collecting_method) GT 0>   <dwc:samplingProtocol>#xmlFormat(occur.collecting_method)#</dwc:samplingProtocol>
+</cfif><cfif len(occur.verbatimlatitude) GT 0>   <dwc:verbatimLatitude>#xmlFormat(occur.verbatimlatitude)#</dwc:verbatimLatitude>
+</cfif><cfif len(occur.verbatimlongitude) GT 0>   <dwc:verbatimLongitude>#xmlFormat(occur.verbatimlongitude)#</dwc:verbatimLongitude>
+</cfif><cfif len(occur.verbatimsrs) GT 0>   <dwc:verbatimSRS>#xmlFormat(occur.verbatimsrs)#</dwc:verbatimSRS>
+</cfif><cfif len(occur.georefmethod) GT 0>   <dwc:georeferenceProtocol>#xmlFormat(occur.georefmethod)#</dwc:georeferenceProtocol>
+</cfif><cfif len(occur.lat_long_ref_source) GT 0>   <dwc:georeferenceSources>#xmlFormat(occur.lat_long_ref_source)#</dwc:georeferenceSources>
+</cfif><cfif len(occur.lat_long_remarks) GT 0>   <dwc:georeferenceRemarks>#xmlFormat(occur.lat_long_remarks)#</dwc:georeferenceRemarks>
+</cfif><cfif len(occur.pointradiusspatialfit) GT 0>   <dwc:pointRadiusSpatialFit>#xmlFormat(occur.pointradiusspatialfit)#</dwc:pointRadiusSpatialFit>
+</cfif><cfif len(georeferencedbyid) GT 0>   <dwciri:georeferencedBy rdf:resource="#xmlFormat(georeferencedbyid)#"/>
 </cfif><cfif basisofrecord IS "FossilSpecimen">   <dwc:group>#xmlFormat(geol_group)#</dwc:group>
    <dwc:formation>#xmlFormat(formation)#</dwc:formation>
    <dwc:member>#xmlFormat(member)#</dwc:member>
    <dwc:bed>#xmlFormat(bed)#</dwc:bed>
    <dwc:lithostratigraphicTerms>#xmlFormat(lithostratigraphicterms)#</dwc:lithostratigraphicTerms>
+   <dwc:earliestEonOrLowestEonothem>#xmlFormat(occur.earliesteonorlowesteonothem)#</dwc:earliestEonOrLowestEonothem>
+   <dwc:latestEonOrHighestEonothem>#xmlFormat(occur.latesteonorhighesteonothem)#</dwc:latestEonOrHighestEonothem>
    <dwc:earliestEraOrLowestErathem>#xmlFormat(earliesteraorlowesterathem)#</dwc:earliestEraOrLowestErathem>
    <dwc:latestEraOrHighestErathem>#xmlFormat(latesteraorhighesterathem)#</dwc:latestEraOrHighestErathem>
    <dwc:earliestPeriodOrLowestSystem>#xmlFormat(earliestperiodorlowestsystem)#</dwc:earliestPeriodOrLowestSystem>
@@ -502,10 +578,30 @@ limitations under the License.
 </cfif><cfif len(occur.superfamily) GT 0>   dwc:superfamily "#variables.rdfEscape.escapeForTurtle(occur.superfamily)#";
 </cfif><cfif len(occur.family) GT 0>   dwc:family "#variables.rdfEscape.escapeForTurtle(occur.family)#";
 </cfif><cfif len(occur.subfamily) GT 0>   dwc:subfamily "#variables.rdfEscape.escapeForTurtle(occur.subfamily)#";
+</cfif><cfif len(occur.tribe) GT 0>   dwc:tribe "#variables.rdfEscape.escapeForTurtle(occur.tribe)#";
+</cfif><cfif len(occur.genus) GT 0>   dwc:genus "#variables.rdfEscape.escapeForTurtle(occur.genus)#";
+</cfif><cfif len(occur.nomenclatural_code) GT 0>   dwc:nomenclaturalCode "#variables.rdfEscape.escapeForTurtle(occur.nomenclatural_code)#";
 </cfif>   dwc:identifiedBy "#variables.rdfEscape.escapeForTurtle(identifiedby)#";
 <cfif len(identifiedbyid) GT 0>   dwciri:identifiedBy <#variables.rdfEscape.escapeForIri(identifiedbyid)#>;
 </cfif><cfif len(date_identified) GT 0>   dwc:dateIdentified "#variables.rdfEscape.escapeForTurtle(date_identified)#";
 </cfif><cfif len(typestatus) GT 0>   dwc:typeStatus "#variables.rdfEscape.escapeForTurtle(typeStatus)#";
+</cfif><cfif singleOccurrence AND len(occur.individualcount) GT 0>   dwc:individualCount "#variables.rdfEscape.escapeForTurtle(occur.individualcount)#";
+</cfif><cfif len(occur.associatedsequences) GT 0>   dwc:associatedSequences "#variables.rdfEscape.escapeForTurtle(occur.associatedsequences)#";
+</cfif><cfif len(occur.highergeographyid) GT 0>   dwc:higherGeographyID "#variables.rdfEscape.escapeForTurtle(occur.highergeographyid)#";
+</cfif><cfif len(occur.higher_geog) GT 0>   dwc:higherGeography "#variables.rdfEscape.escapeForTurtle(occur.higher_geog)#";
+</cfif><cfif len(occur.continent) GT 0>   dwc:continent "#variables.rdfEscape.escapeForTurtle(occur.continent)#";
+</cfif><cfif len(occur.waterbody) GT 0>   dwc:waterBody "#variables.rdfEscape.escapeForTurtle(occur.waterbody)#";
+</cfif><cfif len(occur.island_group) GT 0>   dwc:islandGroup "#variables.rdfEscape.escapeForTurtle(occur.island_group)#";
+</cfif><cfif len(occur.island) GT 0>   dwc:island "#variables.rdfEscape.escapeForTurtle(occur.island)#";
+</cfif><cfif len(occur.countrycode) GT 0>   dwc:countryCode "#variables.rdfEscape.escapeForTurtle(occur.countrycode)#";
+</cfif><cfif len(occur.county) GT 0>   dwc:county "#variables.rdfEscape.escapeForTurtle(occur.county)#";
+</cfif><cfif len(occur.verbatimlocality) GT 0>   dwc:verbatimLocality "#variables.rdfEscape.escapeForTurtle(occur.verbatimlocality)#";
+</cfif><cfif len(occur.locality_remarks) GT 0>   dwc:locationRemarks "#variables.rdfEscape.escapeForTurtle(occur.locality_remarks)#";
+</cfif><cfif len(occur.min_elev_in_m) GT 0>   dwc:minimumElevationInMeters "#variables.rdfEscape.escapeForTurtle(occur.min_elev_in_m)#";
+</cfif><cfif len(occur.max_elev_in_m) GT 0>   dwc:maximumElevationInMeters "#variables.rdfEscape.escapeForTurtle(occur.max_elev_in_m)#";
+</cfif><cfif len(occur.verbatimelevation) GT 0>   dwc:verbatimElevation "#variables.rdfEscape.escapeForTurtle(occur.verbatimelevation)#";
+</cfif><cfif len(occur.min_depth_in_m) GT 0>   dwc:minimumDepthInMeters "#variables.rdfEscape.escapeForTurtle(occur.min_depth_in_m)#";
+</cfif><cfif len(occur.max_depth_in_m) GT 0>   dwc:maximumDepthInMeters "#variables.rdfEscape.escapeForTurtle(occur.max_depth_in_m)#";
 </cfif>   dwc:country "#variables.rdfEscape.escapeForTurtle(country)#";
 <cfif len(state_prov) GT 0>   dwc:stateProvince "#variables.rdfEscape.escapeForTurtle(state_prov)#";
 </cfif>   dwc:locality "#variables.rdfEscape.escapeForTurtle(spec_locality)#";
@@ -520,12 +616,26 @@ limitations under the License.
    dwc:decimalLongitude "#variables.rdfEscape.escapeForTurtle(variables.outDecLong)#";
    dwc:geodeticDatum "#variables.rdfEscape.escapeForTurtle(geodeticdatum)#";
    dwc:coordinateUncertaintyInMeters "#variables.rdfEscape.escapeForTurtle(coordinateuncertaintyinmeters)#";
-<cfif len(georeferencedbyid) GT 0>   dwciri:georeferencedBy <#variables.rdfEscape.escapeForIri(georeferencedbyid)#>;
+<cfif len(occur.verbatim_date) GT 0>   dwc:verbatimEventDate "#variables.rdfEscape.escapeForTurtle(occur.verbatim_date)#";
+</cfif><cfif len(occur.collecting_time) GT 0>   dwc:eventTime "#variables.rdfEscape.escapeForTurtle(occur.collecting_time)#";
+</cfif><cfif len(occur.field_num) GT 0>   dwc:fieldNumber "#variables.rdfEscape.escapeForTurtle(occur.field_num)#";
+</cfif><cfif len(occur.habitat) GT 0>   dwc:habitat "#variables.rdfEscape.escapeForTurtle(occur.habitat)#";
+</cfif><cfif len(occur.collecting_method) GT 0>   dwc:samplingProtocol "#variables.rdfEscape.escapeForTurtle(occur.collecting_method)#";
+</cfif><cfif len(occur.verbatimlatitude) GT 0>   dwc:verbatimLatitude "#variables.rdfEscape.escapeForTurtle(occur.verbatimlatitude)#";
+</cfif><cfif len(occur.verbatimlongitude) GT 0>   dwc:verbatimLongitude "#variables.rdfEscape.escapeForTurtle(occur.verbatimlongitude)#";
+</cfif><cfif len(occur.verbatimsrs) GT 0>   dwc:verbatimSRS "#variables.rdfEscape.escapeForTurtle(occur.verbatimsrs)#";
+</cfif><cfif len(occur.georefmethod) GT 0>   dwc:georeferenceProtocol "#variables.rdfEscape.escapeForTurtle(occur.georefmethod)#";
+</cfif><cfif len(occur.lat_long_ref_source) GT 0>   dwc:georeferenceSources "#variables.rdfEscape.escapeForTurtle(occur.lat_long_ref_source)#";
+</cfif><cfif len(occur.lat_long_remarks) GT 0>   dwc:georeferenceRemarks "#variables.rdfEscape.escapeForTurtle(occur.lat_long_remarks)#";
+</cfif><cfif len(occur.pointradiusspatialfit) GT 0>   dwc:pointRadiusSpatialFit "#variables.rdfEscape.escapeForTurtle(occur.pointradiusspatialfit)#";
+</cfif><cfif len(georeferencedbyid) GT 0>   dwciri:georeferencedBy <#variables.rdfEscape.escapeForIri(georeferencedbyid)#>;
 </cfif><cfif basisofrecord IS "FossilSpecimen">   dwc:group "#variables.rdfEscape.escapeForTurtle(geol_group)#";
    dwc:formation "#variables.rdfEscape.escapeForTurtle(formation)#";
    dwc:member "#variables.rdfEscape.escapeForTurtle(member)#";
    dwc:bed "#variables.rdfEscape.escapeForTurtle(bed)#";
    dwc:lithostratigraphicTerms "#variables.rdfEscape.escapeForTurtle(lithostratigraphicterms)#";
+   dwc:earliestEonOrLowestEonothem "#variables.rdfEscape.escapeForTurtle(occur.earliesteonorlowesteonothem)#";
+   dwc:latestEonOrHighestEonothem "#variables.rdfEscape.escapeForTurtle(occur.latesteonorhighesteonothem)#";
    dwc:earliestEraOrLowestErathem "#variables.rdfEscape.escapeForTurtle(earliesteraorlowesterathem)#";
    dwc:latestEraOrHighestErathem "#variables.rdfEscape.escapeForTurtle(latesteraorhighesterathem)#";
    dwc:earliestPeriodOrLowestSystem "#variables.rdfEscape.escapeForTurtle(earliestperiodorlowestsystem)#";
@@ -570,10 +680,30 @@ limitations under the License.
 </cfif><cfif len(occur.superfamily) GT 0>  "dwc:superfamily":"#variables.rdfEscape.escapeForJson(occur.superfamily)#",
 </cfif><cfif len(occur.family) GT 0>  "dwc:family":"#variables.rdfEscape.escapeForJson(occur.family)#",
 </cfif><cfif len(occur.subfamily) GT 0>  "dwc:subfamily":"#variables.rdfEscape.escapeForJson(occur.subfamily)#",
+</cfif><cfif len(occur.tribe) GT 0>  "dwc:tribe":"#variables.rdfEscape.escapeForJson(occur.tribe)#",
+</cfif><cfif len(occur.genus) GT 0>  "dwc:genus":"#variables.rdfEscape.escapeForJson(occur.genus)#",
+</cfif><cfif len(occur.nomenclatural_code) GT 0>  "dwc:nomenclaturalCode":"#variables.rdfEscape.escapeForJson(occur.nomenclatural_code)#",
 </cfif>  "dwc:identifiedBy":"#variables.rdfEscape.escapeForJson(identifiedby)#",
 <cfif len(identifiedbyid) GT 0>  "dwciri:identifiedBy": { "@id": "#variables.rdfEscape.escapeForJson(identifiedbyid)#" },
 </cfif><cfif len(date_identified) GT 0>  "dwc:dateIdentified":"#variables.rdfEscape.escapeForJson(date_identified)#",
 </cfif><cfif len(typestatus) GT 0>  "dwc:typeStatus":"#variables.rdfEscape.escapeForJson(typestatus)#",
+</cfif><cfif singleOccurrence AND len(occur.individualcount) GT 0>  "dwc:individualCount":"#variables.rdfEscape.escapeForJson(occur.individualcount)#",
+</cfif><cfif len(occur.associatedsequences) GT 0>  "dwc:associatedSequences":"#variables.rdfEscape.escapeForJson(occur.associatedsequences)#",
+</cfif><cfif len(occur.highergeographyid) GT 0>  "dwc:higherGeographyID":"#variables.rdfEscape.escapeForJson(occur.highergeographyid)#",
+</cfif><cfif len(occur.higher_geog) GT 0>  "dwc:higherGeography":"#variables.rdfEscape.escapeForJson(occur.higher_geog)#",
+</cfif><cfif len(occur.continent) GT 0>  "dwc:continent":"#variables.rdfEscape.escapeForJson(occur.continent)#",
+</cfif><cfif len(occur.waterbody) GT 0>  "dwc:waterBody":"#variables.rdfEscape.escapeForJson(occur.waterbody)#",
+</cfif><cfif len(occur.island_group) GT 0>  "dwc:islandGroup":"#variables.rdfEscape.escapeForJson(occur.island_group)#",
+</cfif><cfif len(occur.island) GT 0>  "dwc:island":"#variables.rdfEscape.escapeForJson(occur.island)#",
+</cfif><cfif len(occur.countrycode) GT 0>  "dwc:countryCode":"#variables.rdfEscape.escapeForJson(occur.countrycode)#",
+</cfif><cfif len(occur.county) GT 0>  "dwc:county":"#variables.rdfEscape.escapeForJson(occur.county)#",
+</cfif><cfif len(occur.verbatimlocality) GT 0>  "dwc:verbatimLocality":"#variables.rdfEscape.escapeForJson(occur.verbatimlocality)#",
+</cfif><cfif len(occur.locality_remarks) GT 0>  "dwc:locationRemarks":"#variables.rdfEscape.escapeForJson(occur.locality_remarks)#",
+</cfif><cfif len(occur.min_elev_in_m) GT 0>  "dwc:minimumElevationInMeters":"#variables.rdfEscape.escapeForJson(occur.min_elev_in_m)#",
+</cfif><cfif len(occur.max_elev_in_m) GT 0>  "dwc:maximumElevationInMeters":"#variables.rdfEscape.escapeForJson(occur.max_elev_in_m)#",
+</cfif><cfif len(occur.verbatimelevation) GT 0>  "dwc:verbatimElevation":"#variables.rdfEscape.escapeForJson(occur.verbatimelevation)#",
+</cfif><cfif len(occur.min_depth_in_m) GT 0>  "dwc:minimumDepthInMeters":"#variables.rdfEscape.escapeForJson(occur.min_depth_in_m)#",
+</cfif><cfif len(occur.max_depth_in_m) GT 0>  "dwc:maximumDepthInMeters":"#variables.rdfEscape.escapeForJson(occur.max_depth_in_m)#",
 </cfif>  "dwc:country":"#variables.rdfEscape.escapeForJson(country)#",
 <cfif len(state_prov) GT 0>  "dwc:stateProvince":"#variables.rdfEscape.escapeForJson(state_prov)#",
 </cfif> "dwc:locality":"#variables.rdfEscape.escapeForJson(spec_locality)#",
@@ -589,12 +719,26 @@ limitations under the License.
   "dwc:decimalLongitude":"#variables.rdfEscape.escapeForJson(variables.outDecLong)#",
   "dwc:geodeticDatum":"#variables.rdfEscape.escapeForJson(geodeticdatum)#",
   "dwc:coordinateUncertaintyInMeters":"#variables.rdfEscape.escapeForJson(coordinateuncertaintyinmeters)#",
-<cfif len(georeferencedbyid) GT 0>  "dwciri:georeferencedBy": { "@id": "#variables.rdfEscape.escapeForJson(georeferencedbyid)#" },
+<cfif len(occur.verbatim_date) GT 0>  "dwc:verbatimEventDate":"#variables.rdfEscape.escapeForJson(occur.verbatim_date)#",
+</cfif><cfif len(occur.collecting_time) GT 0>  "dwc:eventTime":"#variables.rdfEscape.escapeForJson(occur.collecting_time)#",
+</cfif><cfif len(occur.field_num) GT 0>  "dwc:fieldNumber":"#variables.rdfEscape.escapeForJson(occur.field_num)#",
+</cfif><cfif len(occur.habitat) GT 0>  "dwc:habitat":"#variables.rdfEscape.escapeForJson(occur.habitat)#",
+</cfif><cfif len(occur.collecting_method) GT 0>  "dwc:samplingProtocol":"#variables.rdfEscape.escapeForJson(occur.collecting_method)#",
+</cfif><cfif len(occur.verbatimlatitude) GT 0>  "dwc:verbatimLatitude":"#variables.rdfEscape.escapeForJson(occur.verbatimlatitude)#",
+</cfif><cfif len(occur.verbatimlongitude) GT 0>  "dwc:verbatimLongitude":"#variables.rdfEscape.escapeForJson(occur.verbatimlongitude)#",
+</cfif><cfif len(occur.verbatimsrs) GT 0>  "dwc:verbatimSRS":"#variables.rdfEscape.escapeForJson(occur.verbatimsrs)#",
+</cfif><cfif len(occur.georefmethod) GT 0>  "dwc:georeferenceProtocol":"#variables.rdfEscape.escapeForJson(occur.georefmethod)#",
+</cfif><cfif len(occur.lat_long_ref_source) GT 0>  "dwc:georeferenceSources":"#variables.rdfEscape.escapeForJson(occur.lat_long_ref_source)#",
+</cfif><cfif len(occur.lat_long_remarks) GT 0>  "dwc:georeferenceRemarks":"#variables.rdfEscape.escapeForJson(occur.lat_long_remarks)#",
+</cfif><cfif len(occur.pointradiusspatialfit) GT 0>  "dwc:pointRadiusSpatialFit":"#variables.rdfEscape.escapeForJson(occur.pointradiusspatialfit)#",
+</cfif><cfif len(georeferencedbyid) GT 0>  "dwciri:georeferencedBy": { "@id": "#variables.rdfEscape.escapeForJson(georeferencedbyid)#" },
 </cfif><cfif basisofrecord IS "FossilSpecimen">  "dwc:group":"#variables.rdfEscape.escapeForJson(geol_group)#",
   "dwc:formation":"#variables.rdfEscape.escapeForJson(formation)#",
   "dwc:member":"#variables.rdfEscape.escapeForJson(member)#",
   "dwc:bed":"#variables.rdfEscape.escapeForJson(bed)#",
   "dwc:lithostratigraphicTerms":"#variables.rdfEscape.escapeForJson(lithostratigraphicterms)#",
+  "dwc:earliestEonOrLowestEonothem":"#variables.rdfEscape.escapeForJson(occur.earliesteonorlowesteonothem)#",
+  "dwc:latestEonOrHighestEonothem":"#variables.rdfEscape.escapeForJson(occur.latesteonorhighesteonothem)#",
   "dwc:earliestEraOrLowestErathem":"#variables.rdfEscape.escapeForJson(earliesteraorlowesterathem)#",
   "dwc:latestEraOrHighestErathem":"#variables.rdfEscape.escapeForJson(latesteraorhighesterathem)#",
   "dwc:earliestPeriodOrLowestSystem":"#variables.rdfEscape.escapeForJson(earliestperiodorlowestsystem)#",
