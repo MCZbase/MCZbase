@@ -227,6 +227,9 @@ limitations under the License.
 <cfif CGI.script_name IS "/containers/placePartInContainer.cfm">
 	<script type="text/javascript" src="#versionedUrl('/containers/js/placePartInContainer.js')#"></script>
 </cfif>
+<cfif CGI.script_name IS "/tools/BulkloadMedia.cfm">
+	<script type="text/javascript" src="#versionedUrl('/tools/js/bulkloadMedia.js')#"></script>
+</cfif>
 <cfif isDefined("pageHasTabs") AND pageHasTabs EQ "true">
 	<script type="text/javascript" src="#versionedUrl('/shared/js/tabs.js')#"></script>
 </cfif>
