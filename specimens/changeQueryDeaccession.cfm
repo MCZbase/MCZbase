@@ -30,27 +30,24 @@
 <cfinclude template="/transactions/component/itemFunctions.cfc" runOnce="true">
 <cfinclude template="/transactions/component/functions.cfc" runOnce="true">
 
-<!--- Obtain result_id and transaction_id from URL or FORM scopes --->
-<cfif isDefined("url.result_id") and len(url.result_id) GT 0>
-	<cfset result_id = url.result_id>
-<cfelseif isDefined("form.result_id") and len(form.result_id) GT 0>
-	<cfset result_id = form.result_id>
-</cfif>
-<cfif isDefined("url.transaction_id") and len(url.transaction_id) GT 0>
-	<cfset transaction_id = url.transaction_id>
-<cfelseif isDefined("form.transaction_id") and len(form.transaction_id) GT 0>
-	<cfset transaction_id = form.transaction_id>
+<!--- reached only by links, nothing posts to this page --->
+<cfparam name="url.result_id" default="">
+<cfparam name="url.transaction_id" default="">
+<cfset variables.result_id = url.result_id>
+<cfset variables.transaction_id = url.transaction_id>
+<!--- transaction_id is written into script --->
+<cfif len(variables.transaction_id) GT 0 AND NOT REFind("^[0-9]+$", variables.transaction_id)>
+	<cfthrow message="Unable to identify deaccession with provided transaction ID.">
 </cfif>
 
-<cfif not isDefined("result_id") OR len(result_id) EQ 0>
+<cfif len(variables.result_id) EQ 0>
 	<cfthrow message="Unable to identify parts on [required variable result_id not defined].">
 </cfif>
 
 <!--- Determine action based on whether a deaccession transaction is known --->
-<cfif not isDefined("transaction_id") OR len(transaction_id) EQ 0 >
-	<cfset action = "entryPoint">
-<cfelse>
-	<cfset action = "hasTransaction">
+<cfset variables.action = "entryPoint">
+<cfif len(variables.transaction_id) GT 0>
+	<cfset variables.action = "hasTransaction">
 </cfif>
 
 <!--- get list of collection codes in result set (for information/validation if needed) --->
@@ -77,14 +74,14 @@
 			WHERE user_search_table.result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
 		</cfquery>
 
-		<cfswitch expression="#action#">
+		<cfswitch expression="#variables.action#">
 		<cfcase value="entryPoint">
 			<!--- ENTRY POINT: pick a deaccession before listing parts --->
 			<div class="row mx-0">
 				<div class="col-12">
 					<h1 class="h2 px-2">Add Parts to Deaccession</h1>
 					<p class="px-2 mb-1">
-						Add Parts from #getCount.ct# cataloged items from specimen search result [#result_id#] to a Deaccession.
+						Add Parts from #getCount.ct# cataloged items from specimen search result [#encodeForHtml(variables.result_id)#] to a Deaccession.
 					</p>
 					<cfif getCount.ct gte 1000>
 						<cfthrow message="You can only use this form on up to 1000 specimens at a time. Please <a href='/Specimens.cfm'>revise your search</a>."><!--- " --->
@@ -162,7 +159,7 @@
 				var resultbc = new BroadcastChannel('resultset_channel');
 				resultbc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog(
 							"Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.",
 							"Result Set Changed Warning"
@@ -175,15 +172,15 @@
 
 				var deaccbc = new BroadcastChannel('deaccession_channel');
 				function deaccessionModifiedHere() { 
-					deaccbc.postMessage({"source":"adddeaccitems","transaction_id":"#transaction_id#"});
+					deaccbc.postMessage({"source":"adddeaccitems","transaction_id":"#encodeForJavaScript(variables.transaction_id)#"});
 				}
 				deaccbc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.source == "deaccession" && message.data.transaction_id == "#transaction_id#") { 
+					if (message.data.source == "deaccession" && message.data.transaction_id == "#encodeForJavaScript(variables.transaction_id)#") { 
 						console.log("Deaccession modified elsewhere, reloading summary.");
 						reloadDeaccessionSummary();
 					}
-					if (message.data.source == "reviewdeaccitems" && message.data.transaction_id == "#transaction_id#") { 
+					if (message.data.source == "reviewdeaccitems" && message.data.transaction_id == "#encodeForJavaScript(variables.transaction_id)#") { 
 						console.log("Deaccession items modified elsewhere, alerting user.");
 						messageDialog(
 							"Warning: You have added or removed an item from this deaccession, you must reload this page to see the current list of records this page affects.",
@@ -218,8 +215,8 @@
 				<div class="col-12">
 					<h1 class="h2 px-2">Add Parts to Deaccession</h1>
 					<p class="px-2 mb-1">
-						Add Parts from #getCount.ct# cataloged items from specimen search result [#result_id#] 
-						to Deaccession #deaccnumber# (#deacc_collection#).
+						Add Parts from #getCount.ct# cataloged items from specimen search result [#encodeForHtml(variables.result_id)#] 
+						to Deaccession #encodeForHtml(deaccnumber)# (#encodeForHtml(deacc_collection)#).
 					</p>
 					<cfif getCount.ct gte 1000>
 						<cfthrow message="You can only use this form on up to 1000 specimens at a time. Please <a href='/Specimens.cfm'>revise your search</a>."><!--- " --->
@@ -229,8 +226,8 @@
 					<div class="row border mx-0 mb-3 p-2">
 						<div class="col-12 col-md-3 pt-1">
 							<label for="deacc_number" class="data-entry-label">Deaccession Number</label>
-							<input type="hidden" id="deacc_transaction_id" name="deacc_transaction_id" value="#transaction_id#">
-							<input type="text" name="deacc_number" id="deacc_number" class="data-entry-text" readonly disabled value="#deaccnumber#">
+							<input type="hidden" id="deacc_transaction_id" name="deacc_transaction_id" value="#encodeForHtmlAttribute(variables.transaction_id)#">
+							<input type="text" name="deacc_number" id="deacc_number" class="data-entry-text" readonly disabled value="#encodeForHtmlAttribute(deaccnumber)#">
 						</div>
 						<div class="col-12 col-md-7 pt-1">
 							<div id="deaccDetails">
