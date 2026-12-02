@@ -314,9 +314,6 @@ limitations under the License.
 		flat.recordedbyid,
 		(case when began_date > '1700-01-01' then began_date else '' end) as began_date,
 		(case when began_date > '1700-01-01' then ended_date else '' end) as ended_date,
-		(case when began_date > '1700-01-01' then regexp_substr(began_date, '([0-9]{4})',1,1,'i',1) else '' end) as year,
-		(case when began_date > '1700-01-01' then regexp_substr(began_date, '([0-9]{4})-([0-9]{2})',1,1,'i',2) else'' end) as month,
-		(case when began_date > '1700-01-01' then regexp_substr(began_date, '([0-9]{4})-([0-9]{2})-([0-9]{2})',1,1,'i',3) else '' end) as day,
 		flat.geol_group,
 		flat.formation,
 		flat.member,
@@ -434,6 +431,35 @@ limitations under the License.
 </cfif>
 <!--- MCZbase joins the levels of higher geography with ": "; Darwin Core recommends " | ". --->
 <cfset variables.higherGeography = replace(occur.higher_geog, ": ", " | ", "all")>
+<!--- dwc:year, dwc:month and dwc:day are given only where the event date lies within a single
+	year, month or day, as in the BDQ amendment AMENDMENT_EVENT_FROM_EVENTDATE
+	(710fe118-17e1-440f-b428-88ba3f547d6d); a began date taken alone would claim a day and month
+	for an event known only to a range. --->
+<cfset variables.eventYear = "">
+<cfset variables.eventMonth = "">
+<cfset variables.eventDay = "">
+<cfset variables.eventEnd = occur.ended_date>
+<cfif len(variables.eventEnd) EQ 0>
+	<cfset variables.eventEnd = occur.began_date>
+</cfif>
+<cfset ISO_DATE_PATTERN = "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$">
+<cfif REFind(ISO_DATE_PATTERN, occur.began_date) GT 0 AND REFind(ISO_DATE_PATTERN, variables.eventEnd) GT 0>
+	<cfset variables.beginParts = listToArray(occur.began_date, "-")>
+	<cfset variables.endParts = listToArray(variables.eventEnd, "-")>
+	<cfif compare(variables.beginParts[1], variables.endParts[1]) EQ 0>
+		<cfset variables.eventYear = variables.beginParts[1]>
+		<cfif arrayLen(variables.beginParts) GE 2 AND arrayLen(variables.endParts) GE 2>
+			<cfif compare(variables.beginParts[2], variables.endParts[2]) EQ 0>
+				<cfset variables.eventMonth = variables.beginParts[2]>
+				<cfif arrayLen(variables.beginParts) GE 3 AND arrayLen(variables.endParts) GE 3>
+					<cfif compare(variables.beginParts[3], variables.endParts[3]) EQ 0>
+						<cfset variables.eventDay = variables.beginParts[3]>
+					</cfif>
+				</cfif>
+			</cfif>
+		</cfif>
+	</cfif>
+</cfif>
 <cfset variables.outDecLat = occur.dec_lat>
 <cfset variables.outDecLong = occur.dec_long>
 <!--- The sign is applied here rather than left to the mask.  A mask that got it wrong would put a
@@ -507,10 +533,10 @@ limitations under the License.
    <dwc:recordedBy>#xmlFormat(collectors)#</dwc:recordedBy>
 <cfif colls.recordcount GT 0><cfloop query="colls">   <dwciri:recordedBy rdf:resource="#xmlFormat(colls.agentguid)#"/>
 </cfloop></cfif>   <dwc:eventDate>#xmlFormat(eventDate)#</dwc:eventDate>
-   <dwc:day>#xmlFormat(day)#</dwc:day>
-   <dwc:month>#xmlFormat(month)#</dwc:month>
-   <dwc:year>#xmlFormat(year)#</dwc:year>
-   <dwc:decimalLatitude>#xmlFormat(variables.outDecLat)#</dwc:decimalLatitude>
+<cfif len(variables.eventDay) GT 0>   <dwc:day>#xmlFormat(variables.eventDay)#</dwc:day>
+</cfif><cfif len(variables.eventMonth) GT 0>   <dwc:month>#xmlFormat(variables.eventMonth)#</dwc:month>
+</cfif><cfif len(variables.eventYear) GT 0>   <dwc:year>#xmlFormat(variables.eventYear)#</dwc:year>
+</cfif>   <dwc:decimalLatitude>#xmlFormat(variables.outDecLat)#</dwc:decimalLatitude>
    <dwc:decimalLongitude>#xmlFormat(variables.outDecLong)#</dwc:decimalLongitude>
    <dwc:geodeticDatum>#xmlFormat(geodeticdatum)#</dwc:geodeticDatum>
    <dwc:coordinateUncertaintyInMeters>#xmlFormat(coordinateuncertaintyinmeters)#</dwc:coordinateUncertaintyInMeters>
@@ -610,9 +636,9 @@ limitations under the License.
    dwc:recordedBy "#variables.rdfEscape.escapeForTurtle(collectors)#";
 <cfif colls.recordcount GT 0><cfloop query="colls">   dwciri:recordedBy <#variables.rdfEscape.escapeForIri(colls.agentguid)#>;
 </cfloop></cfif>   dwc:eventDate "#variables.rdfEscape.escapeForTurtle(eventDate)#";
-<cfif len(day) GT 0>   dwc:day "#variables.rdfEscape.escapeForTurtle(day)#";
-</cfif><cfif len(month) GT 0>   dwc:month "#variables.rdfEscape.escapeForTurtle(month)#";
-</cfif><cfif len(year) GT 0>   dwc:year "#variables.rdfEscape.escapeForTurtle(year)#";
+<cfif len(variables.eventDay) GT 0>   dwc:day "#variables.rdfEscape.escapeForTurtle(variables.eventDay)#";
+</cfif><cfif len(variables.eventMonth) GT 0>   dwc:month "#variables.rdfEscape.escapeForTurtle(variables.eventMonth)#";
+</cfif><cfif len(variables.eventYear) GT 0>   dwc:year "#variables.rdfEscape.escapeForTurtle(variables.eventYear)#";
 </cfif>   dwc:decimalLatitude "#variables.rdfEscape.escapeForTurtle(variables.outDecLat)#";
    dwc:decimalLongitude "#variables.rdfEscape.escapeForTurtle(variables.outDecLong)#";
    dwc:geodeticDatum "#variables.rdfEscape.escapeForTurtle(geodeticdatum)#";
@@ -713,9 +739,9 @@ limitations under the License.
 <cfset separator=""><cfloop query="colls">    #separator#{ "@id": "#variables.rdfEscape.escapeForJson(colls.agentguid)#" }
 <cfset separator=","></cfloop>  ],
 </cfif>  "dwc:eventDate":"#variables.rdfEscape.escapeForJson(eventDate)#",
-<cfif len(day) GT 0>  "dwc:day":"#variables.rdfEscape.escapeForJson(day)#",
-</cfif><cfif len(month) GT 0>  "dwc:month":"#variables.rdfEscape.escapeForJson(month)#",
-</cfif><cfif len(year) GT 0>  "dwc:year":"#variables.rdfEscape.escapeForJson(year)#",
+<cfif len(variables.eventDay) GT 0>  "dwc:day":"#variables.rdfEscape.escapeForJson(variables.eventDay)#",
+</cfif><cfif len(variables.eventMonth) GT 0>  "dwc:month":"#variables.rdfEscape.escapeForJson(variables.eventMonth)#",
+</cfif><cfif len(variables.eventYear) GT 0>  "dwc:year":"#variables.rdfEscape.escapeForJson(variables.eventYear)#",
 </cfif>  "dwc:decimalLatitude":"#variables.rdfEscape.escapeForJson(variables.outDecLat)#",
   "dwc:decimalLongitude":"#variables.rdfEscape.escapeForJson(variables.outDecLong)#",
   "dwc:geodeticDatum":"#variables.rdfEscape.escapeForJson(geodeticdatum)#",
