@@ -1,6 +1,6 @@
 <!--- rdf/Occurrence.cfm
 
-Copyright 2019-2025 President and Fellows of Harvard College
+Copyright 2019-2026 President and Fellows of Harvard College
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -311,7 +311,7 @@ limitations under the License.
 <cfif occur.began_date EQ occur.ended_date OR len(occur.ended_date) EQ 0>
 	<cfset eventDate = occur.began_date>
 <cfelse>
-	<cfset eventDate = "#occur.began_date/occur.ended_date#">
+	<cfset eventDate = "#occur.began_date#/#occur.ended_date#">
 </cfif>
 
 <cfloop query=occur>
