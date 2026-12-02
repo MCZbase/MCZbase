@@ -1,18 +1,29 @@
 <cfset pageTitle = "Add Encumbrance for Search Result">
 <cfinclude template="/shared/_header.cfm">
 
-<cfif not isDefined("result_id") OR len(result_id) EQ 0>
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.encumbrance_id" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfif len(variables.result_id) EQ 0>
 	<cfthrow message = "No result_id provided for result set on which to set an encumbrance.">
 </cfif>
-<cfif not isDefined("action") OR len(action) EQ 0>
-	<cfset action="entryPoint">
+<!--- changes are made only from the posted form; the page then redirects to updateComplete --->
+<cfset variables.action = "entryPoint">
+<cfif listFind("addItems,removeItems", form.action) GT 0>
+	<cfset variables.action = form.action>
+<cfelseif url.action EQ "updateComplete">
+	<cfset variables.action = "updateComplete">
 </cfif>
 <cfoutput>
 	<main class="container-fluid" id="content">
 </cfoutput>
 
 <!--------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<cfoutput>
 			<cfquery name="countItems" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="countItems_result">
@@ -28,14 +39,14 @@
 						(
 							select collection_object_id from user_search_table 
 							where 
-								result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+								result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 						) 
 			</cfquery>
 			<script>
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$("##s_btn").prop("disabled",true);
 						$("##s_btn").addClass("disabled");
@@ -52,7 +63,7 @@
 						</cfif>
 					</h1>
 					<form name="changeEncumbrance" method="post" action="/specimens/changeQueryEncumbrance.cfm">
-						<input type="hidden" name="result_id" value="#result_id#">
+						<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 						<div class="form-row mb-2">
 							<div class="col-12 col-md-8 pb-2">
 								<label for="encumbrance" class="data-entry-label">Encumbrance</label>
@@ -84,14 +95,14 @@
 	</cfcase>
 	<!--------------------------------------------------------------------------------->
 	<cfcase value="addItems">
-		<cfif not isDefined("encumbrance_id") or len(encumbrance_id) EQ 0>
+		<cfif len(form.encumbrance_id) EQ 0>
 			<cfthrow message="No Enumbrance specified.">
 		</cfif>
 		<cfquery name="getRecords" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT collection_object_id 
 			FROM user_search_table
 			WHERE
-				result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+				result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 		</cfquery>
 		<cfloop query="getRecords">
 			<cftransaction>
@@ -99,7 +110,7 @@
 					SELECT count(*) ct 
 					FROM coll_object_encumbrance
 					WHERE
-						encumbrance_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#encumbrance_id#"> AND
+						encumbrance_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.encumbrance_id#"> AND
 						collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getRecords.collection_object_id#">
 				</cfquery>
 				<cfif checkEncumbrance.ct EQ 0>
@@ -108,7 +119,7 @@
 							encumbrance_id,
 							collection_object_id
 							) values (
-							<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#encumbrance_id#">,
+							<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.encumbrance_id#">,
 							<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getRecords.collection_object_id#">
 						)
 					</cfquery>
@@ -116,50 +127,50 @@
 				<cftransaction action="commit"/>
 			</cftransaction>
 		</cfloop>
-		<cflocation url="/specimens/changeQueryEncumbrance.cfm?result_id=#encodeForURL(result_id)#&action=updateComplete" addtoken="false">
+		<cflocation url="/specimens/changeQueryEncumbrance.cfm?result_id=#encodeForURL(variables.result_id)#&action=updateComplete" addtoken="false">
 	</cfcase>
 	<!--------------------------------------------------------------------------------->
 	<cfcase value="removeItems">
-		<cfif not isDefined("encumbrance_id") or len(encumbrance_id) EQ 0>
+		<cfif len(form.encumbrance_id) EQ 0>
 			<cfthrow message="No Enumbrance specified.">
 		</cfif>
 		<cfquery name="getRecords" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT collection_object_id 
 			FROM user_search_table
 			WHERE
-				result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+				result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 		</cfquery>
 		<cfloop query="getRecords">
 			<cfquery name="removeFromEncumbrance" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				DELETE 
 				FROM coll_object_encumbrance
 				WHERE
-					encumbrance_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#encumbrance_id#"> AND
+					encumbrance_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.encumbrance_id#"> AND
 					collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getRecords.collection_object_id#">
 			</cfquery>
 		</cfloop>
-		<cflocation url="/specimens/changeQueryEncumbrance.cfm?result_id=#encodeForURL(result_id)#&action=updateComplete" addtoken="false">
+		<cflocation url="/specimens/changeQueryEncumbrance.cfm?result_id=#encodeForURL(variables.result_id)#&action=updateComplete" addtoken="false">
 	</cfcase>
 	<!--------------------------------------------------------------------------------->
 	<cfcase value="updateComplete">
-		<cfset returnURL = "/specimens/changeQueryEncumbrance.cfm?result_id=#encodeForURL(result_id)#">
+		<cfset returnURL = "/specimens/changeQueryEncumbrance.cfm?result_id=#encodeForURL(variables.result_id)#">
 		<cfoutput>
 			<cfquery name="countRecords" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				SELECT count(distinct collection_object_id) ct
 				FROM user_search_table
 				WHERE
-					result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 			</cfquery>
 			<div class="container-fluid">
 				<div class="row mx-0">
 					<div class="col-12 px-4 mt-3">
-						<h2 class="h2">Changed encumbrance for all #countRecords.ct# cataloged items [in #encodeForHtml(result_id)#]</h2>
+						<h2 class="h2">Changed encumbrance for all #countRecords.ct# cataloged items [in #encodeForHtml(variables.result_id)#]</h2>
 						<ul class="col-12 list-group list-group-horizontal">
 							<li class="list-group-item d-flex justify-content-between align-items-center">
 								<a href="#returnURL#"><i class="fa fa-arrow-left"></i> Back to Manage Encumbrance</a>
 							</li>
 							<li class="list-group-item d-flex justify-content-between align-items-center">
-								<a href="/specimens/manageSpecimens.cfm?result_id=#encodeForURL(result_id)#"><i class="fa fa-arrow-left"></i> Back to Manage Results </a>
+								<a href="/specimens/manageSpecimens.cfm?result_id=#encodeForURL(variables.result_id)#"><i class="fa fa-arrow-left"></i> Back to Manage Results </a>
 							</li>
 						</ul>
 					</div>
@@ -209,7 +220,7 @@
 				(
 					select collection_object_id from user_search_table 
 					where 
-						result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+						result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 				) 
 		ORDER BY 
 			cataloged_item.collection_object_id

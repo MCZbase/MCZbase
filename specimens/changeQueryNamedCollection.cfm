@@ -21,18 +21,32 @@ limitations under the License.
 --->
 <cfset pageTitle = "Manage Cataloged Items in Named Group">
 <cfinclude template="/shared/_header.cfm">
-<cfif NOT isdefined("action") >
-	<cfset action="selectColl">
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="url.collection_object_id" default="">
+<cfparam name="form.collection_object_id" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.underscore_collection_id" default="">
+<cfparam name="form.recordcount" default="">
+<cfparam name="form.pass" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfset variables.collection_object_id = form.collection_object_id>
+<cfif len(variables.collection_object_id) EQ 0><cfset variables.collection_object_id = url.collection_object_id></cfif>
+<!--- changes are made only from the posted form --->
+<cfset variables.action = "selectColl">
+<cfif listFind("addItems,removeItems", form.action) GT 0>
+	<cfset variables.action = form.action>
 </cfif>
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="selectColl">
 		<cfoutput>
 			<cfset pass = "">
-			<cfif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
+			<cfif listlen(variables.collection_object_id) is 1>
 				<cfset pass = "collection_object">
-			<cfelseif  isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
+			<cfelseif  listlen(variables.collection_object_id) gt 1>
 				<cfset pass = "collection_object list">
-			<cfelseif isDefined("result_id") AND len(result_id) GT 0>
+			<cfelseif len(variables.result_id) GT 0>
 				<cfset pass = "result_id">
 			</cfif>
 			<cfquery name="getItems" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -53,19 +67,19 @@ limitations under the License.
 					left outer join geog_auth_rec on locality.geog_auth_rec_id = geog_auth_rec.geog_auth_rec_id 
 					left outer join identification on cataloged_item.collection_object_id = identification.collection_object_id
 					join collection on cataloged_item.collection_id = collection.collection_id
-					<cfif isdefined("result_id") and len(result_id) gt 1>
+					<cfif len(variables.result_id) gt 1>
 						join user_search_table on cataloged_item.collection_object_id = user_search_table.collection_object_id
-					<cfelseif (not isdefined("collection_object_id")) > 
+					<cfelseif len(variables.collection_object_id) EQ 0> 
 						left outer join #session.SpecSrchTab# on cataloged_item.collection_object_id = #session.SpecSrchTab#.collection_object_id
 					</cfif>
 				WHERE
 					identification.accepted_id_fg = 1 AND
-					<cfif isdefined("result_id") and len(result_id) gt 1>
-						result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
-					<cfelseif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
-						cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-					<cfelseif  isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
-						cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+					<cfif len(variables.result_id) gt 1>
+						result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
+					<cfelseif listlen(variables.collection_object_id) is 1>
+						cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+					<cfelseif  listlen(variables.collection_object_id) gt 1>
+						cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 					<cfelse>
 						#session.SpecSrchTab#.collection_object_id is not null
 					</cfif>
@@ -75,7 +89,7 @@ limitations under the License.
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$("##do_change_button").prop("disabled",true);
 						$("##do_change_button").addClass("disabled");
@@ -102,11 +116,11 @@ limitations under the License.
 							<form id="changeItemsForm" name="changeItems" method="post" action="/specimens/changeQueryNamedCollection.cfm" onsubmit="return noenter();">
 								<input type="hidden" name="recordcount" value="#getItems.recordcount#">
 								<input type="hidden" name="pass" value="#pass#">
-								<cfif isdefined("collection_object_id") AND len(collection_object_id) GT 0 >
-									<input type="hidden" name="collection_object_id" value="#collection_object_id#">
+								<cfif len(variables.collection_object_id) GT 0 >
+									<input type="hidden" name="collection_object_id" value="#encodeForHtmlAttribute(variables.collection_object_id)#">
 								</cfif>
-								<cfif isdefined("result_id") AND len(result_id) GT 0 >
-									<input type="hidden" name="result_id" value="#result_id#">
+								<cfif len(variables.result_id) GT 0 >
+									<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 								</cfif>
 								<div class="form-row mb-3">
 									<div class="col-12 col-md-8">
@@ -167,35 +181,33 @@ limitations under the License.
 		</cfoutput>
 	</cfcase>
 	<cfcase value="addItems">
-		<cfif NOT isdefined("underscore_collection_id")>
+		<cfif len(form.underscore_collection_id) EQ 0>
 			<cfthrow message="No named group selected, unable to add cataloged items">
-		<cfelseif len(underscore_collection_id) EQ 0 >
-			<cfthrow message="No named group selected (blank id value provided), unable to add cataloged items">
 		</cfif>
-		<cfif NOT isdefined("recordcount") OR recordcount EQ 0>
+		<cfif NOT isNumeric(form.recordcount) OR form.recordcount EQ 0>
 			<cfthrow message="No cataloged items to add to named group.">
 		</cfif>
-		<cfif NOT isdefined("pass") OR len(pass) EQ 0>
+		<cfif len(form.pass) EQ 0>
 			<cfthrow message="Error: No means included by which to add to named group.  File a bug report.">
 		</cfif>
 		<cfset numberInResult = 0>
 		<cfset numberChanged = 0>
 		<cfset collectionName = "">
-		<cfif pass EQ "result_id">
+		<cfif form.pass EQ "result_id">
 			<cftransaction>
 				<cfquery name="countToAdd" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT count(*) as ct 
 					FROM user_search_table
-					WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 				</cfquery>
-				<cfif countToAdd.ct NEQ recordcount>
+				<cfif countToAdd.ct NEQ form.recordcount>
 					<cfthrow message="Add failed.  Discrepancy between the expected and actual number of records to add, result set modified since search was run.">
 				</cfif>
 				<cfset numberInResult = countToAdd.ct>
 				<cfquery name="unColl" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT underscore_collection.underscore_collection_id as id, collection_name
 					FROM underscore_collection
-					WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+					WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.underscore_collection_id#">
 				</cfquery>
 				<cfset idToAdd = unColl.id>
 				<cfset collectionName = unColl.collection_name>
@@ -207,12 +219,12 @@ limitations under the License.
 						into underscore_relation (underscore_collection_id, collection_object_id)
 					SELECT <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#idToAdd#">, collection_object_id 
 						FROM user_search_table
-						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 				</cfquery>
 				<cfset numberChanged = add_result.recordcount>
 			</cftransaction>
-		<cfelseif pass EQ "collection_object" OR pass EQ "collection_object list">
-			<cfif NOT (isdefined("collection_object_id") AND listlen(collection_object_id) GT 0) >
+		<cfelseif form.pass EQ "collection_object" OR form.pass EQ "collection_object list">
+			<cfif NOT (listlen(variables.collection_object_id) GT 0) >
 				<cfthrow message="No cataloged items listed to add to named group.">
 			</cfif>
 			<cftransaction>
@@ -220,20 +232,20 @@ limitations under the License.
 					select count(*) as ct 
 					from cataloged item 
 					where 
-						<cfif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
-							cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-						<cfelseif  isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
-							cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+						<cfif listlen(variables.collection_object_id) is 1>
+							cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+						<cfelseif  listlen(variables.collection_object_id) gt 1>
+							cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 						</cfif>
 				</cfquery>
-				<cfif countToAdd.ct NEQ recordcount>
+				<cfif countToAdd.ct NEQ form.recordcount>
 					<cfthrow message="Add failed.  Discrepancy between the expected and actual number of records to add.">
 				</cfif>
 				<cfset numberInResult = countToAdd.ct>
 				<cfquery name="unColl" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT underscore_collection.underscore_collection_id as id, collection_name
 					FROM underscore_collection
-					WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+					WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.underscore_collection_id#">
 				</cfquery>
 				<cfset idToAdd = unColl.id>
 				<cfset collectionName = unColl.collection_name>
@@ -246,10 +258,10 @@ limitations under the License.
 					select <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#idToAdd#">, collection_object_id 
 						from cataloged item 
 						where 
-							<cfif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
-								cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-							<cfelseif isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
-								cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+							<cfif listlen(variables.collection_object_id) is 1>
+								cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+							<cfelseif listlen(variables.collection_object_id) gt 1>
+								cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 							</cfif>
 				</cfquery>
 				<cfset numberChanged = add_result.recordcount>
@@ -261,13 +273,13 @@ limitations under the License.
 			<div class="container-fluid">
 				<div class="row mx-0">
 					<div class="col-12 px-4 mt-3">
-						<h2 class="h2">Added #numberChanged# cataloged items [in #encodeForHtml(result_id)#] to Named Group: #collectionName#</h2>
+						<h2 class="h2">Added #numberChanged# cataloged items [in #encodeForHtml(variables.result_id)#] to Named Group: #collectionName#</h2>
 						<ul class="col-12 list-group list-group-horizontal">
 							<cfif numberInResult NEQ numberChanged>
 								<p>Some of these specimens were already in this named group, manage from this result can not easily reverse the addition of the others.</p>
 							</cfif>
 							<li class="list-group-item d-flex justify-content-between align-items-center">
-								<a href="/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=#underscore_collection_id#">View Named Group #collectionName#</a>
+								<a href="/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=#encodeForUrl(form.underscore_collection_id)#">View Named Group #collectionName#</a>
 							</li>
 						</ul>
 					</div>
@@ -276,35 +288,33 @@ limitations under the License.
 		</cfoutput>
 	</cfcase>
 	<cfcase value="removeItems">
-		<cfif NOT isdefined("underscore_collection_id")>
+		<cfif len(form.underscore_collection_id) EQ 0>
 			<cfthrow message="No named group selected, unable to remove cataloged items">
-		<cfelseif len(underscore_collection_id) EQ 0 >
-			<cfthrow message="No named group selected (blank id value provided), unable to remove cataloged items">
 		</cfif>
-		<cfif NOT isdefined("recordcount") OR recordcount EQ 0>
+		<cfif NOT isNumeric(form.recordcount) OR form.recordcount EQ 0>
 			<cfthrow message="No cataloged items to remove from named group.">
 		</cfif>
-		<cfif NOT isdefined("pass") OR len(pass) EQ 0>
+		<cfif len(form.pass) EQ 0>
 			<cfthrow message="Error: No means included by which to remove from named group.  File a bug report.">
 		</cfif>
 		<cfset numberInResult = 0>
 		<cfset numberChanged = 0>
 		<cfset collectionName = "">
-		<cfif pass EQ "result_id">
+		<cfif form.pass EQ "result_id">
 			<cftransaction>
 				<cfquery name="countToRemove" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT count(*) as ct 
 					FROM user_search_table
-					WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 				</cfquery>
-				<cfif countToRemove.ct NEQ recordcount>
+				<cfif countToRemove.ct NEQ form.recordcount>
 					<cfthrow message="Remove failed.  Discrepancy between the expected and actual number of records to remove, result set modified since search was run.">
 				</cfif>
 				<cfset numberInResult = countToRemove.ct>
 				<cfquery name="unColl" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT underscore_collection.underscore_collection_id as id, collection_name
 					FROM underscore_collection
-					WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+					WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.underscore_collection_id#">
 				</cfquery>
 				<cfset idToRemove = unColl.id>
 				<cfset collectionName = unColl.collection_name>
@@ -319,13 +329,13 @@ limitations under the License.
 						collection_object_id IN (
 							SELECT collection_object_id 
 							FROM user_search_table
-							WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+							WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 						)
 				</cfquery>
 				<cfset numberChanged = remove_result.recordcount>
 			</cftransaction>
-		<cfelseif pass EQ "collection_object" OR pass EQ "collection_object list">
-			<cfif NOT (isdefined("collection_object_id") AND listlen(collection_object_id) GT 0) >
+		<cfelseif form.pass EQ "collection_object" OR form.pass EQ "collection_object list">
+			<cfif NOT (listlen(variables.collection_object_id) GT 0) >
 				<cfthrow message="No cataloged items listed to remove from named group.">
 			</cfif>
 			<cftransaction>
@@ -333,20 +343,20 @@ limitations under the License.
 					select count(*) as ct 
 					from cataloged item 
 					where 
-						<cfif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
-							cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-						<cfelseif  isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
-							cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+						<cfif listlen(variables.collection_object_id) is 1>
+							cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+						<cfelseif  listlen(variables.collection_object_id) gt 1>
+							cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 						</cfif>
 				</cfquery>
-				<cfif countToRemove.ct NEQ recordcount>
+				<cfif countToRemove.ct NEQ form.recordcount>
 					<cfthrow message="Remove failed.  Discrepancy between the expected and actual number of records to remove.">
 				</cfif>
 				<cfset numberInResult = countToRemove.ct>
 				<cfquery name="unColl" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT underscore_collection.underscore_collection_id as id, collection_name
 					FROM underscore_collection
-					WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+					WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.underscore_collection_id#">
 				</cfquery>
 				<cfset idToRemove = unColl.id>
 				<cfset collectionName = unColl.collection_name>
@@ -358,10 +368,10 @@ limitations under the License.
 					WHERE 
 						underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#idToRemove#">
 						AND 
-						<cfif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
-							collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-						<cfelseif isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
-							collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+						<cfif listlen(variables.collection_object_id) is 1>
+							collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+						<cfelseif listlen(variables.collection_object_id) gt 1>
+							collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 						</cfif>
 				</cfquery>
 				<cfset numberChanged = remove_result.recordcount>
@@ -373,7 +383,7 @@ limitations under the License.
 			<div class="container-fluid">
 				<div class="row mx-0">
 					<div class="col-12 px-4 mt-3">
-						<h2 class="h2">Removed #numberChanged# cataloged items [in #encodeForHtml(result_id)#] from Named Group: #collectionName#</h2>
+						<h2 class="h2">Removed #numberChanged# cataloged items [in #encodeForHtml(variables.result_id)#] from Named Group: #collectionName#</h2>
 						<cfif numberChanged EQ 0>
 							<p>None these specimens were in this named group.</p>
 						<cfelseif numberInResult NEQ numberChanged>
@@ -381,7 +391,7 @@ limitations under the License.
 						</cfif>
 						<ul class="col-12 list-group list-group-horizontal">
 							<li class="list-group-item d-flex justify-content-between align-items-center">
-								<a href="/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=#underscore_collection_id#">View Named Group #collectionName#</a>
+								<a href="/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=#encodeForUrl(form.underscore_collection_id)#">View Named Group #collectionName#</a>
 							</li>
 						</ul>
 					</div>
