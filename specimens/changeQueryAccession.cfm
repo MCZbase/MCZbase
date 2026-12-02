@@ -235,7 +235,8 @@
 							result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 					)
 				</cfquery>
-				<cfif countCheck.ct GT upAccn_result.recordcount>
+				<cfif upAccn_result.recordcount GT countCheck.ct>
+					<cftransaction action="rollback">
 					<cfthrow message="Error: Query would update more rows (#upAccn_result.recordcount#) than there are in the result (#countCheck.ct#).">
 				</cfif>
 				<cftransaction action="commit">
