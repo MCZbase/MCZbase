@@ -41,6 +41,9 @@ limitations under the License.
 <cfparam name="form.newIdById_two" default="">
 <cfparam name="form.newIdById_three" default="">
 <cfparam name="form.publication_id" default="">
+<cfparam name="form.idBy_two" default="">
+<cfparam name="form.idBy_three" default="">
+<cfparam name="form.publication" default="">
 <cfset variables.result_id = form.result_id>
 <cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
 <cfset variables.collection_object_id = form.collection_object_id>
@@ -75,9 +78,32 @@ limitations under the License.
 			</cfif>
 			<cfset success=false>
 			<cfset errorMessage ="">
+			<!--- a name typed but not picked from its list arrives without its id --->
+			<cfset variables.notPicked = "">
+			<cfif NOT REFind("^[0-9]+$", form.taxona_id)>
+				<cfset variables.notPicked = listAppend(variables.notPicked, "Taxon A", ";")>
+			</cfif>
+			<cfif form.taxa_formula contains "B" AND NOT REFind("^[0-9]+$", form.taxonb_id)>
+				<cfset variables.notPicked = listAppend(variables.notPicked, "Taxon B", ";")>
+			</cfif>
+			<cfif NOT REFind("^[0-9]+$", form.newIdById)>
+				<cfset variables.notPicked = listAppend(variables.notPicked, "Identified By", ";")>
+			</cfif>
+			<cfif len(trim(form.idBy_two)) GT 0 AND NOT REFind("^[0-9]+$", form.newIdById_two)>
+				<cfset variables.notPicked = listAppend(variables.notPicked, "second ID By", ";")>
+			</cfif>
+			<cfif len(trim(form.idBy_three)) GT 0 AND NOT REFind("^[0-9]+$", form.newIdById_three)>
+				<cfset variables.notPicked = listAppend(variables.notPicked, "third ID By", ";")>
+			</cfif>
+			<cfif len(trim(form.publication)) GT 0 AND NOT REFind("^[0-9]+$", form.publication_id)>
+				<cfset variables.notPicked = listAppend(variables.notPicked, "Sensu", ";")>
+			</cfif>
 			<!--- loop through the collection_object_list and update things one at a time--->
 			<cftransaction>
 				<cftry>
+					<cfif len(variables.notPicked) GT 0>
+						<cfthrow message="Nothing was changed. Select an item from the pick list that appears as you type for: #replace(variables.notPicked, ";", ", ", "all")#.">
+					</cfif>
 					<cfquery name="specimenList" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						SELECT
 							collection_object_id
@@ -256,7 +282,17 @@ limitations under the License.
 			</script>
 			<div class="col-12 px-3 px-xl-4 pt-4">
 				<h1 class="h2" id="formHead">Add a new Current Identification to <strong>All</strong> specimens listed below:</h1>
-				<form name="newID" method="post" action="/specimens/changeQueryIdentification.cfm">
+				<script>
+					var newIdPickFields = [
+						{ name: 'taxona', id: 'taxona_id', label: 'Taxon A' },
+						{ name: 'taxonb', id: 'taxonb_id', label: 'Taxon B' },
+						{ name: 'idBy', id: 'newIdById', label: 'Identified By' },
+						{ name: 'idBy_two', id: 'newIdById_two', label: 'second ID By' },
+						{ name: 'idBy_three', id: 'newIdById_three', label: 'third ID By' },
+						{ name: 'publication', id: 'publication_id', label: 'Sensu' }
+					];
+				</script>
+				<form name="newID" method="post" action="/specimens/changeQueryIdentification.cfm" onsubmit="return checkPickFields(newIdPickFields, 'newIdFeedback');">
 					<input type="hidden" name="Action" value="createManyNew">
 					<cfif mode EQ "result_id">
 						<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#" >
@@ -407,6 +443,7 @@ limitations under the License.
 						</script> 
 						<div class="col-12">
 							<input type="submit" id="s_btn" value="Add Identification to all listed specimens" class="btn btn-xs mt-2 btn-primary">
+							<output id="newIdFeedback" class="d-block text-danger mt-1"></output>
 						</div>
 					</div>
 				</form>

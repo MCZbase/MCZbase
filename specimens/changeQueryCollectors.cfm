@@ -88,6 +88,7 @@
 					MCZBASE.GET_AGENTNAMEOFTYPE(collector.agent_id)
 			</cfquery>
 			<script>
+				var collectorPickFields = [ { name: 'name', id: 'agent_id', label: 'Agent Name', required: true } ];
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
@@ -156,11 +157,12 @@
 										<input type="button" id="insert_button"
 											value="Insert Agent" 
 											class="btn btn-xs btn-primary"
-		   								onclick="tweakColls.action.value='insertColl';submit();">
+		   								onclick="if (checkPickFields(collectorPickFields, 'tweakCollsFeedback')) { tweakColls.action.value='insertColl'; tweakColls.submit(); }">
 										<input type="button"  id="remove_button"
 											value="Remove Agent" 
 											class="btn btn-xs btn-warning"
-		   								onclick="tweakColls.action.value='deleteColl';submit();">
+		   								onclick="if (checkPickFields(collectorPickFields, 'tweakCollsFeedback')) { tweakColls.action.value='deleteColl'; tweakColls.submit(); }">
+										<output id="tweakCollsFeedback" class="d-block text-danger mt-1"></output>
 									</div>
 								</div>
 							</form>
@@ -316,12 +318,30 @@
 								SELECT collection_object_id FROM user_search_table
 								WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 							)
-					</cfquery>			
+					</cfquery>
+					<!--- insert preparators at position 1 --->
 					<cfloop query="getObjects">
+						<cfquery name="insOne" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
+							insert into collector (
+								collection_object_id,
+								agent_id,
+								collector_role,
+								coll_order
+							) values (
+								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#">,
+								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#">,
+								'p',
+								1
+							)
+						</cfquery>
+					</cfloop>
+				<cfelseif form.coll_order is "last" and form.collector_role is 'p'>
+					<cfloop query="getObjects">
+						<!--- find highest numbered preparator for this cataloged item--->
 						<cfquery name="max" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 							SELECT max(coll_order) +1 m 
-							FROM collector 
-							WHERE
+							FROM collector
+							WHERE 
 								collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#">
 								and collector_role='p'
 						</cfquery>
@@ -341,28 +361,6 @@
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#">,
 								'p',
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#newM#">
-							)
-						</cfquery>
-					</cfloop>
-				<cfelseif form.coll_order is "last" and form.collector_role is 'p'>
-					<cfloop query="getObjects">
-						<cfquery name="max" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-							SELECT max(coll_order) +1 m 
-							FROM collector
-							WHERE 
-								collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#">
-						</cfquery>
-						<cfquery name="insOne" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-							insert into collector (
-								collection_object_id,
-								agent_id,
-								collector_role,
-								coll_order
-							) values (
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#">,
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#">,
-								'p',
-								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#max.m#">
 							)
 						</cfquery>
 					</cfloop>				
@@ -405,7 +403,7 @@
 								agent_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.agent_id#"> and
 								collector_role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.collector_role#">
 						</cfquery>
-						<!--- decrement the coll_order for collectors above the removed collector in order --->
+						<!--- decrement the coll_order for agents in the same role above the removed agent in order --->
 						<cfquery name="decrement" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 							update 
 								collector 
@@ -413,6 +411,7 @@
 								coll_order=coll_order -1
 							where	 
 								collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getObjects.collection_object_id#"> and
+								collector_role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.collector_role#"> and
 								coll_order > <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#max.coll_order#">
 						</cfquery>
 					</cfif>

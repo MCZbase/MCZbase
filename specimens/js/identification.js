@@ -5,11 +5,14 @@
 */
 function addNewIdBy(n) {
 	$('.determiner_block_' + n).show();
-	$('#newIdBy_' + n).addClass('reqdClr');
 }
+/** Hide an added determiner, clearing its picked agent so it isn't saved.
+ * @param n the suffix of the determiner's fields, two or three.
+ */
 function clearNewIdBy (n) {
 	$('.determiner_block_' + n).hide();
-	$('#newIdBy_' + n).val('').removeClass('reqdClr');
+	$('#idBy_' + n).val('');
+	$('#newIdById_' + n).val('');
 }
 function newIdFormula (f) {
 			
