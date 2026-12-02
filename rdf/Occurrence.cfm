@@ -432,6 +432,8 @@ limitations under the License.
 <cfelse>
 	<cfset variables.coordinateMask = "0">
 </cfif>
+<!--- MCZbase joins the levels of higher geography with ": "; Darwin Core recommends " | ". --->
+<cfset variables.higherGeography = replace(occur.higher_geog, ": ", " | ", "all")>
 <cfset variables.outDecLat = occur.dec_lat>
 <cfset variables.outDecLong = occur.dec_long>
 <!--- The sign is applied here rather than left to the mask.  A mask that got it wrong would put a
@@ -485,7 +487,7 @@ limitations under the License.
 </cfif><cfif singleOccurrence AND len(occur.individualcount) GT 0>   <dwc:individualCount>#xmlFormat(occur.individualcount)#</dwc:individualCount>
 </cfif><cfif len(occur.associatedsequences) GT 0>   <dwc:associatedSequences>#xmlFormat(occur.associatedsequences)#</dwc:associatedSequences>
 </cfif><cfif len(occur.highergeographyid) GT 0>   <dwc:higherGeographyID>#xmlFormat(occur.highergeographyid)#</dwc:higherGeographyID>
-</cfif><cfif len(occur.higher_geog) GT 0>   <dwc:higherGeography>#xmlFormat(occur.higher_geog)#</dwc:higherGeography>
+</cfif><cfif len(variables.higherGeography) GT 0>   <dwc:higherGeography>#xmlFormat(variables.higherGeography)#</dwc:higherGeography>
 </cfif><cfif len(occur.continent) GT 0>   <dwc:continent>#xmlFormat(occur.continent)#</dwc:continent>
 </cfif><cfif len(occur.waterbody) GT 0>   <dwc:waterBody>#xmlFormat(occur.waterbody)#</dwc:waterBody>
 </cfif><cfif len(occur.island_group) GT 0>   <dwc:islandGroup>#xmlFormat(occur.island_group)#</dwc:islandGroup>
@@ -502,8 +504,8 @@ limitations under the License.
 </cfif>   <dwc:country>#xmlFormat(country)#</dwc:country>
    <dwc:stateProvince>#xmlFormat(state_prov)#</dwc:stateProvince>
    <dwc:locality>#xmlFormat(spec_locality)#</dwc:locality>
-   <dwc:recordedBy>#xmlFormat(collectors)#</dwc:recordedBy><cfif colls.recordcount GT 0><cfloop query="colls">
-   <dwciri:recordedBy rdf:resource="#xmlFormat(colls.agentguid)#"/>
+   <dwc:recordedBy>#xmlFormat(collectors)#</dwc:recordedBy>
+<cfif colls.recordcount GT 0><cfloop query="colls">   <dwciri:recordedBy rdf:resource="#xmlFormat(colls.agentguid)#"/>
 </cfloop></cfif>   <dwc:eventDate>#xmlFormat(eventDate)#</dwc:eventDate>
    <dwc:day>#xmlFormat(day)#</dwc:day>
    <dwc:month>#xmlFormat(month)#</dwc:month>
@@ -588,7 +590,7 @@ limitations under the License.
 </cfif><cfif singleOccurrence AND len(occur.individualcount) GT 0>   dwc:individualCount "#variables.rdfEscape.escapeForTurtle(occur.individualcount)#";
 </cfif><cfif len(occur.associatedsequences) GT 0>   dwc:associatedSequences "#variables.rdfEscape.escapeForTurtle(occur.associatedsequences)#";
 </cfif><cfif len(occur.highergeographyid) GT 0>   dwc:higherGeographyID "#variables.rdfEscape.escapeForTurtle(occur.highergeographyid)#";
-</cfif><cfif len(occur.higher_geog) GT 0>   dwc:higherGeography "#variables.rdfEscape.escapeForTurtle(occur.higher_geog)#";
+</cfif><cfif len(variables.higherGeography) GT 0>   dwc:higherGeography "#variables.rdfEscape.escapeForTurtle(variables.higherGeography)#";
 </cfif><cfif len(occur.continent) GT 0>   dwc:continent "#variables.rdfEscape.escapeForTurtle(occur.continent)#";
 </cfif><cfif len(occur.waterbody) GT 0>   dwc:waterBody "#variables.rdfEscape.escapeForTurtle(occur.waterbody)#";
 </cfif><cfif len(occur.island_group) GT 0>   dwc:islandGroup "#variables.rdfEscape.escapeForTurtle(occur.island_group)#";
@@ -605,10 +607,9 @@ limitations under the License.
 </cfif>   dwc:country "#variables.rdfEscape.escapeForTurtle(country)#";
 <cfif len(state_prov) GT 0>   dwc:stateProvince "#variables.rdfEscape.escapeForTurtle(state_prov)#";
 </cfif>   dwc:locality "#variables.rdfEscape.escapeForTurtle(spec_locality)#";
-   dwc:recordedBy "#variables.rdfEscape.escapeForTurtle(collectors)#";<cfif colls.recordcount GT 0><cfloop query="colls">
-   dwciri:recordedBy <#variables.rdfEscape.escapeForIri(colls.agentguid)#>;
-</cfloop>
-</cfif>   dwc:eventDate "#variables.rdfEscape.escapeForTurtle(eventDate)#";
+   dwc:recordedBy "#variables.rdfEscape.escapeForTurtle(collectors)#";
+<cfif colls.recordcount GT 0><cfloop query="colls">   dwciri:recordedBy <#variables.rdfEscape.escapeForIri(colls.agentguid)#>;
+</cfloop></cfif>   dwc:eventDate "#variables.rdfEscape.escapeForTurtle(eventDate)#";
 <cfif len(day) GT 0>   dwc:day "#variables.rdfEscape.escapeForTurtle(day)#";
 </cfif><cfif len(month) GT 0>   dwc:month "#variables.rdfEscape.escapeForTurtle(month)#";
 </cfif><cfif len(year) GT 0>   dwc:year "#variables.rdfEscape.escapeForTurtle(year)#";
@@ -690,7 +691,7 @@ limitations under the License.
 </cfif><cfif singleOccurrence AND len(occur.individualcount) GT 0>  "dwc:individualCount":"#variables.rdfEscape.escapeForJson(occur.individualcount)#",
 </cfif><cfif len(occur.associatedsequences) GT 0>  "dwc:associatedSequences":"#variables.rdfEscape.escapeForJson(occur.associatedsequences)#",
 </cfif><cfif len(occur.highergeographyid) GT 0>  "dwc:higherGeographyID":"#variables.rdfEscape.escapeForJson(occur.highergeographyid)#",
-</cfif><cfif len(occur.higher_geog) GT 0>  "dwc:higherGeography":"#variables.rdfEscape.escapeForJson(occur.higher_geog)#",
+</cfif><cfif len(variables.higherGeography) GT 0>  "dwc:higherGeography":"#variables.rdfEscape.escapeForJson(variables.higherGeography)#",
 </cfif><cfif len(occur.continent) GT 0>  "dwc:continent":"#variables.rdfEscape.escapeForJson(occur.continent)#",
 </cfif><cfif len(occur.waterbody) GT 0>  "dwc:waterBody":"#variables.rdfEscape.escapeForJson(occur.waterbody)#",
 </cfif><cfif len(occur.island_group) GT 0>  "dwc:islandGroup":"#variables.rdfEscape.escapeForJson(occur.island_group)#",
@@ -706,9 +707,9 @@ limitations under the License.
 </cfif><cfif len(occur.max_depth_in_m) GT 0>  "dwc:maximumDepthInMeters":"#variables.rdfEscape.escapeForJson(occur.max_depth_in_m)#",
 </cfif>  "dwc:country":"#variables.rdfEscape.escapeForJson(country)#",
 <cfif len(state_prov) GT 0>  "dwc:stateProvince":"#variables.rdfEscape.escapeForJson(state_prov)#",
-</cfif> "dwc:locality":"#variables.rdfEscape.escapeForJson(spec_locality)#",
-  "dwc:recordedBy":"#variables.rdfEscape.escapeForJson(collectors)#",<cfif colls.recordcount GT 0>
-  "dwciri:recordedBy": [
+</cfif>  "dwc:locality":"#variables.rdfEscape.escapeForJson(spec_locality)#",
+  "dwc:recordedBy":"#variables.rdfEscape.escapeForJson(collectors)#",
+<cfif colls.recordcount GT 0>  "dwciri:recordedBy": [
 <cfset separator=""><cfloop query="colls">    #separator#{ "@id": "#variables.rdfEscape.escapeForJson(colls.agentguid)#" }
 <cfset separator=","></cfloop>  ],
 </cfif>  "dwc:eventDate":"#variables.rdfEscape.escapeForJson(eventDate)#",
