@@ -176,6 +176,13 @@ limitations under the License.
 <cfset taxonid = "">
 <cfset scientificnameid = "">
 <cfset author_text = "">
+<cfset kingdom = "">
+<cfset phylum = "">
+<cfset phylclass = "">
+<cfset phylorder = "">
+<cfset superfamily = "">
+<cfset family = "">
+<cfset subfamily = "">
 <cfset identification_id = "">
 <cfif lookup EQ "guid">
 	<cfquery name="checkMultiple" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -218,7 +225,8 @@ limitations under the License.
 			<cfif NOT getCurrentIdentificationSP.taxa_formula CONTAINS 'B'>
 				<!--- lookup taxonomy from the sole taxon in the identification --->
 				<cfquery name="getTaxonomy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" timeout="#Application.short_timeout#">
-					SELECT taxonomy.taxon_name_id, taxonid, scientificnameid, author_text
+					SELECT taxonomy.taxon_name_id, taxonid, scientificnameid, author_text,
+						kingdom, phylum, phylclass, phylorder, superfamily, family, subfamily
 					FROM
 						identification_taxonomy	
 						join taxonomy on identification_taxonomy.taxon_name_id = taxonomy.taxon_name_id
@@ -228,6 +236,13 @@ limitations under the License.
 					<cfset taxonid = getTaxonomy.taxonid>
 					<cfset scientificnameid = getTaxonomy.scientificnameid>
 					<cfset author_text = getTaxonomy.author_text>
+					<cfset kingdom = getTaxonomy.kingdom>
+					<cfset phylum = getTaxonomy.phylum>
+					<cfset phylclass = getTaxonomy.phylclass>
+					<cfset phylorder = getTaxonomy.phylorder>
+					<cfset superfamily = getTaxonomy.superfamily>
+					<cfset family = getTaxonomy.family>
+					<cfset subfamily = getTaxonomy.subfamily>
 				</cfif>
 			</cfif>
 		</cfif>
@@ -258,6 +273,13 @@ limitations under the License.
 			flat.made_date as date_identified,
 			REPLACE(REPLACE(flat.typestatusplain,'<i>'),'</i>') AS typestatus,
 			flat.author_text,
+			flat.kingdom,
+			flat.phylum,
+			flat.phylclass,
+			flat.phylorder,
+			flat.superfamily,
+			flat.family,
+			flat.subfamily,
 		<cfelse>
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#scientificName#"> as scientific_name,
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#taxonId#"> as taxonid,
@@ -267,6 +289,13 @@ limitations under the License.
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#dateIdentified#"> as date_identified,
 			'' AS typestatus,
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#author_text#"> as author_text,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#kingdom#"> as kingdom,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#phylum#"> as phylum,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#phylclass#"> as phylclass,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#phylorder#"> as phylorder,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#superfamily#"> as superfamily,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#family#"> as family,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#subfamily#"> as subfamily,
 		</cfif>
 		flat.collectors,
 		flat.recordedbyid,
@@ -397,7 +426,14 @@ limitations under the License.
    <dwc:scientificNameAuthorship>#xmlFormat(author_text)#</dwc:scientificNameAuthorship>
    <dwc:taxonID>#xmlFormat(taxonid)#</dwc:taxonID>
    <dwc:scientificNameID>#xmlFormat(scientificnameid)#</dwc:scientificNameID>
-   <dwc:identifiedBy>#xmlFormat(identifiedby)#</dwc:identifiedBy>
+<cfif len(occur.kingdom) GT 0>   <dwc:kingdom>#xmlFormat(occur.kingdom)#</dwc:kingdom>
+</cfif><cfif len(occur.phylum) GT 0>   <dwc:phylum>#xmlFormat(occur.phylum)#</dwc:phylum>
+</cfif><cfif len(occur.phylclass) GT 0>   <dwc:class>#xmlFormat(occur.phylclass)#</dwc:class>
+</cfif><cfif len(occur.phylorder) GT 0>   <dwc:order>#xmlFormat(occur.phylorder)#</dwc:order>
+</cfif><cfif len(occur.superfamily) GT 0>   <dwc:superfamily>#xmlFormat(occur.superfamily)#</dwc:superfamily>
+</cfif><cfif len(occur.family) GT 0>   <dwc:family>#xmlFormat(occur.family)#</dwc:family>
+</cfif><cfif len(occur.subfamily) GT 0>   <dwc:subfamily>#xmlFormat(occur.subfamily)#</dwc:subfamily>
+</cfif>   <dwc:identifiedBy>#xmlFormat(identifiedby)#</dwc:identifiedBy>
 <cfif len(identifiedbyid) GT 0>   <dwciri:identifiedBy rdf:resource="#xmlFormat(identifiedbyid)#"/>
 </cfif><cfif len(date_identified) GT 0>   <dwc:dateIdentified>#xmlFormat(date_identified)#</dwc:dateIdentified>
 </cfif><cfif len(typestatus) GT 0>   <dwc:typeStatus>#xmlFormat(typestatus)#</dwc:typeStatus>
@@ -459,6 +495,13 @@ limitations under the License.
    dwc:scientificNameAuthorship "#variables.rdfEscape.escapeForTurtle(author_text)#";
 <cfif len(taxonid) GT 0>   dwc:taxonID "#variables.rdfEscape.escapeForTurtle(taxonid)#";
 </cfif><cfif len(scientificnameid) GT 0>   dwc:scientificNameID "#variables.rdfEscape.escapeForTurtle(scientificnameid)#";
+</cfif><cfif len(occur.kingdom) GT 0>   dwc:kingdom "#variables.rdfEscape.escapeForTurtle(occur.kingdom)#";
+</cfif><cfif len(occur.phylum) GT 0>   dwc:phylum "#variables.rdfEscape.escapeForTurtle(occur.phylum)#";
+</cfif><cfif len(occur.phylclass) GT 0>   dwc:class "#variables.rdfEscape.escapeForTurtle(occur.phylclass)#";
+</cfif><cfif len(occur.phylorder) GT 0>   dwc:order "#variables.rdfEscape.escapeForTurtle(occur.phylorder)#";
+</cfif><cfif len(occur.superfamily) GT 0>   dwc:superfamily "#variables.rdfEscape.escapeForTurtle(occur.superfamily)#";
+</cfif><cfif len(occur.family) GT 0>   dwc:family "#variables.rdfEscape.escapeForTurtle(occur.family)#";
+</cfif><cfif len(occur.subfamily) GT 0>   dwc:subfamily "#variables.rdfEscape.escapeForTurtle(occur.subfamily)#";
 </cfif>   dwc:identifiedBy "#variables.rdfEscape.escapeForTurtle(identifiedby)#";
 <cfif len(identifiedbyid) GT 0>   dwciri:identifiedBy <#variables.rdfEscape.escapeForIri(identifiedbyid)#>;
 </cfif><cfif len(date_identified) GT 0>   dwc:dateIdentified "#variables.rdfEscape.escapeForTurtle(date_identified)#";
@@ -520,6 +563,13 @@ limitations under the License.
   "dwc:scientificNameAuthorship":"#variables.rdfEscape.escapeForJson(author_text)#",
 <cfif len(taxonid) GT 0>  "dwc:taxonID":"#variables.rdfEscape.escapeForJson(taxonid)#",
 </cfif><cfif len(scientificnameid) GT 0>  "dwc:scientificNameID":"#variables.rdfEscape.escapeForJson(scientificnameid)#",
+</cfif><cfif len(occur.kingdom) GT 0>  "dwc:kingdom":"#variables.rdfEscape.escapeForJson(occur.kingdom)#",
+</cfif><cfif len(occur.phylum) GT 0>  "dwc:phylum":"#variables.rdfEscape.escapeForJson(occur.phylum)#",
+</cfif><cfif len(occur.phylclass) GT 0>  "dwc:class":"#variables.rdfEscape.escapeForJson(occur.phylclass)#",
+</cfif><cfif len(occur.phylorder) GT 0>  "dwc:order":"#variables.rdfEscape.escapeForJson(occur.phylorder)#",
+</cfif><cfif len(occur.superfamily) GT 0>  "dwc:superfamily":"#variables.rdfEscape.escapeForJson(occur.superfamily)#",
+</cfif><cfif len(occur.family) GT 0>  "dwc:family":"#variables.rdfEscape.escapeForJson(occur.family)#",
+</cfif><cfif len(occur.subfamily) GT 0>  "dwc:subfamily":"#variables.rdfEscape.escapeForJson(occur.subfamily)#",
 </cfif>  "dwc:identifiedBy":"#variables.rdfEscape.escapeForJson(identifiedby)#",
 <cfif len(identifiedbyid) GT 0>  "dwciri:identifiedBy": { "@id": "#variables.rdfEscape.escapeForJson(identifiedbyid)#" },
 </cfif><cfif len(date_identified) GT 0>  "dwc:dateIdentified":"#variables.rdfEscape.escapeForJson(date_identified)#",
