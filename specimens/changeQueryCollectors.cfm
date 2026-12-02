@@ -88,6 +88,7 @@
 					MCZBASE.GET_AGENTNAMEOFTYPE(collector.agent_id)
 			</cfquery>
 			<script>
+				var collectorPickFields = [ { name: 'name', id: 'agent_id', label: 'Agent Name', required: true } ];
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
@@ -156,11 +157,12 @@
 										<input type="button" id="insert_button"
 											value="Insert Agent" 
 											class="btn btn-xs btn-primary"
-		   								onclick="tweakColls.action.value='insertColl';submit();">
+		   								onclick="if (checkPickFields(collectorPickFields, 'tweakCollsFeedback')) { tweakColls.action.value='insertColl'; tweakColls.submit(); }">
 										<input type="button"  id="remove_button"
 											value="Remove Agent" 
 											class="btn btn-xs btn-warning"
-		   								onclick="tweakColls.action.value='deleteColl';submit();">
+		   								onclick="if (checkPickFields(collectorPickFields, 'tweakCollsFeedback')) { tweakColls.action.value='deleteColl'; tweakColls.submit(); }">
+										<output id="tweakCollsFeedback" class="d-block text-danger mt-1"></output>
 									</div>
 								</div>
 							</form>

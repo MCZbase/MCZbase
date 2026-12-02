@@ -14,36 +14,6 @@ function clearNewIdBy (n) {
 	$('#idBy_' + n).val('');
 	$('#newIdById_' + n).val('');
 }
-/** Stop a form being submitted when a name was typed into a pick field but not picked
- * from its list, as only the picked id is saved.
- * @param pickFields array of { name: id of the text input, id: id of its hidden id input,
- *   label: what to call the field in the message }; disabled text inputs are skipped.
- * @param feedbackId the id of the output element for the list of problems.
- * @return true if the form can be submitted, false otherwise.
- */
-function checkPickFields(pickFields, feedbackId) {
-	var problems = [];
-	var firstProblem = null;
-	$.each(pickFields, function(i, field) {
-		var nameInput = $('#' + field.name);
-		nameInput.removeClass('is-invalid').removeAttr('aria-invalid');
-		if (nameInput.length == 0 || nameInput.prop('disabled')) { return; }
-		if ($.trim(nameInput.val()).length > 0 && $.trim($('#' + field.id).val()).length == 0) {
-			nameInput.addClass('is-invalid').attr('aria-invalid', 'true');
-			problems.push(field.label);
-			if (firstProblem == null) { firstProblem = nameInput; }
-		}
-	});
-	var feedback = $('#' + feedbackId);
-	feedback.empty();
-	if (problems.length == 0) { return true; }
-	feedback.append($('<span>').text('Select an item from the pick list that appears as you type for: '));
-	var list = $('<ul>');
-	$.each(problems, function(i, label) { list.append($('<li>').text(label)); });
-	feedback.append(list);
-	firstProblem.focus();
-	return false;
-}
 function newIdFormula (f) {
 			
 	if (f && f.includes('B')) { 
