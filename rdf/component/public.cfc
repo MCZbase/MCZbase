@@ -97,4 +97,13 @@ limitations under the License.
 		<cfreturn outStr>
 	</cffunction>
 
+	<!--- Whether a record value is worth publishing as a term: a term with a blank value is left out
+		rather than written empty.
+		@param inStr the value.
+		@return true if the value is not blank. --->
+	<cffunction name="hasValue" returntype="boolean" access="public" output="false">
+		<cfargument name="inStr" type="string" required="yes">
+		<cfreturn len(trim(arguments.inStr)) GT 0>
+	</cffunction>
+
 </cfcomponent>
