@@ -413,7 +413,7 @@ limitations under the License.
 									{ name: 'WKT_POLYGON', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID_GUID_TYPE', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID', type: 'string' },
-									{ name: 'SPECIMEN_COUNT', type: 'string' },
+									{ name: 'SPECIMEN_COUNT', type: 'number' },
 									{ name: 'COLLECTING_EVENT_COUNT', type: 'string' },
 									{ name: 'LOCALITY_ID', type: 'string' },
 									{ name: 'LOCALITY_ID_1', type: 'string', map: 'LOCALITY_ID' },

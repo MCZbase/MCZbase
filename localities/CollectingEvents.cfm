@@ -278,7 +278,7 @@ limitations under the License.
 					 			content = content + "<li class='pr-3'><strong>" + text + ":</strong> <a href='/localities/viewHigherGeography.cfm?geog_auth_rec_id="+geog_auth_rec_id+"' target='_blank'>" + datarecord[datafield] + "</a></li>";
 							} else if (datafield == 'SPECIMEN_COUNT') { 
 								var loc = encodeURIComponent(datarecord['VERBATIM_LOCALITY']);
-								var date = encodeURIComponent(datarecord['VEBATIM_DATE']);
+								var date = encodeURIComponent(datarecord['VERBATIM_DATE']);
 					 			content = content + "<li class='pr-3'><strong>" + text + ":</strong> <a href='/Specimens.cfm?execute=true&builderMaxRows=1&action=builderSearch&nestdepth1=1&field1=CATALOGED_ITEM%3ACATALOGED%20ITEM_COLLECTING_EVENT_ID&searchText1=" + loc + "%20" + date + "%20(" + collecting_event_id + ")&searchId1="+ collecting_event_id +"' target='_blank'>" + datarecord[datafield] + "</a></li>";
 							} else if (datafield == 'LOCALITY_ID_1' || datafield == 'COLLECTING_EVENT_ID_1') {
 								// duplicate column for edit controls, skip
@@ -418,7 +418,7 @@ limitations under the License.
 							return '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">None</span>';
 						} else {
 							var loc = encodeURIComponent(rowData['VERBATIM_LOCALITY']);
-							var date = encodeURIComponent(rowData['VEBATIM_DATE']);
+							var date = encodeURIComponent(rowData['VERBATIM_DATE']);
 							var id = encodeURIComponent(rowData['COLLECTING_EVENT_ID']);
 							return '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/Specimens.cfm?execute=true&builderMaxRows=1&action=builderSearch&nestdepth1=1&field1=CATALOGED_ITEM%3ACATALOGED%20ITEM_COLLECTING_EVENT_ID&searchText1=' + loc + '%20' + date + '%20(' + id + ')&searchId1='+ id +'" target="_blank">'+value+'</a></span>';
 						}
@@ -471,7 +471,7 @@ limitations under the License.
 									{ name: 'WKT_POLYGON', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID_GUID_TYPE', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID', type: 'string' },
-									{ name: 'SPECIMEN_COUNT', type: 'string' },
+									{ name: 'SPECIMEN_COUNT', type: 'number' },
 									{ name: 'LOCALITY_ID', type: 'string' },
 									{ name: 'LOCALITY_ID_1', type: 'string', map: 'LOCALITY_ID' },
 									{ name: 'SPEC_LOCALITY', type: 'string' },
