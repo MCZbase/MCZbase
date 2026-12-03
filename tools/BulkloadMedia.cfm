@@ -514,6 +514,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				<div class="col-12 my-4">
 					<h3 class="h4">Found #size# columns in header of csv file.</h3>
 					<h3 class="h4">There are #ListLen(fieldList)# columns expected in the header (of these #ListLen(requiredFieldList)# are required).</h3>
+					<!--- checkRequiredFields in csv.cfc reads colNameArray from the page rather than taking it as an argument --->
+					<cfset variables.colNameArray = listToArray(ucase(variables.foundHeaders))>
 					<!--- check for required fields in header line, list all fields, throw exception and fail if any required fields are missing --->
 					<cfset reqFieldsResponse = checkRequiredFields(fieldList=fieldList,requiredFieldList=requiredFieldList,NO_COLUMN_ERR=NO_COLUMN_ERR,TABLE_NAME=TABLE_NAME)>
 
