@@ -132,16 +132,33 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfargument name="extraClass" type="string" required="no" default="">
 	<cfset var problems = headerProblems(arguments.foundHeaders)>
 	<cfset var warningHtml = "">
-	<cfif ArrayLen(problems.unrecognized) EQ 0 AND ArrayLen(problems.missing) EQ 0>
+	<cfset var unrecognizedCount = ArrayLen(problems.unrecognized)>
+	<cfset var headerPlural = "s">
+	<cfset var headerVerb = "are">
+	<cfset var unrecognizedHeader = "">
+	<cfif unrecognizedCount EQ 0 AND ArrayLen(problems.missing) EQ 0>
 		<cfreturn "">
+	</cfif>
+	<cfif unrecognizedCount EQ 1>
+		<cfset headerPlural = "">
+		<cfset headerVerb = "is">
 	</cfif>
 	<cfsavecontent variable="warningHtml">
 		<cfoutput>
 			<div class="alert alert-warning #encodeForHtmlAttribute(arguments.extraClass)#" role="alert">
+				<!--- the short list of the additional headers first, as it is quick to take in, then what to do about them --->
+				<cfif unrecognizedCount GT 0>
+					<p class="mb-1"><strong>Warning:</strong> Found #unrecognizedCount# additional column header#headerPlural# in the CSV that #headerVerb# not in the list of expected headers:</p>
+					<ul class="mb-2">
+						<cfloop array="#problems.unrecognized#" index="unrecognizedHeader">
+							<li>#encodeForHtml(unrecognizedHeader)#</li>
+						</cfloop>
+					</ul>
+				</cfif>
 				<p class="font-weight-bold mb-1">Check the column headers of your file.</p>
 				<ul class="mb-1">
-					<cfif ArrayLen(problems.unrecognized) GT 0>
-						<li>Not columns of the bulkloader, so their values were ignored: #encodeForHtml(ArrayToList(problems.unrecognized, ", "))#. If one of these is a misspelling of a column in the template, correct it.</li>
+					<cfif unrecognizedCount GT 0>
+						<li>The values under the header#headerPlural# above were ignored. If one of these is a misspelling of a column in the template, correct it.</li>
 					</cfif>
 					<cfif ArrayLen(problems.missing) GT 0>
 						<li>Missing: #encodeForHtml(ArrayToList(problems.missing, ", "))#. The file has the other column of each pair; add the missing column, or correct the spelling of the header meant for it.</li>
