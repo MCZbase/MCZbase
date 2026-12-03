@@ -194,6 +194,9 @@ function makeAnyMediaRelationAutocomplete(valueControl,typeControl,idControl) {
 		case "project":
 			makeProjectAutocompleteMeta(valueControl, idControl);
 			break;
+		case "taxonomy":
+			makeScientificNameAutocompleteMeta(valueControl, idControl);
+			break;
 		case "permit":
 			if (typeof makePermitPicker === "function") { 
 				makePermitPicker(valueControl, idControl);

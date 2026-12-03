@@ -729,6 +729,46 @@ limitations under the License.
 		</div><!--- col-12 --->
 	</section>
 
+	<!--- Thumbnail size for the media gallery; must be > 200 to avoid fixedSmallThumb auto-reduction to 75px --->
+	<cfset mediaThumbnailSize = 201>
+	<!--- Media linked to the taxon itself by a shows taxonomy relationship, as distinct from media of specimens identified as it --->
+	<cfquery name="taxonMediaAll" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="taxonMediaAll_result">
+		SELECT
+			media_relations.media_id,
+			MCZBASE.is_media_encumbered(media_relations.media_id) AS encumbered
+		FROM media_relations
+		WHERE
+			media_relations.media_relationship = 'shows taxonomy'
+			AND media_relations.related_primary_key = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#tnid#">
+		ORDER BY media_relations.media_id
+	</cfquery>
+	<cfquery name="taxonMedia" dbtype="query">
+		SELECT media_id FROM taxonMediaAll WHERE encumbered < 1
+	</cfquery>
+	<cfif taxonMedia.recordcount GT 0>
+		<cfif taxonMedia.recordcount EQ 1><cfset taxonMediaPlural = ""><cfelse><cfset taxonMediaPlural = "s"></cfif>
+		<section class="row mx-0 mb-2">
+			<div class="col-12 px-0">
+				<div class="card">
+					<div class="card-header py-2">
+						<h2 class="h4 my-0">Media of this Taxon &mdash; #taxonMedia.recordcount# item#taxonMediaPlural#</h2>
+					</div>
+					<div class="card-body text-center px-2">
+						<div class="row mx-0">
+							<cfloop query="taxonMedia">
+								<div class="col-6 col-md-4 col-lg-3 px-1 mb-2">
+									<div id="taxonMediaBlock#taxonMedia.media_id#">
+										<cfset mediaBlock = getMediaBlockHtmlUnthreaded(media_id="#taxonMedia.media_id#",displayAs="fixedSmallThumb",size="#mediaThumbnailSize#",styles="height:#mediaThumbnailSize#px;width:#mediaThumbnailSize#px;",captionAs="textShort")>
+									</div>
+								</div>
+							</cfloop>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+	</cfif>
+
 	<!--- Section 4: Media - standard media widget, grouped by specimen GUID --->
 	<cfquery name="media" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT * from (
@@ -777,8 +817,6 @@ limitations under the License.
 		<cfset mediaAriaExpanded = "true">
 	</cfif>
 	<cfif media.recordcount EQ 1><cfset mediaPlural = ""><cfelse><cfset mediaPlural = "s"></cfif>
-	<!--- Thumbnail size for the media gallery; must be > 200 to avoid fixedSmallThumb auto-reduction to 75px --->
-	<cfset mediaThumbnailSize = 201>
 	<section class="row mx-0 mb-2">
 		<div class="col-12 px-0 accordion" id="mediaSectionAccordion">
 			<div class="card">
