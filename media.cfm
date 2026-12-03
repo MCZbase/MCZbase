@@ -331,7 +331,7 @@
             </cfloop>
           </select>
           :&nbsp;
-          <input type="text" name="related_value__#i#" id="related_value__#i#" size="90" value="#summary#">
+          <input type="text" name="related_value__#i#" id="related_value__#i#" size="90" value="#encodeForHtmlAttribute(summary)#">
           <input type="hidden" name="related_id__#i#" id="related_id__#i#" value="#related_primary_key#">
           <cfset i=i+1>
           <br>

@@ -443,10 +443,11 @@
             <cfset temp = QuerySetCell(result, "link", "/projects/showProject.cfm?project_id=#related_primary_key#", i)>
 		<cfelseif table_name is "taxonomy">
 			<cfquery name="d" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-				select display_name data,scientific_name from
+				select display_name data,scientific_name,author_text from
 				taxonomy where taxon_name_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#related_primary_key#">
 			</cfquery>
-			<cfset temp = QuerySetCell(result, "summary", "#d.data#", i)>
+			<!--- summary fills a text input on media.cfm, so plain text; display_name carries markup, for link_text --->
+			<cfset temp = QuerySetCell(result, "summary", trim("#d.scientific_name# #d.author_text#"), i)>
 			<cfset temp = QuerySetCell(result, "link_text", "#d.data#", i)>
          <cfset temp = QuerySetCell(result, "link", "/name/#d.scientific_name#", i)>
 		<cfelseif table_name is "underscore_collection">
