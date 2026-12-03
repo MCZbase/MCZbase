@@ -458,7 +458,7 @@ limitations under the License.
 			<ul class="pb-1 h4">
 				<cfloop list="#foundHeaders#" item="aField">
 					<cfif ListFindNoCase(fieldList,aField) EQ 0>
-						<li class="pb-1 text-dark">#aField#</1i>
+						<li class="pb-1 text-dark">#encodeForHtml(aField)#</li>
 					</cfif>
 				</cfloop>
 			</ul>
@@ -490,7 +490,7 @@ limitations under the License.
 			<ul class="pb-1 h4">
 				<!--- Identify duplicate columns and fail if found --->
 				<cfloop list="#duplicateFields#" item="aField">
-					<li class="pb-1 text-dark">#aField#</1i>
+					<li class="pb-1 text-dark">#encodeForHtml(aField)#</li>
 				</cfloop>
 			</ul>
 			<!--- throw exception to gracefully abort processing. --->
@@ -531,6 +531,47 @@ limitations under the License.
 			</ul>
 		</div>
 	</cfoutput>
+</cffunction>
+
+<!--- reportCsvReadError describes, for the user, an error a bulkloader met reading an uploaded file that it has no
+	specific message for, and writes the full error to the MCZbase log.  The user is not shown the stack trace or
+	server paths, only the error's message and the time, by which the log entry can be found.
+
+	@param caught the cfcatch structure.
+	@param format the format chosen for the file, a value from getFormatSelectHTML.
+	@param characterSet the character set chosen for the file, a value from getCharsetSelectHTML.
+	@return html for the page, with user values encoded.
+	@see reportError in /shared/component/error_handler.cfc, which logs AJAX errors in the same form.
+--->
+<cffunction name="reportCsvReadError" returntype="string" access="public">
+	<cfargument name="caught" type="any" required="yes">
+	<cfargument name="format" type="string" required="yes">
+	<cfargument name="characterSet" type="string" required="yes">
+	<cfset var errorTime = DateTimeFormat(now(), "yyyy-mm-dd HH:nn:ss")>
+	<cfset var errorMessage = "">
+	<cfset var errorDetail = "">
+	<cfset var logUser = "">
+	<cfset var shownFormat = arguments.format>
+	<cfset var html = "">
+
+	<cfif isDefined("arguments.caught.message")><cfset errorMessage = arguments.caught.message></cfif>
+	<cfif isDefined("arguments.caught.detail")><cfset errorDetail = arguments.caught.detail></cfif>
+	<cfif isDefined("session.username")><cfset logUser = session.username></cfif>
+	<cfif shownFormat EQ "DEFAULT"><cfset shownFormat = "CSV: Default Comma Separated values"></cfif>
+	<!--- one line, as the log reader treats each line beginning with a quote as a new entry --->
+	<cflog file="MCZbase" type="error" text="Error reading an uploaded file on #cgi.script_name# for user [#logUser#] at #errorTime# (format #arguments.format#, character set #arguments.characterSet#): #REReplace(errorMessage & ' ' & errorDetail, '[\r\n]+', ' ', 'all')#">
+	<cfsavecontent variable="html">
+		<cfoutput>
+			<div class="alert alert-danger" role="alert">
+				<p class="mb-1">Unable to read the file. Check that it is saved as #encodeForHtml(shownFormat)#, that its first line is the column headers, and that its character set is #encodeForHtml(arguments.characterSet)#.</p>
+				<cfif len(errorMessage) GT 0>
+					<p class="mb-1">Error: #encodeForHtml(errorMessage)#</p>
+				</cfif>
+				<p class="mb-0">If this keeps happening, report it through <a href="/info/bugs.cfm">Feedback/Report Errors</a> and give the time, #errorTime#.</p>
+			</div>
+		</cfoutput>
+	</cfsavecontent>
+	<cfreturn html>
 </cffunction>
 
 </cfcomponent>

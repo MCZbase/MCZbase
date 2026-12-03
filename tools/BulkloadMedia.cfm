@@ -35,7 +35,6 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 <cfset NUMBER_OF_LABEL_VALUE_PAIRS = variables.bulkloadConfig.NUMBER_OF_LABEL_VALUE_PAIRS>
 <cfset NUMBER_OF_RELATIONSHIP_PAIRS = variables.bulkloadConfig.NUMBER_OF_RELATIONSHIP_PAIRS>
 <cfset fieldlist = variables.bulkloadConfig.fieldlist>
-<cfset fieldTypes = variables.bulkloadConfig.fieldTypes>
 <cfset requiredfieldlist = variables.bulkloadConfig.requiredfieldlist>
 <!--- At most this many rows are shown in the table of validation results --->
 <cfset VALIDATION_ROWS_SHOWN = 1000>
@@ -53,8 +52,9 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 		SELECT 
 			REGEXP_REPLACE( status, '\s*</?\w+((\s+\w+(\s*=\s*(".*?"|''.*?''|[^''">\s]+))?)+\s*|\s*)/?>\s*', NULL, 1, 0, 'im') AS STATUS, 
 			MEDIA_URI,MIME_TYPE,MEDIA_TYPE,PREVIEW_URI,SUBJECT,MADE_DATE,DESCRIPTION,MEDIA_LICENSE_ID,MASK_MEDIA,
+			<!--- each pair ends with a comma, as the label columns follow; without it Oracle reads the next column as an alias --->
 			<cfloop from="1" to="#NUMBER_OF_RELATIONSHIP_PAIRS#" index="rpi">
-				MEDIA_RELATIONSHIP_#rpi#,MEDIA_RELATED_TO_#rpi#
+				MEDIA_RELATIONSHIP_#rpi#,MEDIA_RELATED_TO_#rpi#,
 			</cfloop>
 			<cfloop from="1" to="#NUMBER_OF_LABEL_VALUE_PAIRS#" index="lpi">
 				#separator#MEDIA_LABEL_#lpi#,LABEL_VALUE_#lpi#
@@ -176,7 +176,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 			<p>This tool adds media records. The media can be related to records that have to be in MCZbase prior to uploading this csv. Duplicate columns will be ignored. Some of the values must appear as they do on the controlled vocabulary lists.  For media on the shared storage, you may <a href="/tools/BulkloadMedia.cfm?action=pickTopDirectory">create a bulkloader sheet</a> from files that have no media record.  For very large image files you may include height and width attributes to skip automatic calculation if that is too slow.
 			</p>
 			<h2 class="h4">Use Template to Load Data</h2>
-			<button type="button" class="btn btn-xs btn-primary float-left mr-3" id="copyButton">Copy Column Headers</button>
+			<button type="button" class="btn btn-xs btn-secondary float-left mr-3" id="copyButton">Copy Column Headers</button>
 			<div id="template" class="my-1 mx-0">
 				<label for="templatearea" class="data-entry-label" style="line-height: inherit;">
 					Copy this header line, paste it into a blank worksheet, and save it as a .csv file or <a href="/tools/#pageTitle#.cfm?action=getCSVHeader" class="font-weight-bold">download</a> a template.
@@ -257,7 +257,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				<div class="vocab card bg-light">
 					<div class="card-header" id="headingID3">
 						<h3 class="h5 my-0">
-							<button type="button" class="headerLnk text-left w-100" data-toggle="collapse" data-target="##IDPane3" aria-expanded="false" aria-controls="IDPane3" title="Controlled Vocabulary">
+							<button type="button" class="headerLnk text-left w-100" data-toggle="collapse" data-target="##IDPane3" aria-expanded="false" aria-controls="IDPane3">
 							Controlled Vocabulary Lists
 							</button>
 						</h3>
@@ -482,7 +482,6 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 			<!--- Set some constants to identify error cases in cfcatch block --->
 			<cfset NO_COLUMN_ERR = "<p>One or more required fields are missing in the header line of the csv file. <br>Missing fields: </p>"><!--- " --->
 			<cfset DUP_COLUMN_ERR = "<p>One or more columns are duplicated in the header line of the csv file.<p>"><!--- " --->
-			<cfset COLUMN_ERR = "Error inserting data ">
 			<cfset NO_HEADER_ERR = "<p>No header line found, csv file appears to be empty.</p>"><!--- " --->
 			<cfset table_name = "CF_TEMP_MEDIA">
 			<cftry>
@@ -582,9 +581,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						</ul>
 					</cfif>
 				</cfif>
+				<!--- these messages are html built by csv.cfc from the expected column names, so are shown as they are --->
 				<cfif Find("#NO_COLUMN_ERR#",cfcatch.message) GT 0>
-					#cfcatch.message#
-				<cfelseif Find("#COLUMN_ERR#",cfcatch.message) GT 0>
 					#cfcatch.message#
 				<cfelseif Find("#DUP_COLUMN_ERR#",cfcatch.message) GT 0>
 					#cfcatch.message#
@@ -605,7 +603,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<li>#encodeForHtml(cfcatch.message)#</li>
 					</ul>
 				<cfelse>
-					<cfdump var="#cfcatch#">
+					<!--- any other error: a short message for the user, the full error in the MCZbase log --->
+					#reportCsvReadError(cfcatch, variables.format, variables.characterSet)#
 				</cfif>
 			</cfcatch>
 			<cffinally>
@@ -625,7 +624,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 
 <!------------------------------------------------------->
 
-	<cfif variables.action is "validate">
+	<cfif variables.action IS "validate">
 		<h2 class="h4 mb-3">Second step: Data Validation</h2>
 		<cfoutput>
 			<section class="mb-4" aria-labelledby="validateHeading">
@@ -646,7 +645,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 
 <!------------------------------------------------------->
 
-	<cfif variables.action is "validationResults">
+	<cfif variables.action IS "validationResults">
 		<h2 class="h4 mb-3">Second step: Data Validation</h2>
 		<cfoutput>
 			<cfquery name="countData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="countData_result">
@@ -745,7 +744,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 
 <!------------------------------------------------------->
 
-	<cfif variables.action is "load">
+	<cfif variables.action IS "load">
 		<h2 class="h4">Third step: Apply changes.</h2>
 		<cfoutput>
 			<section class="mb-4" aria-labelledby="loadHeading">
@@ -808,10 +807,10 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 							<cfset nextDirectories = DirectoryList("#Application.webDirectory#/specimen_images/#directories.name#",false,"query","","Name ASC","dir")>
 							<cfloop query="nextDirectories">
 							
-								<li><a href="/tools/BulkloadMedia.cfm?action=pickDirectory&path=#directories.name#%2F#nextDirectories.name#">#directories.name#/#nextDirectories.name#</a></li>
+								<li><a href="/tools/BulkloadMedia.cfm?action=pickDirectory&path=#encodeForUrl(directories.name & "/" & nextDirectories.name)#">#encodeForHtml(directories.name)#/#encodeForHtml(nextDirectories.name)#</a></li>
 							</cfloop>
 						<cfelse>
-							<li><a href="/tools/BulkloadMedia.cfm?action=pickDirectory&path=#directories.name#">#directories.name#</a></li>
+							<li><a href="/tools/BulkloadMedia.cfm?action=pickDirectory&path=#encodeForUrl(directories.name)#">#encodeForHtml(directories.name)#</a></li>
 						</cfif>
 					</cfif>
 				</cfloop>

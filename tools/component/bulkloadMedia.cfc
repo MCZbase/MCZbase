@@ -256,6 +256,8 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var moreRows = false>
 	<cfset var col = 0>
 	<cfset var i = 0>
+	<cfset var insertRow = "">
+	<cfset var insertRow_result = "">
 
 	<cfif NOT isDefined("session.bulkloadMedia") OR NOT structKeyExists(session.bulkloadMedia, "stagingFile")>
 		<cfreturn errorResponse("No upload is in progress. Upload the file again.")>
@@ -384,6 +386,41 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var columnsToCheckLength = "">
 	<cfset var labelColumn = "">
 	<cfset var labelValueColumn = "">
+	<cfset var clearStatus = "">
+	<cfset var clearStatus_result = "">
+	<cfset var setCreatedBy = "">
+	<cfset var setCreatedBy_result = "">
+	<cfset var fixURIs = "">
+	<cfset var fixURIs_result = "">
+	<cfset var checkRequired = "">
+	<cfset var checkRequired_result = "">
+	<cfset var checkRelationshipPair = "">
+	<cfset var checkRelationshipPair_result = "">
+	<cfset var checkRelationshipType = "">
+	<cfset var checkRelationshipType_result = "">
+	<cfset var lenCheck = "">
+	<cfset var lenCheck_result = "">
+	<cfset var errorSpacesInName = "">
+	<cfset var errorSpacesInName_result = "">
+	<cfset var warningMessageMediaType = "">
+	<cfset var warningMessageMediaType_result = "">
+	<cfset var warningMessageMimeType = "">
+	<cfset var warningMessageMimeType_result = "">
+	<cfset var warningMessageLicense = "">
+	<cfset var warningMessageLicense_result = "">
+	<cfset var warningMessageMask = "">
+	<cfset var warningMessageMask_result = "">
+	<cfset var checkLabelType = "">
+	<cfset var checkLabelType_result = "">
+	<cfset var checkLabelValueMissing = "">
+	<cfset var checkLabelValueMissing_result = "">
+	<cfset var checkLabelDuplicatesRequired = "">
+	<cfset var checkLabelDuplicatesRequired_result = "">
+	<cfset var mediaExists = "">
+	<cfset var mediaExists_result = "">
+	<cfset var mediaDups = "">
+	<cfset var mediaDups_result = "">
+	<cfset var countRows_result = "">
 
 	<cfif isDefined("session.bulkloadMedia")>
 		<cfset state = session.bulkloadMedia>
@@ -591,12 +628,15 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var result = "">
 	<cfset var relNo = 0>
 	<cfset var lpi = 0>
+	<cfset var getRows_result = "">
+	<cfset var countProblems_result = "">
 
 	<cfif NOT isDefined("session.bulkloadMedia") OR NOT session.bulkloadMedia.tableChecked>
 		<cfreturn errorResponse("Checking has not been started. Open the validation step again.")>
 	</cfif>
 	<cfset state = session.bulkloadMedia>
 	<cfset lookups.primaryKeys = StructNew()>
+	<cfset lookups.tableNames = StructNew()>
 
 	<cfloop condition="moreRows AND getTickCount() - startTick LT variables.BATCH_SECONDS * 1000">
 		<cfquery name="getRows" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getRows_result">
@@ -676,6 +716,12 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var loadedRow = "">
 	<cfset var result = "">
 	<cfset var moreRows = true>
+	<cfset var countProblems_result = "">
+	<cfset var getAgent_result = "">
+	<cfset var getRows_result = "">
+	<cfset var deleteLoaded_result = "">
+	<cfset var countRemaining_result = "">
+	<cfset var markProblem_result = "">
 
 	<cfif NOT isDefined("session.bulkloadMedia") OR NOT session.bulkloadMedia.validationComplete>
 		<cfreturn errorResponse("The rows have not been checked since they were uploaded. Validate them before loading.")>
@@ -787,7 +833,7 @@ other values for some methods.  busy means another batch for the same user is st
 	file, the made date, the media's height, width and MD5 hash, and the records named in relationships.
 	@param rows query of cf_temp_media rows.
 	@param rowNumber the row of the query to check.
-	@param lookups struct of values looked up once per batch (primaryKeys, by table name).
+	@param lookups struct of values looked up once per batch (primaryKeys and tableNames, by table name).
 	@return struct with messages (array of html messages; user values are encoded) and updates (array of
 		structs of column, value and cfsqltype to save for the row).
 --->
@@ -930,6 +976,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var saveCheck = "">
 	<cfset var update = "">
 	<cfset var separator = "">
+	<cfset var saveCheck_result = "">
 	<cfif ArrayLen(arguments.rowCheck.messages) EQ 0 AND ArrayLen(arguments.rowCheck.updates) EQ 0>
 		<cfreturn>
 	</cfif>
@@ -954,7 +1001,7 @@ other values for some methods.  busy means another batch for the same user is st
 	@param relNo the number of the relationship pair, for messages.
 	@param relationship the media relationship, ending with the name of the related table.
 	@param relatedTo the value given for the related record.
-	@param lookups struct of values looked up once per batch (primaryKeys, by table name).
+	@param lookups struct of values looked up once per batch (primaryKeys and tableNames, by table name).
 	@return struct with value (the primary key, or relatedTo unchanged) and message (empty if found).
 --->
 <cffunction name="resolveRelatedRecord" access="private" returntype="struct">
@@ -974,6 +1021,8 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var collectionCode = "">
 	<cfset var catalogNumber = "">
 	<cfset var number = "">
+	<cfset var lookup_result = "">
+	<cfset var lookupAny_result = "">
 
 	<cfset resolved.value = arguments.relatedTo>
 	<cfset resolved.message = "">
@@ -987,6 +1036,8 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfset resolved.message = "MEDIA_RELATIONSHIP_#arguments.relNo# table [#encodeForHtml(theTable)#] not found">
 		<cfreturn resolved>
 	</cfif>
+	<!--- from here on the name written into SQL is the one the database catalog holds, not the sheet's text --->
+	<cfset theTable = lcase(arguments.lookups.tableNames[ucase(theTable)])>
 
 	<cfif isNumeric(arguments.relatedTo) AND theTable NEQ "accn">
 		<!--- the numeric primary key value was given; check that it exists --->
@@ -1180,19 +1231,22 @@ other values for some methods.  busy means another batch for the same user is st
 
 <!--- primaryKeyOf finds the first primary key column of an MCZBASE table, remembering it for the batch.
 	@param tableName the table, or an empty string.
-	@param lookups struct holding primaryKeys, a struct of table names to key columns.
+	@param lookups struct holding primaryKeys, a struct of table names to key columns, and tableNames, a struct of
+		table names as given to the names Oracle holds; the latter are what is written into SQL, so a table name
+		in a query always comes from the database catalog, never from the user's sheet.
 	@return the column name, or an empty string if the table has no primary key.
 --->
 <cffunction name="primaryKeyOf" access="private" returntype="string">
 	<cfargument name="tableName" type="string" required="yes">
 	<cfargument name="lookups" type="struct" required="yes">
 	<cfset var getKey = "">
+	<cfset var getKey_result = "">
 	<cfif len(arguments.tableName) EQ 0>
 		<cfreturn "">
 	</cfif>
 	<cfif NOT structKeyExists(arguments.lookups.primaryKeys, ucase(arguments.tableName))>
 		<cfquery name="getKey" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getKey_result">
-			SELECT cols.column_name
+			SELECT cols.column_name, cols.table_name
 			FROM all_constraints cons, all_cons_columns cols
 			WHERE cons.constraint_type = 'P'
 				AND cons.constraint_name = cols.constraint_name
@@ -1202,6 +1256,7 @@ other values for some methods.  busy means another batch for the same user is st
 				AND cols.position = 1
 		</cfquery>
 		<cfset arguments.lookups.primaryKeys[ucase(arguments.tableName)] = getKey.column_name>
+		<cfset arguments.lookups.tableNames[ucase(arguments.tableName)] = getKey.table_name>
 	</cfif>
 	<cfreturn arguments.lookups.primaryKeys[ucase(arguments.tableName)]>
 </cffunction>
@@ -1315,17 +1370,17 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfargument name="rowNumber" type="numeric" required="yes">
 	<cfargument name="agentId" type="string" required="yes">
 
-	<cfset var r = arguments.rowNumber>
+	<cfset var rowIndex = arguments.rowNumber>
 	<cfset var loaded = StructNew()>
-	<cfset var mid = "">
+	<cfset var getNextMediaId = "">
 	<cfset var makeMedia = "">
 	<cfset var makeRelation = "">
 	<cfset var makeLabel = "">
 	<cfset var mediaId = "">
-	<cfset var createdBy = arguments.rows.created_by_agent_id[r]>
-	<cfset var mediaLicenseId = arguments.rows.media_license_id[r]>
-	<cfset var maskMedia = arguments.rows.mask_media[r]>
-	<cfset var previewUri = arguments.rows.preview_uri[r]>
+	<cfset var createdBy = arguments.rows.created_by_agent_id[rowIndex]>
+	<cfset var mediaLicenseId = arguments.rows.media_license_id[rowIndex]>
+	<cfset var maskMedia = arguments.rows.mask_media[rowIndex]>
+	<cfset var previewUri = arguments.rows.preview_uri[rowIndex]>
 	<cfset var labels = ArrayNew(1)>
 	<cfset var labelEntry = "">
 	<cfset var rel = "">
@@ -1334,6 +1389,10 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var mediaLabelValue = "">
 	<cfset var relNo = 0>
 	<cfset var kvpNum = 0>
+	<cfset var getNextMediaId_result = "">
+	<cfset var makeMedia_result = "">
+	<cfset var makeRelation_result = "">
+	<cfset var makeLabel_result = "">
 
 	<cfif len(createdBy) EQ 0>
 		<cfset createdBy = arguments.agentId>
@@ -1344,16 +1403,16 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfif len(maskMedia) EQ 0>
 		<cfset maskMedia = 0>
 	</cfif>
-	<cfquery name="mid" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="mid_result">
+	<cfquery name="getNextMediaId" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getNextMediaId_result">
 		SELECT sq_media_id.nextval nv FROM dual
 	</cfquery>
-	<cfset mediaId = mid.nv>
+	<cfset mediaId = getNextMediaId.nv>
 	<cfif len(previewUri) EQ 0
-		AND len(arguments.rows.height[r]) GT 0
-		AND len(arguments.rows.width[r]) GT 0
-		AND arguments.rows.media_type[r] EQ "image"
-		AND left(arguments.rows.media_uri[r], len(variables.LOCAL_IMAGE_URI_PREFIX)) EQ variables.LOCAL_IMAGE_URI_PREFIX
-		AND Val(arguments.rows.width[r]) GTE 400>
+		AND len(arguments.rows.height[rowIndex]) GT 0
+		AND len(arguments.rows.width[rowIndex]) GT 0
+		AND arguments.rows.media_type[rowIndex] EQ "image"
+		AND left(arguments.rows.media_uri[rowIndex], len(variables.LOCAL_IMAGE_URI_PREFIX)) EQ variables.LOCAL_IMAGE_URI_PREFIX
+		AND Val(arguments.rows.width[rowIndex]) GTE 400>
 		<!--- Generate a thumbnail link on the iiif server --->
 		<cfset previewUri = "https://iiif.mcz.harvard.edu/iiif/3/#mediaId#/full/%5E400,/0/default.jpg">
 	</cfif>
@@ -1368,9 +1427,9 @@ other values for some methods.  busy means another batch for the same user is st
 			mask_media_fg
 		) VALUES (
 			<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mediaId#">,
-			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.rows.media_uri[r]#">,
-			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.rows.mime_type[r]#">,
-			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.rows.media_type[r]#">,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.rows.media_uri[rowIndex]#">,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.rows.mime_type[rowIndex]#">,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.rows.media_type[rowIndex]#">,
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#previewUri#">,
 			<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mediaLicenseId#">,
 			<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#maskMedia#">
@@ -1381,8 +1440,8 @@ other values for some methods.  busy means another batch for the same user is st
 	</cfif>
 
 	<cfloop from="1" to="#variables.NUMBER_OF_RELATIONSHIP_PAIRS#" index="relNo">
-		<cfset rel = arguments.rows["media_relationship_#relNo#"][r]>
-		<cfset relTo = arguments.rows["media_related_to_#relNo#"][r]>
+		<cfset rel = arguments.rows["media_relationship_#relNo#"][rowIndex]>
+		<cfset relTo = arguments.rows["media_related_to_#relNo#"][rowIndex]>
 		<cfif REFind(".* accn$", rel) GT 0 AND left(relTo, 1) EQ "T">
 			<!--- accession transaction ids carry a leading T until now, see resolveRelatedRecord --->
 			<cfset relTo = mid(relTo, 2, len(relTo))>
@@ -1408,22 +1467,22 @@ other values for some methods.  busy means another batch for the same user is st
 	</cfloop>
 
 	<!--- labels from the required columns, from the checks (height, width and hash), then from the sheet --->
-	<cfset ArrayAppend(labels, {label="Subject", value=arguments.rows.subject[r], cfsqltype="CF_SQL_VARCHAR"})>
-	<cfset ArrayAppend(labels, {label="description", value=arguments.rows.description[r], cfsqltype="CF_SQL_VARCHAR"})>
-	<cfset ArrayAppend(labels, {label="made date", value=arguments.rows.made_date[r], cfsqltype="CF_SQL_DATE"})>
+	<cfset ArrayAppend(labels, {label="Subject", value=arguments.rows.subject[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
+	<cfset ArrayAppend(labels, {label="description", value=arguments.rows.description[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
+	<cfset ArrayAppend(labels, {label="made date", value=arguments.rows.made_date[rowIndex], cfsqltype="CF_SQL_DATE"})>
 	<!--- the height and width labels of the sheet were checked into the height and width columns --->
-	<cfif len(arguments.rows.height[r]) GT 0>
-		<cfset ArrayAppend(labels, {label="height", value=arguments.rows.height[r], cfsqltype="CF_SQL_VARCHAR"})>
+	<cfif len(arguments.rows.height[rowIndex]) GT 0>
+		<cfset ArrayAppend(labels, {label="height", value=arguments.rows.height[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
 	</cfif>
-	<cfif len(arguments.rows.width[r]) GT 0>
-		<cfset ArrayAppend(labels, {label="width", value=arguments.rows.width[r], cfsqltype="CF_SQL_VARCHAR"})>
+	<cfif len(arguments.rows.width[rowIndex]) GT 0>
+		<cfset ArrayAppend(labels, {label="width", value=arguments.rows.width[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
 	</cfif>
-	<cfif len(arguments.rows.md5hash[r]) GT 0>
-		<cfset ArrayAppend(labels, {label="MD5HASH", value=arguments.rows.md5hash[r], cfsqltype="CF_SQL_VARCHAR"})>
+	<cfif len(arguments.rows.md5hash[rowIndex]) GT 0>
+		<cfset ArrayAppend(labels, {label="MD5HASH", value=arguments.rows.md5hash[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
 	</cfif>
 	<cfloop from="1" to="#variables.NUMBER_OF_LABEL_VALUE_PAIRS#" index="kvpNum">
-		<cfset mediaLabel = trim(arguments.rows["media_label_#kvpNum#"][r])>
-		<cfset mediaLabelValue = trim(arguments.rows["label_value_#kvpNum#"][r])>
+		<cfset mediaLabel = trim(arguments.rows["media_label_#kvpNum#"][rowIndex])>
+		<cfset mediaLabelValue = trim(arguments.rows["label_value_#kvpNum#"][rowIndex])>
 		<cfif mediaLabel NEQ "height" AND mediaLabel NEQ "width" AND len(mediaLabel) GT 0 AND len(mediaLabelValue) GT 0>
 			<cfset ArrayAppend(labels, {label=mediaLabel, value=mediaLabelValue, cfsqltype="CF_SQL_VARCHAR"})>
 		</cfif>
@@ -1445,8 +1504,8 @@ other values for some methods.  busy means another batch for the same user is st
 	</cfloop>
 
 	<cfset loaded["media_id"] = mediaId>
-	<cfset loaded["subject"] = arguments.rows.subject[r]>
-	<cfset loaded["description"] = arguments.rows.description[r]>
+	<cfset loaded["subject"] = arguments.rows.subject[rowIndex]>
+	<cfset loaded["description"] = arguments.rows.description[rowIndex]>
 	<cfreturn loaded>
 </cffunction>
 
