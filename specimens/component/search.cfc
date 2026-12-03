@@ -3366,6 +3366,10 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 		<cfset token = "">
 	</cfif>
 
+	<cfif NOT isDefined("session.username") OR len(session.username) EQ 0>
+		<cfheader name="Content-Type" value="text/plain">
+		<cfreturn "No search results to download were found in your current session.  If you logged in or out after searching, or your session expired, please log in, run the search again, then download its results.">
+	</cfif>
 	<cfset variable.result_id = arguments.result_id>
 	<cfset variable.download_profile_id = arguments.download_profile_id>
 	<cfset variable.token = arguments.token>
@@ -3642,6 +3646,13 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 <cffunction name="setupSpecimenDownload" returntype="any" access="remote" returnformat="json">
 	<cfargument name="result_id" type="string" required="yes">
 
+	<!--- A results page outlives a logout or login in another tab; MODE unavailable tells the page to show MESSAGE. --->
+	<cfset var unavailable = StructNew()>
+	<cfset unavailable["MODE"] = "unavailable">
+	<cfset unavailable["MESSAGE"] = "No search results to download were found in your current session.  If you logged in or out after searching, or your session expired, please log in, run the search again, then download its results.">
+	<cfif NOT isDefined("session.username") OR len(session.username) EQ 0>
+		<cfreturn serializeJSON([unavailable])>
+	</cfif>
 	<cftry>
 		<cfquery name="getCount" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getCount_result">
 			SELECT count(*) as ct 
@@ -3657,7 +3668,7 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 		<cfset i = 1>
 		<cfloop query="getCount">
 			<cfif getCount.ct EQ 0>
-				<cfthrow message="No records found to download.">
+				<cfreturn serializeJSON([unavailable])>
 			</cfif>
 			<cfset row = StructNew()>
 			<cfset row["RECORDCOUNT"] = "#getCount.ct#">
@@ -3839,7 +3850,10 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 									success: function (data) { 
 										var retval = JSON.parse(data);
 										var rows = retval[0].RECORDCOUNT;
-										if (retval[0].MODE=="direct") { 
+										if (retval[0].MODE=="unavailable") { 
+											$("##downloadFeedback").html("");
+											$("##downloadResult").text(retval[0].MESSAGE);
+										} else if (retval[0].MODE=="direct") { 
 											// just stream the results to the user
 											$("##downloadResult").html('<a id="specimencsvdownloadlink" aria-label="Export results to csv" href="/specimens/component/search.cfc?method=getSpecimensAsCSVProfile&result_id=#encodeForUrl(result_id)#&download_profile_id='+profile+'&paging=yes" download="#filename#" onclick="$(\'##specimencsvdownloadlink\').attr(\'style\',\'color: purple !important;\');" target="_blank" >Download ('+rows+' records)</a>');
 										} else if (retval[0].MODE=="file") { 
@@ -4095,8 +4109,43 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 										$("##specimencsvdownloadbutton").addClass("disabled");
 									}
 								}
+								/** Check the results are still this session's, then log the download and start it.
+								 * @return false, as the download is started here once the check returns.
+								 */
 								function handleDownloadClick() {
 									$("##downloadFeedback").html("Download requested...");
+									$("##downloadResult").html("");
+									jQuery.ajax({
+										url: "/specimens/component/search.cfc",
+										type: "post",
+										data: { 
+											method: "setupSpecimenDownload",
+											returnformat: "json",
+											result_id : "#encodeForJavaScript(result_id)#"
+										},
+										success: function (data) { 
+											var retval = JSON.parse(data);
+											if (retval[0].MODE=="unavailable") { 
+												$("##downloadFeedback").html("");
+												$("##downloadResult").text(retval[0].MESSAGE);
+											} else { 
+												logExternalDownload();
+												var link = document.createElement("a");
+												link.href = $("##specimencsvdownloadbutton").attr("href");
+												link.download = $("##specimencsvdownloadbutton").attr("download");
+												document.body.appendChild(link);
+												link.click();
+												link.remove();
+											}
+										}, 
+										error: function (jqXHR, textStatus, error) {
+											handleFail(jqXHR,textStatus,error,"setting up to download");
+										}
+									});
+									return false;
+								}
+								/** Record the download agreement for this download. */
+								function logExternalDownload() {
 									jQuery.ajax({
 										dataType: "json",
 										type: "POST",
@@ -4120,7 +4169,6 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 											console.log("Logged download of #result_id# ");
 										}
 									});
-									return true;
 								}
 							</script>
 						</div>
@@ -4170,7 +4218,7 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 						<div class="col-12">
 							<!--- See note above about streaming only from this dialog --->
 							<!--- using target _blank to give user feedback on ongoing download.  Could monitor for a cookie, see for example https://www.bennadel.com/blog/2533-tracking-file-download-events-using-javascript-and-coldfusion.htm --->
-							<a id="specimencsvdownloadbutton" class="btn btn-xs btn-secondary px-2 my-2 mx-1 disabled" aria-label="Export results to csv" href="/specimens/component/search.cfc?method=getSpecimensAsCSVProfile&download_profile_id=#profile_id#&result_id=#encodeForUrl(result_id)#" download="#filename#" target="_blank" onclick="handleDownloadClick();" >Download as CSV</a>
+							<a id="specimencsvdownloadbutton" class="btn btn-xs btn-secondary px-2 my-2 mx-1 disabled" aria-label="Export results to csv" href="/specimens/component/search.cfc?method=getSpecimensAsCSVProfile&download_profile_id=#profile_id#&result_id=#encodeForUrl(result_id)#" download="#filename#" target="_blank" onclick="return handleDownloadClick();" >Download as CSV</a>
 							<output id="downloadFeedback"></output>
 							<output id="downloadResult"></output>
 						</div>

@@ -826,6 +826,18 @@ include this function and use it.
 						and ct.media_relationship = 'shows publication'
 						and fp.format_style = 'long'
 				</cfquery>
+				<cfquery name="taxa" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="taxa_result">
+					SELECT DISTINCT
+						taxonomy.taxon_name_id,
+						taxonomy.scientific_name,
+						taxonomy.author_text
+					FROM media_relations
+						JOIN taxonomy ON media_relations.related_primary_key = taxonomy.taxon_name_id
+					WHERE
+						media_relations.media_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media.media_id#">
+						AND media_relations.media_relationship = 'shows taxonomy'
+					ORDER BY taxonomy.scientific_name
+				</cfquery>
 				<cfquery name="spec" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					select distinct collection_object_id as pk, guid
 					from media_relations
@@ -1124,6 +1136,11 @@ include this function and use it.
 												<cfloop query="publication">
 													<a class="font-weight-lessbold" href="/publications/showPublication.cfm?publication_id=#publication.pk#"> #publication.pub_long# </a>
 													<cfif publication.recordcount gt 1><span> &##8226;&##8226; </span></cfif>
+												</cfloop>
+											</cfif>
+											<cfif media_rel.media_relationship eq 'shows taxonomy'>
+												<cfloop query="taxa">
+													<a class="font-weight-lessbold" href="/taxonomy/showTaxonomy.cfm?taxon_name_id=#encodeForUrl(taxa.taxon_name_id)#"><em>#encodeForHtml(taxa.scientific_name)#</em> #encodeForHtml(taxa.author_text)#</a><cfif taxa.currentRow LT taxa.recordcount><span>, </span></cfif>
 												</cfloop>
 											</cfif>
 											<!---Display Specimens and Ledgers: relationship = %cataloged_item--->

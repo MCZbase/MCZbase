@@ -2145,7 +2145,7 @@ function setColumnVisibilities(fieldHiddenValues,targetGridId) {
 	for (field in fieldHiddenValues) { 
 		if ($('#'+targetGridId).jqxGrid('getcolumn',field)!==null) { 
 			if (fieldHiddenValues[field]==true) {
-				if ($('#'+targetGridId).jqxGrid('getcolumnproperty',field,'hidable')==true) { 
+				if ($('#'+targetGridId).jqxGrid('getcolumnproperty',field,'hideable')==true) { 
 					$('#'+targetGridId).jqxGrid('hidecolumn',field);
 				}
 			} else {
