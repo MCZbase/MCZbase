@@ -5,25 +5,51 @@
 <cfif not isdefined("cnt") OR len(#cnt#) is 0>
 	<cfset cnt=0>
 </cfif>
+<cfparam name="url.tableName" default="">
+<cfparam name="form.tableName" default="">
+<cfparam name="form.action" default="">
+<cfif len(form.tableName) GT 0>
+	<cfset variables.tableName = form.tableName>
+<cfelse>
+	<cfset variables.tableName = url.tableName>
+</cfif>
+<cfif form.action EQ "continue">
+	<cfset variables.action = "continue">
+<cfelse>
+	<cfset variables.action = "nothing">
+</cfif>
 <cfif not isdefined("session.username") OR len(#session.username#) is 0>
 	<cfoutput>
 		<span style="color: ##FF0000">You must be a registered user to download data!</span>  <br>
-		Click <a href="/login.cfm">here</a> to log in or create a user account.
+		Click <a href="/login.cfm">here</a> to log in or create a user account, then run your search again to download its results.
 	</cfoutput>
 	<cfinclude template="/includes/_footer.cfm">
 	<cfabort>
 </cfif>
+<!--- Only this session's own specimen or taxonomy results table may be downloaded.  Logging in or a new
+	session renames the session's tables, so a results page opened before then names a table that is no
+	longer this session's; ask for the search to be run again rather than failing. --->
 <cfset checkedTableName = "">
-<cfif isdefined("tableName")>
-	<!--- allow table to only be specimen search or taxonomy search results table --->
-	<cfif tableName EQ session.SpecSrchTab OR tableName EQ session.TaxSrchTab >
-	 	<cfset checkedTableName = tableName>
-	<cfelse>
-		<cfthrow message="Invalid table name for download">
+<cfif variables.tableName EQ session.SpecSrchTab OR variables.tableName EQ session.TaxSrchTab>
+	<cfquery name="resultsTable" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="resultsTable_result">
+		SELECT count(*) AS ct
+		FROM user_tables
+		WHERE
+			table_name = upper(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.tableName#">)
+	</cfquery>
+	<cfif resultsTable.ct EQ 1>
+		<cfset checkedTableName = variables.tableName>
 	</cfif>
 </cfif>
+<cfif len(checkedTableName) EQ 0>
+	<cfoutput>
+		<p>There are no search results in your current session to download.  If you logged in after searching, or your session expired, please <a href="/Specimens.cfm">run your search again</a>, then use Download on its results.</p>
+	</cfoutput>
+	<cfinclude template="/includes/_footer.cfm">
+	<cfabort>
+</cfif>
 
-<cfif #action# is "nothing">
+<cfif variables.action is "nothing">
 <cfquery name="getUserData" datasource="cf_dbuser">
 	SELECT 
 		cf_users.user_id,
@@ -139,7 +165,7 @@ do not agree</font>.</a>
 </cfoutput>
 </cfif>
 
-<cfif #action# is "continue">
+<cfif variables.action is "continue">
 	<!--- get the values they filled in --->
 	<cfif len(#first_name#) is 0 OR
 		len(#last_name#) is 0 OR

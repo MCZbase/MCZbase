@@ -19,10 +19,13 @@ limitations under the License.
 
 --->
 
-<cfif not isdefined("action")>
-	<cfset action="search">
-</cfif>
-<cfswitch expression="#action#">
+<!--- reached by GET: the search runs through ajax, and a link to a search gives its fields in the url --->
+<cfparam name="url.action" default="search">
+<cfset variables.action = url.action>
+<cfif len(variables.action) EQ 0><cfset variables.action = "search"></cfif>
+<!--- execute in the url, with any value, runs the search on load --->
+<cfset variables.execute = structKeyExists(url, "execute")>
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 		<cfset pageTitle = "Search Collecting Events">
 	</cfcase>
@@ -41,7 +44,7 @@ limitations under the License.
 	<cfset defaultenablebrowserselection = "false">
 </cfif>	
 <!---------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 
 		<div id="overlaycontainer" style="position: relative;"> 
@@ -275,7 +278,7 @@ limitations under the License.
 					 			content = content + "<li class='pr-3'><strong>" + text + ":</strong> <a href='/localities/viewHigherGeography.cfm?geog_auth_rec_id="+geog_auth_rec_id+"' target='_blank'>" + datarecord[datafield] + "</a></li>";
 							} else if (datafield == 'SPECIMEN_COUNT') { 
 								var loc = encodeURIComponent(datarecord['VERBATIM_LOCALITY']);
-								var date = encodeURIComponent(datarecord['VEBATIM_DATE']);
+								var date = encodeURIComponent(datarecord['VERBATIM_DATE']);
 					 			content = content + "<li class='pr-3'><strong>" + text + ":</strong> <a href='/Specimens.cfm?execute=true&builderMaxRows=1&action=builderSearch&nestdepth1=1&field1=CATALOGED_ITEM%3ACATALOGED%20ITEM_COLLECTING_EVENT_ID&searchText1=" + loc + "%20" + date + "%20(" + collecting_event_id + ")&searchId1="+ collecting_event_id +"' target='_blank'>" + datarecord[datafield] + "</a></li>";
 							} else if (datafield == 'LOCALITY_ID_1' || datafield == 'COLLECTING_EVENT_ID_1') {
 								// duplicate column for edit controls, skip
@@ -415,7 +418,7 @@ limitations under the License.
 							return '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">None</span>';
 						} else {
 							var loc = encodeURIComponent(rowData['VERBATIM_LOCALITY']);
-							var date = encodeURIComponent(rowData['VEBATIM_DATE']);
+							var date = encodeURIComponent(rowData['VERBATIM_DATE']);
 							var id = encodeURIComponent(rowData['COLLECTING_EVENT_ID']);
 							return '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/Specimens.cfm?execute=true&builderMaxRows=1&action=builderSearch&nestdepth1=1&field1=CATALOGED_ITEM%3ACATALOGED%20ITEM_COLLECTING_EVENT_ID&searchText1=' + loc + '%20' + date + '%20(' + id + ')&searchId1='+ id +'" target="_blank">'+value+'</a></span>';
 						}
@@ -468,7 +471,7 @@ limitations under the License.
 									{ name: 'WKT_POLYGON', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID_GUID_TYPE', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID', type: 'string' },
-									{ name: 'SPECIMEN_COUNT', type: 'string' },
+									{ name: 'SPECIMEN_COUNT', type: 'number' },
 									{ name: 'LOCALITY_ID', type: 'string' },
 									{ name: 'LOCALITY_ID_1', type: 'string', map: 'LOCALITY_ID' },
 									{ name: 'SPEC_LOCALITY', type: 'string' },
@@ -667,7 +670,7 @@ limitations under the License.
 									{ text: 'Valid', datafield: 'VALID_CATALOG_TERM_FG',width: 50, hideabel: true, hidden: getColHidProp('VALID_CATALOG_TERM_FG',true)  },
 									{ text: 'Source Authority', datafield: 'SOURCE_AUTHORITY',width: 100, hideabel: true, hidden: getColHidProp('SOURCE_AUTHORITY',true)  },
 									{ text: 'WKT', datafield: 'WKT_POLYGON',width: 80, hideabel: true, hidden: getColHidProp('WKT_POLYGON',true)  },
-									{ text: 'GUID Type', datafield: 'HIGHERGEOGRAPHYID_GUID_TYPE',width: 100, hideabel: true, hidden: getColHidProp('HIGHERGEOGRPAHYID_GUID_TYPE',true)  },
+									{ text: 'GUID Type', datafield: 'HIGHERGEOGRAPHYID_GUID_TYPE',width: 100, hideabel: true, hidden: getColHidProp('HIGHERGEOGRAPHYID_GUID_TYPE',true)  },
 									{ text: 'GUID', datafield: 'HIGHERGEOGRAPHYID',width: 100, hideabel: true, hidden: getColHidProp('HIGHERGEOGRAPHYID',true)  }, 
 									{ text: 'Higher Geography', datafield: 'HIGHER_GEOG', hideabel: true, hidden: getColHidProp('HIGHER_GEOG',false) }
 								],
@@ -707,13 +710,13 @@ limitations under the License.
 						/* End Setup jqxgrid for Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif variables.execute>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
 	
 					function gridLoaded(gridId, searchType) { 
-						<cfif isDefined("execute")>
+						<cfif variables.execute>
 							// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 							setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 						</cfif>

@@ -19,10 +19,13 @@ limitations under the License.
 
 --->
 
-<cfif not isdefined("action")>
-	<cfset action="search">
-</cfif>
-<cfswitch expression="#action#">
+<!--- reached by GET: the search runs through ajax, and a link to a search gives its fields in the url --->
+<cfparam name="url.action" default="search">
+<cfset variables.action = url.action>
+<cfif len(variables.action) EQ 0><cfset variables.action = "search"></cfif>
+<!--- execute in the url, with any value, runs the search on load --->
+<cfset variables.execute = structKeyExists(url, "execute")>
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 		<cfset pageTitle = "Search Localities">
 	</cfcase>
@@ -41,7 +44,7 @@ limitations under the License.
 	<cfset defaultenablebrowserselection = "false">
 </cfif>	
 <!---------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 
 		<div id="overlaycontainer" style="position: relative;"> 
@@ -233,12 +236,10 @@ limitations under the License.
 								content = content + "<li class='pr-3'><strong>Valid For Data Entry:</strong> " + flag + "</li>";
 							} else if (datafield == 'LOCALITY_ID_1') {
 								// duplicate column, omit
-								console.log(datarecord[datafield]);
 							} else if (datafield == 'summary') {
 								content = content + "<li class='pr-3'><strong>" + text + ":</strong> " + makeSummary(datarecord) + "</li>";
 							} else if (datarecord[datafield] == '') {
 								// leave out blank column
-								console.log(datafield);
 							} else {
 								content = content + "<li class='pr-3'><strong>" + text + ":</strong> " + datarecord[datafield] + "</li>";
 							}
@@ -410,8 +411,8 @@ limitations under the License.
 									{ name: 'WKT_POLYGON', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID_GUID_TYPE', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID', type: 'string' },
-									{ name: 'SPECIMEN_COUNT', type: 'string' },
-									{ name: 'COLLECTING_EVENT_COUNT', type: 'string' },
+									{ name: 'SPECIMEN_COUNT', type: 'number' },
+									{ name: 'COLLECTING_EVENT_COUNT', type: 'number' },
 									{ name: 'LOCALITY_ID', type: 'string' },
 									{ name: 'LOCALITY_ID_1', type: 'string', map: 'LOCALITY_ID' },
 									{ name: 'SPEC_LOCALITY', type: 'string' },
@@ -466,7 +467,6 @@ limitations under the License.
 										var summary = makeSummary(locality);
 										locality.summary = summary;
 										data.push(locality);
-										console.log(summary);
 									}
 									return data;
 								}
@@ -559,7 +559,7 @@ limitations under the License.
 									{ text: 'Valid', datafield: 'VALID_CATALOG_TERM_FG',width: 50, hideable: true, hidden: getColHidProp('VALID_CATALOG_TERM_FG',true)  },
 									{ text: 'Source Authority', datafield: 'SOURCE_AUTHORITY',width: 100, hideable: true, hidden: getColHidProp('SOURCE_AUTHORITY',true)  },
 									{ text: 'WKT', datafield: 'WKT_POLYGON',width: 80, hideable: true, hidden: getColHidProp('WKT_POLYGON',true)  },
-									{ text: 'GUID Type', datafield: 'HIGHERGEOGRAPHYID_GUID_TYPE',width: 100, hideable: true, hidden: getColHidProp('HIGHERGEOGRPAHYID_GUID_TYPE',true)  },
+									{ text: 'GUID Type', datafield: 'HIGHERGEOGRAPHYID_GUID_TYPE',width: 100, hideable: true, hidden: getColHidProp('HIGHERGEOGRAPHYID_GUID_TYPE',true)  },
 									{ text: 'GUID', datafield: 'HIGHERGEOGRAPHYID',width: 100, hideable: true, hidden: getColHidProp('HIGHERGEOGRAPHYID',true)  }, 
 									{ text: 'Higher Geography', datafield: 'HIGHER_GEOG', hideable: true, hidden: getColHidProp('HIGHER_GEOG',false) }
 								],
@@ -599,13 +599,13 @@ limitations under the License.
 						/* End Setup jqxgrid for Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif variables.execute>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
 	
 					function gridLoaded(gridId, searchType) { 
-						<cfif isDefined("execute")>
+						<cfif variables.execute>
 							// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 							setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 						</cfif>

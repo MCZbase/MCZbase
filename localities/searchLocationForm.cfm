@@ -71,6 +71,14 @@ Typical use:
 	<!--- if newSearchTarget has a value, the New Search button will be shown with an onclick event that reloads to the specified newSearchTarget --->
 	<cfset newSearchTarget="">
 </cfif>
+<!--- Search fields are prefilled only from GET parameters (the search pages' link to this search);
+	no page posts back to this form.  A value the including page set first is kept. --->
+<cfset variables.prefillFields = "accentInsensitive,any_geography,began_date,begDateOper,collecting_event_id,collecting_time,collection_id,collector_agent,collector_agent_id,collnEvOper,collnOper,continent_ocean,coordinateDeterminer,country,county,curated_fg,date_determined_by_agent,date_determined_by_agent_id,datum,dec_lat,dec_long,depth_units,endDateOper,enddayofyear,ended_date,feature,findHasGeoRef,findNoAccGeoRef,findNoGeoRef,fish_field_number,geo_att_value,geog_auth_rec_id,geolocate_precision,geolocate_score,geolocate_score2,geology_attribute,geology_attribute_hier,georeference_determined_by_id,georeference_verified_by,georeference_verified_by_id,GeorefMethod,gs_comparator,habitat_desc,higher_geog,highergeographyid,include_counts,isIncomplete,island,island_group,locality_id,locality_remarks,max_depth,max_depth_m,max_error_distance,MaxDepthOper,MaxDepthOperM,MaxElevOper,MaxElevOperM,maximum_elevation,maximum_elevation_m,min_depth,min_depth_m,minDepthOper,minDepthOperM,MinElevOper,MinElevOperM,minimum_elevation,minimum_elevation_m,NoGeorefBecause,nullNoGeorefBecause,ocean_region,ocean_subregion,onlyShared,orig_elev_units,quad,range,range_direction,sea,section,section_part,show_unused,source_authority,sovereign_nation,spec_locality,startdayofyear,state_prov,township,township_direction,valid_catalog_term_fg,valid_distribution_fg,verbatim_collectors,verbatim_date,verbatim_field_numbers,verbatim_habitat,verbatim_locality,verbatimCoordinates,verbatimdepth,verbatimelevation,verbatimlatitude,verbatimlongitude,VerificationStatus,water_feature,wkt_polygon">
+<cfloop list="#variables.prefillFields#" index="variables.prefillField">
+	<cfif NOT structKeyExists(variables, variables.prefillField) AND structKeyExists(url, variables.prefillField)>
+		<cfset variables[variables.prefillField] = url[variables.prefillField]>
+	</cfif>
+</cfloop>
 
 <cfquery name="ctElevUnit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" cachedWithin="#CreateTimeSpan(0,1,0,0)#">
 	select orig_elev_units from ctorig_elev_units order by orig_elev_units
