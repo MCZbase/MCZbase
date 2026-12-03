@@ -510,38 +510,43 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				<cfset variables.size=""><!--- populated by loadCsvFile --->
 				<cfset iterator = loadCsvFile(FileToUpload=variables.fileToUpload,format=variables.format,characterSet=variables.characterSet)>
 
-				<div class="col-12 my-4">
-					<h3 class="h4">Found #size# columns in header of csv file.</h3>
-					<h3 class="h4">There are #ListLen(fieldList)# columns expected in the header (of these #ListLen(requiredFieldList)# are required).</h3>
-					<!--- checkRequiredFields in csv.cfc reads colNameArray from the page rather than taking it as an argument --->
-					<cfset variables.colNameArray = listToArray(ucase(variables.foundHeaders))>
-					<!--- check for required fields in header line, list all fields, throw exception and fail if any required fields are missing --->
-					<cfset reqFieldsResponse = checkRequiredFields(fieldList=fieldList,requiredFieldList=requiredFieldList,NO_COLUMN_ERR=NO_COLUMN_ERR,TABLE_NAME=TABLE_NAME)>
+				<!--- on wide screens the columns found are on the left and the reading progress, with any warning about
+					the headers, on the right beside them, where it is seen without scrolling past the table; stacked on
+					narrow screens --->
+				<div class="row">
+					<div class="col-12 col-lg-7 mt-4 mb-2">
+						<h3 class="h4">Found #size# columns in header of csv file.</h3>
+						<h3 class="h4">There are #ListLen(fieldList)# columns expected in the header (of these #ListLen(requiredFieldList)# are required).</h3>
+						<!--- checkRequiredFields in csv.cfc reads colNameArray from the page rather than taking it as an argument --->
+						<cfset variables.colNameArray = listToArray(ucase(variables.foundHeaders))>
+						<!--- check for required fields in header line, list all fields, throw exception and fail if any required fields are missing --->
+						<cfset reqFieldsResponse = checkRequiredFields(fieldList=fieldList,requiredFieldList=requiredFieldList,NO_COLUMN_ERR=NO_COLUMN_ERR,TABLE_NAME=TABLE_NAME)>
 
-					<!--- Test for additional columns not in list, warn and ignore. --->
-					<cfset addFieldsResponse = checkAdditionalFields(fieldList=fieldList)>
+						<!--- Test for additional columns not in list, warn and ignore. --->
+						<cfset addFieldsResponse = checkAdditionalFields(fieldList=fieldList)>
 
-					<!--- Identify duplicate columns and fail if found --->
-					<cfset dupFieldsResponse = checkDuplicateFields(foundHeaders=variables.foundHeaders,DUP_COLUMN_ERR=DUP_COLUMN_ERR)>
+						<!--- Identify duplicate columns and fail if found --->
+						<cfset dupFieldsResponse = checkDuplicateFields(foundHeaders=variables.foundHeaders,DUP_COLUMN_ERR=DUP_COLUMN_ERR)>
 
-					<!--- count the rows now, which also finds lines the parser can not read, before any row is loaded --->
-					<cfset totalRows = 0>
-					<cfloop condition="iterator.hasNext()">
-						<cfset iterator.next()>
-						<cfset totalRows = totalRows + 1>
-					</cfloop>
-					<!--- keep a copy of the upload, as the batches that read it into cf_temp_media run after this request --->
-					<cfset stagingFile = variables.bulkloadMediaComponent.stagingFilePath()>
-					<cfset fileCopy(variables.fileToUpload, stagingFile)>
-					<cfset session.bulkloadMedia = variables.bulkloadMediaComponent.newBulkloadState(stagingFile, variables.format, variables.characterSet, variables.foundHeaders, variables.size, totalRows)>
+						<!--- count the rows now, which also finds lines the parser can not read, before any row is loaded --->
+						<cfset totalRows = 0>
+						<cfloop condition="iterator.hasNext()">
+							<cfset iterator.next()>
+							<cfset totalRows = totalRows + 1>
+						</cfloop>
+						<!--- keep a copy of the upload, as the batches that read it into cf_temp_media run after this request --->
+						<cfset stagingFile = variables.bulkloadMediaComponent.stagingFilePath()>
+						<cfset fileCopy(variables.fileToUpload, stagingFile)>
+						<cfset session.bulkloadMedia = variables.bulkloadMediaComponent.newBulkloadState(stagingFile, variables.format, variables.characterSet, variables.foundHeaders, variables.size, totalRows)>
+					</div>
+					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="stagingHeading">
+						<h3 class="h4" id="stagingHeading">Reading #totalRows# rows into the bulkloader table</h3>
+						<label for="stagingProgressBar" class="data-entry-label">Rows read from the CSV file</label>
+						<progress id="stagingProgressBar" class="w-100" max="#max(totalRows,1)#" value="0"></progress>
+						<output id="stagingProgressText" class="d-block"><img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
+						<div id="stagingResult" class="mt-3"></div>
+					</section>
 				</div>
-				<section class="col-12 mb-4" aria-labelledby="stagingHeading">
-					<h3 class="h4" id="stagingHeading">Reading #totalRows# rows into the bulkloader table</h3>
-					<label for="stagingProgressBar" class="data-entry-label">Rows read from the CSV file</label>
-					<progress id="stagingProgressBar" class="w-100" max="#max(totalRows,1)#" value="0"></progress>
-					<output id="stagingProgressText" class="d-block"><img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
-					<div id="stagingResult" class="mt-3"></div>
-				</section>
 				<script>
 					$(document).ready(function() {
 						runBulkloadMediaStaging("stagingProgressBar", "stagingProgressText", "stagingResult");
