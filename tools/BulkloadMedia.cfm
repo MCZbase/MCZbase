@@ -23,6 +23,12 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 <cfparam name="url.action" default="">
 <cfparam name="form.action" default="">
 <cfparam name="url.path" default="">
+<!--- on the validation results, show every relationship and label column rather than only those the file used --->
+<cfparam name="url.showAllColumns" default="false">
+<cfset variables.showAllColumns = false>
+<cfif url.showAllColumns IS "true">
+	<cfset variables.showAllColumns = true>
+</cfif>
 <cfif len(url.action) GT 0><cfset variables.action = url.action></cfif>
 <cfif len(form.action) GT 0><cfset variables.action = form.action></cfif>
 
@@ -36,6 +42,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 <cfset NUMBER_OF_RELATIONSHIP_PAIRS = variables.bulkloadConfig.NUMBER_OF_RELATIONSHIP_PAIRS>
 <cfset fieldlist = variables.bulkloadConfig.fieldlist>
 <cfset requiredfieldlist = variables.bulkloadConfig.requiredfieldlist>
+<cfset DEFAULT_MEDIA_LICENSE_ID = variables.bulkloadConfig.DEFAULT_MEDIA_LICENSE_ID>
+<cfset DEFAULT_MASK_MEDIA = variables.bulkloadConfig.DEFAULT_MASK_MEDIA>
 <!--- At most this many rows are shown in the table of validation results --->
 <cfset VALIDATION_ROWS_SHOWN = 1000>
 <!--- Directories under specimen_images given in url.path must not climb out of it --->
@@ -709,6 +717,55 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 			<cfif problemData.recordcount LT countData.total>
 				<p>The first #problemData.recordcount# of #countData.total# rows are shown below, rows with problems first. <a href="/tools/BulkloadMedia.cfm?action=dumpProblems">Download</a> all rows with their status.</p>
 			</cfif>
+			<!--- The columns before the relationship and label pairs are always shown, so they stay in the same place.  A pair
+				is shown when the file had either of its columns or a row shown has a value in either, so an empty half of a
+				pair in use is seen beside the other half, and a column the file had that came through empty is not hidden. --->
+			<cfset usedHeaders = "">
+			<cfif isDefined("session.bulkloadMedia") AND structKeyExists(session.bulkloadMedia, "foundHeaders")>
+				<cfset usedHeaders = session.bulkloadMedia.foundHeaders>
+			</cfif>
+			<cfset shownRelationships = ArrayNew(1)>
+			<cfloop from="1" to="#NUMBER_OF_RELATIONSHIP_PAIRS#" index="relNum">
+				<cfset showPair = variables.showAllColumns>
+				<cfif ListFindNoCase(usedHeaders, "MEDIA_RELATIONSHIP_#relNum#") GT 0 OR ListFindNoCase(usedHeaders, "MEDIA_RELATED_TO_#relNum#") GT 0>
+					<cfset showPair = true>
+				</cfif>
+				<cfif NOT showPair>
+					<cfloop query="problemData">
+						<cfif len(problemData["MEDIA_RELATIONSHIP_#relNum#"][problemData.currentRow]) GT 0 OR len(problemData["MEDIA_RELATED_TO_#relNum#"][problemData.currentRow]) GT 0>
+							<cfset showPair = true>
+							<cfbreak>
+						</cfif>
+					</cfloop>
+				</cfif>
+				<cfif showPair>
+					<cfset ArrayAppend(shownRelationships, relNum)>
+				</cfif>
+			</cfloop>
+			<cfset shownLabels = ArrayNew(1)>
+			<cfloop from="1" to="#NUMBER_OF_LABEL_VALUE_PAIRS#" index="kvpNum">
+				<cfset showPair = variables.showAllColumns>
+				<cfif ListFindNoCase(usedHeaders, "MEDIA_LABEL_#kvpNum#") GT 0 OR ListFindNoCase(usedHeaders, "LABEL_VALUE_#kvpNum#") GT 0>
+					<cfset showPair = true>
+				</cfif>
+				<cfif NOT showPair>
+					<cfloop query="problemData">
+						<cfif len(problemData["MEDIA_LABEL_#kvpNum#"][problemData.currentRow]) GT 0 OR len(problemData["LABEL_VALUE_#kvpNum#"][problemData.currentRow]) GT 0>
+							<cfset showPair = true>
+							<cfbreak>
+						</cfif>
+					</cfloop>
+				</cfif>
+				<cfif showPair>
+					<cfset ArrayAppend(shownLabels, kvpNum)>
+				</cfif>
+			</cfloop>
+			<cfset hiddenColumns = 2 * (NUMBER_OF_RELATIONSHIP_PAIRS - ArrayLen(shownRelationships) + NUMBER_OF_LABEL_VALUE_PAIRS - ArrayLen(shownLabels))>
+			<cfif hiddenColumns GT 0>
+				<p>#hiddenColumns# relationship and label columns that were not in the file and have no values are not shown. <a href="/tools/BulkloadMedia.cfm?action=validationResults&amp;showAllColumns=true">Show all columns</a></p>
+			<cfelseif variables.showAllColumns>
+				<p><a href="/tools/BulkloadMedia.cfm?action=validationResults">Show only the columns in use</a></p>
+			</cfif>
 			<table class='px-0 mx-0 sortable table small table-responsive w-100'>
 				<thead class="thead-light">
 					<tr>
@@ -724,11 +781,11 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<th>PREVIEW_URI</th>
 						<th>MEDIA_LICENSE_ID</th>
 						<th>MASK_MEDIA</th>
-						<cfloop from="1" to="#NUMBER_OF_RELATIONSHIP_PAIRS#" index="relNum">
+						<cfloop array="#shownRelationships#" index="relNum">
 							<th>MEDIA_RELATIONSHIP_#relNum#</th>
 							<th>MEDIA_RELATED_TO_#relNum#</th>
 						</cfloop>
-						<cfloop from="1" to="#NUMBER_OF_LABEL_VALUE_PAIRS#" index="kvpNum">
+						<cfloop array="#shownLabels#" index="kvpNum">
 							<th>MEDIA_LABEL_#kvpNum#</th>
 							<th>LABEL_VALUE_#kvpNum#</th>
 						</cfloop>
@@ -736,6 +793,15 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				</thead>
 				<tbody>
 					<cfloop query="problemData">
+						<!--- a blank license or mask is loaded as the default, so show the value that will be loaded --->
+						<cfset licenseCell = encodeForHtml(problemData.MEDIA_LICENSE_ID)>
+						<cfif len(problemData.MEDIA_LICENSE_ID) EQ 0>
+							<cfset licenseCell = "<span class='text-secondary'>#DEFAULT_MEDIA_LICENSE_ID# (default)</span>">
+						</cfif>
+						<cfset maskCell = encodeForHtml(problemData.MASK_MEDIA)>
+						<cfif len(problemData.MASK_MEDIA) EQ 0>
+							<cfset maskCell = "<span class='text-secondary'>#DEFAULT_MASK_MEDIA# (default, public)</span>">
+						</cfif>
 						<tr>
 							<td>
 								<cfif len(problemData.status) EQ 0>
@@ -754,13 +820,13 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 							<td>#encodeForHtml(problemData.HEIGHT)#</td>
 							<td>#encodeForHtml(problemData.WIDTH)#</td>
 							<td>#encodeForHtml(problemData.PREVIEW_URI)#</td>
-							<td>#encodeForHtml(problemData.MEDIA_LICENSE_ID)#</td>
-							<td>#encodeForHtml(problemData.MASK_MEDIA)#</td>
-							<cfloop from="1" to="#NUMBER_OF_RELATIONSHIP_PAIRS#" index="relNum">
+							<td>#licenseCell#</td>
+							<td>#maskCell#</td>
+							<cfloop array="#shownRelationships#" index="relNum">
 								<td>#encodeForHtml(problemData["MEDIA_RELATIONSHIP_#relNum#"][problemData.currentRow])#</td>
 								<td>#encodeForHtml(problemData["MEDIA_RELATED_TO_#relNum#"][problemData.currentRow])#</td>
 							</cfloop>
-							<cfloop from="1" to="#NUMBER_OF_LABEL_VALUE_PAIRS#" index="kvpNum">
+							<cfloop array="#shownLabels#" index="kvpNum">
 								<td>#encodeForHtml(problemData["MEDIA_LABEL_#kvpNum#"][problemData.currentRow])#</td>
 								<td>#encodeForHtml(problemData["LABEL_VALUE_#kvpNum#"][problemData.currentRow])#</td>
 							</cfloop>

@@ -44,6 +44,9 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset variables.fieldTypes = "#variables.fieldTypes#,CF_SQL_VARCHAR,CF_SQL_VARCHAR">
 </cfloop>
 <cfset variables.requiredfieldlist = "MEDIA_URI,MIME_TYPE,MEDIA_TYPE,SUBJECT,MADE_DATE,DESCRIPTION">
+<!--- Loaded for a row that leaves these blank: the MCZ Permissions & Copyright license, and public (not masked). --->
+<cfset variables.DEFAULT_MEDIA_LICENSE_ID = 1>
+<cfset variables.DEFAULT_MASK_MEDIA = 0>
 
 <!--- A batch stops taking new rows after this long; the request timeout leaves room for the row in progress. --->
 <cfset variables.BATCH_SECONDS = 15>
@@ -62,7 +65,8 @@ other values for some methods.  busy means another batch for the same user is st
 <cfset variables.HIGH_CHARACTER_EXAMPLE_LIMIT = 6>
 
 <!--- getBulkloadConfig returns the fields of the bulkloader sheet, for the page.
-	@return struct with fieldlist, fieldTypes, requiredfieldlist, NUMBER_OF_LABEL_VALUE_PAIRS and NUMBER_OF_RELATIONSHIP_PAIRS.
+	@return struct with fieldlist, fieldTypes, requiredfieldlist, NUMBER_OF_LABEL_VALUE_PAIRS, NUMBER_OF_RELATIONSHIP_PAIRS,
+		DEFAULT_MEDIA_LICENSE_ID and DEFAULT_MASK_MEDIA.
 --->
 <cffunction name="getBulkloadConfig" access="public" returntype="struct">
 	<cfset var config = StructNew()>
@@ -71,6 +75,8 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset config["requiredfieldlist"] = variables.requiredfieldlist>
 	<cfset config["NUMBER_OF_LABEL_VALUE_PAIRS"] = variables.NUMBER_OF_LABEL_VALUE_PAIRS>
 	<cfset config["NUMBER_OF_RELATIONSHIP_PAIRS"] = variables.NUMBER_OF_RELATIONSHIP_PAIRS>
+	<cfset config["DEFAULT_MEDIA_LICENSE_ID"] = variables.DEFAULT_MEDIA_LICENSE_ID>
+	<cfset config["DEFAULT_MASK_MEDIA"] = variables.DEFAULT_MASK_MEDIA>
 	<cfreturn config>
 </cffunction>
 
@@ -1496,10 +1502,10 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfset createdBy = arguments.agentId>
 	</cfif>
 	<cfif len(mediaLicenseId) EQ 0>
-		<cfset mediaLicenseId = 1>
+		<cfset mediaLicenseId = variables.DEFAULT_MEDIA_LICENSE_ID>
 	</cfif>
 	<cfif len(maskMedia) EQ 0>
-		<cfset maskMedia = 0>
+		<cfset maskMedia = variables.DEFAULT_MASK_MEDIA>
 	</cfif>
 	<cfquery name="getNextMediaId" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getNextMediaId_result">
 		SELECT sq_media_id.nextval nv FROM dual
