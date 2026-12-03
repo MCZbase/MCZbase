@@ -164,7 +164,8 @@ other values for some methods.  busy means another batch for the same user is st
 						<li>Missing: #encodeForHtml(ArrayToList(problems.missing, ", "))#. The file has the other column of each pair; add the missing column, or correct the spelling of the header meant for it.</li>
 					</cfif>
 				</ul>
-				<p class="mb-0">Fix the headers and <a href="/tools/BulkloadMedia.cfm">upload the file again</a>; otherwise those values will not be loaded.</p>
+				<!--- bold, not larger: it is what the user is to do, but text size on the page is kept for headings --->
+				<p class="mb-0 font-weight-bold">Fix the headers and <a href="/tools/BulkloadMedia.cfm">upload the file again</a>; otherwise those values will not be loaded.</p>
 			</div>
 		</cfoutput>
 	</cfsavecontent>
