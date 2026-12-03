@@ -705,7 +705,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 			<cfif isDefined("session.bulkloadMedia") AND structKeyExists(session.bulkloadMedia, "foundHeaders")>
 				#variables.bulkloadMediaComponent.headerWarningHtml(session.bulkloadMedia.foundHeaders, "mt-3")#
 			</cfif>
-			<h3 class="mt-3">
+			<h3 class="mt-3 h4">
 				<cfif NOT validationComplete>
 					The rows have not all been checked since they were uploaded. <a href="/tools/BulkloadMedia.cfm?action=validate">Validate them</a>, or <a href="/tools/BulkloadMedia.cfm" class="text-danger">start again</a>.
 				<cfelseif countData.problems GT 0>
