@@ -83,6 +83,11 @@ limitations under the License.
 						<script>
 							$(document).ready(function() { 
 								makeLoanPicker("loan_number", "loan_transaction_id",fetchLoanDetails); 
+								clearPickedIdOnEdit("loan_number", "loan_transaction_id", function() {
+									$("##loanDetails").html("");
+									$("##continueButton").prop("disabled",true).addClass("disabled");
+									$("##continueButton").attr("href","/specimens/changeQueryAddPartsLoan.cfm?result_id=#encodeForUrl(variables.result_id)#&action=hasTransaction");
+								});
 							});
 							function fetchLoanDetails() {
 								var transaction_id = $("##loan_transaction_id").val();

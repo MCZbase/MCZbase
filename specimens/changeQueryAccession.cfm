@@ -133,6 +133,7 @@
 									<script>
 										jQuery(document).ready(function() {
 											makeAccessionAutocompleteLimitedMeta("accn_number", "trans_id","collection_id");
+											clearPickedIdOnEdit("accn_number", "trans_id");
 										});
 									</script>
 								</div>

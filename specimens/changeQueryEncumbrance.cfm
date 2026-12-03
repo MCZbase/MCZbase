@@ -72,6 +72,7 @@
 								<script>
 									$(document).ready(function() { 
 										makeEncumbranceAutocompleteMeta('encumbrance', 'encumbrance_id');
+										clearPickedIdOnEdit('encumbrance', 'encumbrance_id');
 									});
 								</script>
 							</div>

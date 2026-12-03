@@ -96,6 +96,11 @@
 							<script>
 								$(document).ready(function() { 
 									makeDeaccessionAutocompleteMeta("deacc_number", "deacc_transaction_id");
+									clearPickedIdOnEdit("deacc_number", "deacc_transaction_id", function() {
+										$("##deaccDetails").html("");
+										$("##continueButton").prop("disabled",true).addClass("disabled");
+										$("##continueButton").attr("href","/specimens/changeQueryDeaccession.cfm?result_id=#encodeForUrl(variables.result_id)#&action=hasTransaction");
+									});
 									$("##deacc_number").on("change", fetchDeaccessionDetails);
 								});
 								function fetchDeaccessionDetails() {
