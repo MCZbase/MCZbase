@@ -236,12 +236,10 @@ limitations under the License.
 								content = content + "<li class='pr-3'><strong>Valid For Data Entry:</strong> " + flag + "</li>";
 							} else if (datafield == 'LOCALITY_ID_1') {
 								// duplicate column, omit
-								console.log(datarecord[datafield]);
 							} else if (datafield == 'summary') {
 								content = content + "<li class='pr-3'><strong>" + text + ":</strong> " + makeSummary(datarecord) + "</li>";
 							} else if (datarecord[datafield] == '') {
 								// leave out blank column
-								console.log(datafield);
 							} else {
 								content = content + "<li class='pr-3'><strong>" + text + ":</strong> " + datarecord[datafield] + "</li>";
 							}
@@ -469,7 +467,6 @@ limitations under the License.
 										var summary = makeSummary(locality);
 										locality.summary = summary;
 										data.push(locality);
-										console.log(summary);
 									}
 									return data;
 								}
