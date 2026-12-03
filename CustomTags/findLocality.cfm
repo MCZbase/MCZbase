@@ -82,6 +82,8 @@
 			higher_geog,
 			spec_locality,
 			sovereign_nation,
+			geog_auth_rec.feature,
+			geog_auth_rec.island,
 			locality_remarks,
 			locality.curated_fg,
 			began_date,
