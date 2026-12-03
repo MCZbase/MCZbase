@@ -19,10 +19,13 @@ limitations under the License.
 
 --->
 
-<cfif not isdefined("action")>
-	<cfset action="search">
-</cfif>
-<cfswitch expression="#action#">
+<!--- reached by GET: the search runs through ajax, and a link to a search gives its fields in the url --->
+<cfparam name="url.action" default="search">
+<cfset variables.action = url.action>
+<cfif len(variables.action) EQ 0><cfset variables.action = "search"></cfif>
+<!--- execute in the url, with any value, runs the search on load --->
+<cfset variables.execute = structKeyExists(url, "execute")>
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 		<cfset pageTitle = "Search Localities">
 	</cfcase>
@@ -41,7 +44,7 @@ limitations under the License.
 	<cfset defaultenablebrowserselection = "false">
 </cfif>	
 <!---------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 
 		<div id="overlaycontainer" style="position: relative;"> 
@@ -599,13 +602,13 @@ limitations under the License.
 						/* End Setup jqxgrid for Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif variables.execute>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
 	
 					function gridLoaded(gridId, searchType) { 
-						<cfif isDefined("execute")>
+						<cfif variables.execute>
 							// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 							setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 						</cfif>
