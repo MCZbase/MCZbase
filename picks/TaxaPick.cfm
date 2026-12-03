@@ -43,6 +43,8 @@
 			form.elements['#encodeForJavaScript(variables.taxonNameFld)#'].value = scientificName;
 			if (taxonNameId == '') {
 				form.elements['#encodeForJavaScript(variables.taxonNameFld)#'].focus();
+			} else {
+				form.elements['#encodeForJavaScript(variables.taxonNameFld)#'].style.background = '##8BFEB9';
 			}
 			self.close();
 		}
