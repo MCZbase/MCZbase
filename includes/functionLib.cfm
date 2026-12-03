@@ -430,7 +430,8 @@
 				where format_style='long' and
 				publication_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#related_primary_key#">
 			</cfquery>
-			<cfset temp = QuerySetCell(result, "summary", "#d.data#", i)>
+			<!--- summary fills a text input on media.cfm, so plain text; the formatted citation carries markup, for link_text --->
+			<cfset temp = QuerySetCell(result, "summary", trim(decodeForHtml(reReplace(d.data, "<[^>]*>", "", "all"))), i)>
 			<cfset temp = QuerySetCell(result, "link_text", "#d.data#", i)>
             <cfset temp = QuerySetCell(result, "link", "/publications/showPublication.cfm?publication_id=#related_primary_key#", i)>
 		<cfelseif #table_name# is "project">
