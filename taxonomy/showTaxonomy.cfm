@@ -751,7 +751,7 @@ limitations under the License.
 			<div class="col-12 px-0">
 				<div class="card">
 					<div class="card-header py-2">
-						<h2 class="h4 my-0">Media of this Taxon &mdash; #taxonMedia.recordcount# item#taxonMediaPlural#</h2>
+						<h2 class="h4 my-0">Media showing this Taxon &mdash; #taxonMedia.recordcount# item#taxonMediaPlural#</h2>
 					</div>
 					<div class="card-body text-center px-2">
 						<div class="row mx-0">
