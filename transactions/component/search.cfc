@@ -999,6 +999,9 @@ limitations under the License.
 					length(accn_number) < 3
 				<cfelseif ucase(arguments.term) EQ "PLACEHOLDER">
 					trans.nature_of_material LIKE '%placeholder%'
+				<cfelseif len(arguments.term) LT 3>
+					<!--- a short term names an accession, e.g. a department's accession 0 --->
+					upper(accn_number) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(arguments.term)#">
 				<cfelse>
 					upper(accn_number) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(term)#%">
 				</cfif>

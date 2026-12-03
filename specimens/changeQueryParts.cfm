@@ -22,8 +22,43 @@ limitations under the License.
 <cfinclude template="/shared/_header.cfm">
 <cfinclude template="/shared/component/error_handler.cfc" runOnce="true">
 <!--------------------------------------------------------------------->
-<cfif not isDefined("action")>
-	<cfset action="entryPoint">
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.exist_part_name" default="">
+<cfparam name="form.exist_preserve_method" default="">
+<cfparam name="form.existing_coll_obj_disposition" default="">
+<cfparam name="form.existing_lot_count" default="">
+<cfparam name="form.existing_lot_count_modifier" default="">
+<cfparam name="form.new_part_name" default="">
+<cfparam name="form.new_preserve_method" default="">
+<cfparam name="form.new_coll_obj_disposition" default="">
+<cfparam name="form.new_condition" default="">
+<cfparam name="form.new_lot_count" default="">
+<cfparam name="form.new_lot_count_modifier" default="">
+<cfparam name="form.new_remark" default="">
+<cfparam name="form.partID" default="">
+<cfparam name="form.numParts" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfset variables.exist_part_name = form.exist_part_name>
+<cfset variables.exist_preserve_method = form.exist_preserve_method>
+<cfset variables.existing_coll_obj_disposition = form.existing_coll_obj_disposition>
+<cfset variables.existing_lot_count = form.existing_lot_count>
+<cfset variables.existing_lot_count_modifier = form.existing_lot_count_modifier>
+<cfset variables.new_part_name = form.new_part_name>
+<cfset variables.new_preserve_method = form.new_preserve_method>
+<cfset variables.new_coll_obj_disposition = form.new_coll_obj_disposition>
+<cfset variables.new_condition = form.new_condition>
+<cfset variables.new_lot_count = form.new_lot_count>
+<cfset variables.new_lot_count_modifier = form.new_lot_count_modifier>
+<cfset variables.new_remark = form.new_remark>
+<cfset variables.partID = form.partID>
+<cfset variables.numParts = form.numParts>
+<!--- changes are made only from the posted forms --->
+<cfset variables.action = "entryPoint">
+<cfif listFind("newPart,modPart,modPart2,delPart,delPart2", form.action) GT 0>
+	<cfset variables.action = form.action>
 </cfif>
 
 <main class="container-fluid px-4 py-3" id="content">
@@ -33,10 +68,10 @@ limitations under the License.
 		beside it, and result_id is what the one entry point, specimens/manageSpecimens.cfm,
 		passes.  Required here rather than per branch so no action can reach a query without
 		it. --->
-	<cfif not (isDefined("result_id") AND len(result_id) GT 0)>
+	<cfif len(variables.result_id) EQ 0>
 		<cfthrow message="Unable to identify parts to work on [required parameter result_id not provided].">
 	</cfif>
-	<cfswitch expression="#action#">
+	<cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<cfoutput>
 			
@@ -52,7 +87,7 @@ limitations under the License.
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$(".makeChangeButton").prop("disabled",true);
 						$(".makeChangeButton").addClass("disabled");
@@ -131,7 +166,7 @@ limitations under the License.
 									<input type="hidden" name="action" value="newPart">
 									<input type="hidden" name="numParts" value="#numParts#">
 									
-										<input type="hidden" name="result_id" value="#result_id#">
+										<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 									
 									<div class="form-row mx-0">
 										<cfloop from="1" to="#numParts#" index="i">
@@ -307,7 +342,7 @@ limitations under the License.
 								<form name="modPart" method="post" action="/specimens/changeQueryParts.cfm">
 									<input type="hidden" name="action" value="modPart">
 									
-										<input type="hidden" name="result_id" value="#result_id#">
+										<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 									
 									<table class="table table-responsive d-xl-table">
 										<thead class="thead-light">
@@ -443,7 +478,7 @@ limitations under the License.
 								<form name="delPart" id="deletePartForm" method="post" action="/specimens/changeQueryParts.cfm">
 									<input type="hidden" name="action" value="delPart">
 									
-										<input type="hidden" name="result_id" value="#result_id#">
+										<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 									
 									<div class="form-row mx-0">
 										<div class="col-12 col-md-3 pt-1">
@@ -623,7 +658,7 @@ limitations under the License.
 				<div class="col-12 mt-2">
 					<h2>Successfully deleted #delete_result.recordcount# parts</h2>
 					
-						<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#result_id#">
+						<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#encodeForUrl(variables.result_id)#">
 					
 					<h4 class="mt-2"><a href="#targeturl#">Return to bulk part editor (see remaining parts)</a></h4>
 				</div>
@@ -685,7 +720,7 @@ limitations under the License.
 					<div class="col-12">
 						<h2 class="mt-2">Found #d.recordcount# parts to delete</h2>
 						
-							<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#result_id#">
+							<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#encodeForUrl(variables.result_id)#">
 						
 						<cfif d.recordcount EQ 0>
 							<h3 class="h4 mt-2">
@@ -695,7 +730,7 @@ limitations under the License.
 							<form name="deletePartForm" method="post" action="/specimens/changeQueryParts.cfm">
 								<input type="hidden" name="action" value="delPart2">
 								
-									<input type="hidden" name="result_id" value="#result_id#">
+									<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 								
 								<input type="hidden" name="partID" value="#valuelist(d.partID)#">
 								<input type="submit" value="Delete these Parts" class="btn btn-xs btn-danger">
@@ -862,7 +897,7 @@ limitations under the License.
 					</cfif>
 					<h3 class="h4 pt-2">
 						
-							<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#result_id#">
+							<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#encodeForUrl(variables.result_id)#">
 						
 						<a href="#targeturl#">Return to bulk part editor</a>
 					</h3>
@@ -924,7 +959,7 @@ limitations under the License.
 					collection.collection,cataloged_item.cat_num
 			</cfquery>
 			
-				<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#result_id#">
+				<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#encodeForUrl(variables.result_id)#">
 			
 			<h2 class="h2 mt-2">Found #d.recordcount# parts to modifiy.</h2>
 			<cfif d.recordcount EQ 0>
@@ -936,7 +971,7 @@ limitations under the License.
 					var bc = new BroadcastChannel('resultset_channel');
 					bc.onmessage = function (message) { 
 						console.log(message);
-						if (message.data.result_id == "#result_id#") { 
+						if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 							messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of parts that will be changed.", "Result Set Changed Warning");
 							$(".makeChangeButton").prop("disabled",true);
 							$(".makeChangeButton").addClass("disabled");
@@ -946,7 +981,7 @@ limitations under the License.
 				<form name="modPart" method="post" action="/specimens/changeQueryParts.cfm">
 					<input type="hidden" name="action" value="modPart2">
 					
-						<input type="hidden" name="result_id" value="#result_id#">
+						<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 					
 					<input type="hidden" name="exist_part_name" value="#exist_part_name#">
 					<input type="hidden" name="new_part_name" value="#new_part_name#">
@@ -1073,14 +1108,21 @@ limitations under the License.
 				<cftry>
 					<!--- Insert new coll_object, specimen_part, and optionally coll_object_remark records for each specified cataloged item --->
 					<cfloop query="ids">
-						<cfloop from="1" to="#numParts#" index="n">
-							<cfset thisPartName = #evaluate("part_name_" & n)#>
-							<cfset thisPreserveMethod = #evaluate("preserve_method_" & n)#>
-							<cfset thisLotCountModifier = #evaluate("lot_count_modifier_" & n)#>
-							<cfset thisLotCount = #evaluate("lot_count_" & n)#>
-							<cfset thisDisposition = #evaluate("coll_obj_disposition_" & n)#>
-							<cfset thisCondition = #evaluate("condition_" & n)#>
-							<cfset thisRemark = #evaluate("coll_object_remarks_" & n)#>
+						<cfloop from="1" to="#val(variables.numParts)#" index="n">
+							<cfset thisPartName = "">
+							<cfif structKeyExists(form, "part_name_" & n)><cfset thisPartName = form["part_name_" & n]></cfif>
+							<cfset thisPreserveMethod = "">
+							<cfif structKeyExists(form, "preserve_method_" & n)><cfset thisPreserveMethod = form["preserve_method_" & n]></cfif>
+							<cfset thisLotCountModifier = "">
+							<cfif structKeyExists(form, "lot_count_modifier_" & n)><cfset thisLotCountModifier = form["lot_count_modifier_" & n]></cfif>
+							<cfset thisLotCount = "">
+							<cfif structKeyExists(form, "lot_count_" & n)><cfset thisLotCount = form["lot_count_" & n]></cfif>
+							<cfset thisDisposition = "">
+							<cfif structKeyExists(form, "coll_obj_disposition_" & n)><cfset thisDisposition = form["coll_obj_disposition_" & n]></cfif>
+							<cfset thisCondition = "">
+							<cfif structKeyExists(form, "condition_" & n)><cfset thisCondition = form["condition_" & n]></cfif>
+							<cfset thisRemark = "">
+							<cfif structKeyExists(form, "coll_object_remarks_" & n)><cfset thisRemark = form["coll_object_remarks_" & n]></cfif>
 							<cfif len(#thisPartName#) gt 0>
 								<cfquery name="insCollPart" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 									INSERT INTO coll_object (
@@ -1156,7 +1198,7 @@ limitations under the License.
 					</cfif>
 					<h3 class="p-2">
 						
-							<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#result_id#">
+							<cfset targeturl="/specimens/changeQueryParts.cfm?result_id=#encodeForUrl(variables.result_id)#">
 						
 						<a href="#targeturl#">Return to bulk part editor (see added parts)</a>
 					</h3>

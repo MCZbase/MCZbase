@@ -2068,7 +2068,8 @@ function makeAccessionAutocompleteLimitedMeta(valueControl, idControl, collectio
 		select: function (event, result) {
 			$('#'+idControl).val(result.item.id);
 		},
-		minLength: 3
+		// one or two characters match an accession number exactly, as for accession 0
+		minLength: 1
 	}).autocomplete("instance")._renderItem = function(ul,item) { 
 		// override to display meta with additional information instead of minimal value in picklist.
 		return $("<li>").append("<span>" + item.meta + "</span>").appendTo(ul);
