@@ -495,7 +495,6 @@ limitations under the License.
 			<cfset errorMessage = "#errorMessage#<li style='font-size: 1.1rem;'>#missingField#</li>">
 		</cfloop>
 		<cfif len(errorMessage) GT 0>
-			<h3 class="h3">Error Messages</h3>
 			<cfset errorMessage = "<h4 class='h4'>Required Columns not found:</h4><ul>#errorMessage#</ul>">
 			<cfif size EQ 1>
 				<!--- Likely a problem parsing the first line into column headers --->

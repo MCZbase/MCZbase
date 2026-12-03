@@ -484,6 +484,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 			<cfset DUP_COLUMN_ERR = "<p>One or more columns are duplicated in the header line of the csv file.<p>"><!--- " --->
 			<cfset NO_HEADER_ERR = "<p>No header line found, csv file appears to be empty.</p>"><!--- " --->
 			<cfset table_name = "CF_TEMP_MEDIA">
+			<cfset columnPanelOpen = false>
 			<cftry>
 				<!--- cleanup any incomplete work by the same user, waiting for any batch of an earlier upload that is
 					still running, so it can not add that upload's rows after they are cleared --->
@@ -515,6 +516,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					narrow screens --->
 				<div class="row">
 					<div class="col-12 col-lg-7 mt-4 mb-2">
+						<!--- while the left panel is open, an error in the header checks is shown in the right panel, see cfcatch --->
+						<cfset columnPanelOpen = true>
 						<h3 class="h4">Found #size# columns in header of csv file.</h3>
 						<h3 class="h4">There are #ListLen(fieldList)# columns expected in the header (of these #ListLen(requiredFieldList)# are required).</h3>
 						<!--- checkRequiredFields in csv.cfc reads colNameArray from the page rather than taking it as an argument --->
@@ -541,6 +544,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<cfset stagingFile = variables.bulkloadMediaComponent.stagingFilePath()>
 						<cfset fileCopy(variables.fileToUpload, stagingFile)>
 						<cfset session.bulkloadMedia = variables.bulkloadMediaComponent.newBulkloadState(stagingFile, variables.format, variables.characterSet, variables.foundHeaders, variables.size, totalRows)>
+						<cfset columnPanelOpen = false>
 					</div>
 					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="stagingHeading">
 						#additionalFieldsWarning#
@@ -557,7 +561,14 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					});
 				</script>
 			<cfcatch>
-				<h3 class="h4">
+				<cfif columnPanelOpen>
+					<!--- the table of columns is open in the left panel: close it and give the error the right panel,
+						beside the table, as the reading progress would have; the matching tags close after the messages --->
+					</div>
+					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="readErrorHeading">
+					<cfif isDefined("additionalFieldsWarning")>#additionalFieldsWarning#</cfif>
+				</cfif>
+				<h3 class="h4" id="readErrorHeading">
 					Failed to read the CSV file.  Fix the errors in the file and <a href="/tools/BulkloadMedia.cfm">reload</a>.
 				</h3>
 				<cfif isDefined("arrResult")>
@@ -614,6 +625,10 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				<cfelse>
 					<!--- any other error: a short message for the user, the full error in the MCZbase log --->
 					#reportCsvReadError(cfcatch, variables.format, variables.characterSet)#
+				</cfif>
+				<cfif columnPanelOpen>
+					</section>
+					</div>
 				</cfif>
 			</cfcatch>
 			<cffinally>
