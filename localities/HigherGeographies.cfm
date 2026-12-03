@@ -213,6 +213,14 @@ limitations under the License.
 							return '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/Specimens.cfm?action=fixedSearch&execute=true&higher_geog==' + rowData['HIGHER_GEOG'] + '" target="_blank">'+value+'</a></span>';
 						}
 					};
+					var localitiesCellRenderer = function (row, columnfield, value, defaulthtml, columnproperties, rowData) {
+						if (value==0) {
+							return '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">None</span>';
+						} else {
+							var id = encodeURIComponent(rowData['GEOG_AUTH_REC_ID']);
+							return '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/localities/Localities.cfm?execute=true&geog_auth_rec_id='+ id +'" target="_blank">'+value+'</a></span>';
+						}
+					};
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_geography")>
 						var editCellRenderer = function (row, columnfield, value, defaulthtml, columnproperties, rowData) {
 							<!--- Link edit Higher Geography --->
@@ -262,7 +270,8 @@ limitations under the License.
 									{ name: 'WKT_POLYGON', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID_GUID_TYPE', type: 'string' },
 									{ name: 'HIGHERGEOGRAPHYID', type: 'string' },
-									{ name: 'SPECIMEN_COUNT', type: 'number' }
+									{ name: 'SPECIMEN_COUNT', type: 'number' },
+									{ name: 'LOCALITY_COUNT', type: 'number' }
 								],
 								updaterow: function (rowid, rowdata, commit) {
 									commit(true);
@@ -318,6 +327,7 @@ limitations under the License.
 										{text: 'Edit', datafield: 'GEOG_AUTH_REC_ID_1', width:60, hideable: false, cellsrenderer: editCellRenderer},
 									</cfif>
 									{ text: 'Cat.Items', datafield: 'SPECIMEN_COUNT',width: 100, hideabel: true, hidden: getColHidProp('SPECIMEN_COUNT',false), cellsrenderer: specimensCellRenderer  },
+									{ text: 'Localities', datafield: 'LOCALITY_COUNT',width: 100, hideable: true, hidden: getColHidProp('LOCALITY_COUNT',false), cellsrenderer: localitiesCellRenderer  },
 									<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_geography")>
 										{ text: 'Vetted', datafield: 'CURATED_FG',width: 100, hideabel: true, hidden: getColHidProp('CURATED_FG',false)  },
 									</cfif>

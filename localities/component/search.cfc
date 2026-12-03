@@ -593,7 +593,8 @@ Function getGeogAutocomplete.  Search for distinct values of a particular higher
 				</cfif>
 				geog_auth_rec.highergeographyid_guid_type,
 				geog_auth_rec.highergeographyid,
-				count(flatTableName.collection_object_id) as specimen_count
+				count(flatTableName.collection_object_id) as specimen_count,
+				count(distinct flatTableName.locality_id) as locality_count
 			FROM 
 				geog_auth_rec
 				left join <cfif ucase(#session.flatTableName#) EQ 'FLAT'>flat<cfelse>filtered_flat</cfif> flatTableName on geog_auth_rec.geog_auth_rec_id=flatTableName.geog_auth_rec_id
