@@ -668,6 +668,27 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 			<cfif isDefined("session.bulkloadMedia") AND session.bulkloadMedia.validationComplete>
 				<cfset validationComplete = true>
 			</cfif>
+			<!--- a misspelled header's values are ignored, so its rows fail for a missing value; say which header to fix --->
+			<cfset headerProblems = StructNew()>
+			<cfset headerProblems.unrecognized = ArrayNew(1)>
+			<cfset headerProblems.missing = ArrayNew(1)>
+			<cfif isDefined("session.bulkloadMedia") AND structKeyExists(session.bulkloadMedia, "foundHeaders")>
+				<cfset headerProblems = variables.bulkloadMediaComponent.headerProblems(session.bulkloadMedia.foundHeaders)>
+			</cfif>
+			<cfif ArrayLen(headerProblems.unrecognized) GT 0 OR ArrayLen(headerProblems.missing) GT 0>
+				<div class="alert alert-warning mt-3" role="alert">
+					<p class="font-weight-bold mb-1">Check the column headers of your file.</p>
+					<ul class="mb-1">
+						<cfif ArrayLen(headerProblems.unrecognized) GT 0>
+							<li>Not columns of the bulkloader, so their values were ignored: #encodeForHtml(ArrayToList(headerProblems.unrecognized, ", "))#. If one of these is a misspelling of a column in the template, correct it.</li>
+						</cfif>
+						<cfif ArrayLen(headerProblems.missing) GT 0>
+							<li>Missing: #encodeForHtml(ArrayToList(headerProblems.missing, ", "))#. The file has the other column of each pair; add the missing column, or correct the spelling of the header meant for it.</li>
+						</cfif>
+					</ul>
+					<p class="mb-0">Fix the headers and <a href="/tools/BulkloadMedia.cfm">upload the file again</a>; otherwise those values will not be loaded.</p>
+				</div>
+			</cfif>
 			<h3 class="mt-3">
 				<cfif NOT validationComplete>
 					The rows have not all been checked since they were uploaded. <a href="/tools/BulkloadMedia.cfm?action=validate">Validate them</a>, or <a href="/tools/BulkloadMedia.cfm" class="text-danger">start again</a>.

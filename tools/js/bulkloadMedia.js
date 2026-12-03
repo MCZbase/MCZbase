@@ -145,6 +145,32 @@ function showBulkloadMediaProblem(resultId, result, advice) {
 	target.append($("<p>").html(advice));
 }
 
+/** buildBulkloadMediaHeaderWarning builds a message asking the user to fix column headers that are probably
+ * misspelled or missing, as found by headerProblems in bulkloadMedia.cfc.
+ * @param unrecognized array of the file's headers that are not columns of the bulkloader.
+ * @param missing array of columns missing from a relationship or label pair the file has the other half of.
+ * @return a jQuery element, or null if there is nothing to fix.
+ */
+function buildBulkloadMediaHeaderWarning(unrecognized, missing) {
+	unrecognized = unrecognized || [];
+	missing = missing || [];
+	if (unrecognized.length === 0 && missing.length === 0) {
+		return null;
+	}
+	var warning = $("<div>").addClass("alert alert-warning").attr("role", "alert");
+	warning.append($("<p>").addClass("font-weight-bold mb-1").text("Check the column headers of your file."));
+	var list = $("<ul>").addClass("mb-1");
+	if (unrecognized.length > 0) {
+		list.append($("<li>").text("Not columns of the bulkloader, so their values were ignored: " + unrecognized.join(", ") + ". If one of these is a misspelling of a column in the template, correct it."));
+	}
+	if (missing.length > 0) {
+		list.append($("<li>").text("Missing: " + missing.join(", ") + ". The file has the other column of each pair; add the missing column, or correct the spelling of the header meant for it."));
+	}
+	warning.append(list);
+	warning.append($("<p>").addClass("mb-0").html('Fix the headers and <a href="' + BULKLOAD_MEDIA_PAGE + '">upload the file again</a>; otherwise those values will not be loaded.'));
+	return warning;
+}
+
 /** runBulkloadMediaStaging reads the uploaded file into the bulkloader table.
  * @param progressBarId the id of a progress element.
  * @param progressTextId the id of an output element for the progress as text.
@@ -171,6 +197,10 @@ function runBulkloadMediaStaging(progressBarId, progressTextId, resultId) {
 			if (result.skipped > 0) {
 				var rowWord = result.skipped === 1 ? " row" : " rows";
 				target.append($("<p>").text("Skipped " + result.skipped.toLocaleString() + rowWord + " of the file with no values in any column (e.g. blank spreadsheet rows saved as lines of commas)."));
+			}
+			var headerWarning = buildBulkloadMediaHeaderWarning(result.unrecognizedheaders, result.missingheaders);
+			if (headerWarning) {
+				target.append(headerWarning);
 			}
 			target.append($("<p>").addClass("h3").html("Successfully read " + result.processed.toLocaleString() + ' records from the CSV file. Next <a href="' + BULKLOAD_MEDIA_PAGE + '?action=validate">click to validate</a>.'));
 		},

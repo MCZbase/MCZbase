@@ -74,6 +74,53 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfreturn config>
 </cffunction>
 
+<!--- headerProblems finds the column headers of an uploaded file that are probably misspelled or missing: headers
+	that are not columns of the bulkloader (their values are ignored, so a misspelled header loses its column), and
+	the other half of a relationship or label pair of which the file has only one half.  Required columns missing
+	from the file are refused earlier, by checkRequiredFields in csv.cfc.
+	@param foundHeaders comma separated list of the headers in the file.
+	@return struct with unrecognized (array of the file's headers that are not bulkloader columns) and missing
+		(array of the bulkloader columns missing from a pair the file has half of).
+--->
+<cffunction name="headerProblems" access="public" returntype="struct">
+	<cfargument name="foundHeaders" type="string" required="yes">
+	<cfset var problems = StructNew()>
+	<cfset var found = ArrayNew(1)>
+	<cfset var header = "">
+	<cfset var pairs = ArrayNew(1)>
+	<cfset var pair = "">
+	<cfset var hasFirst = false>
+	<cfset var hasSecond = false>
+	<cfset var i = 0>
+	<cfset problems["unrecognized"] = ArrayNew(1)>
+	<cfset problems["missing"] = ArrayNew(1)>
+	<cfloop list="#arguments.foundHeaders#" index="header">
+		<cfset header = ucase(trim(header))>
+		<cfif len(header) GT 0>
+			<cfset ArrayAppend(found, header)>
+			<cfif ListFindNoCase(variables.fieldlist, header) EQ 0>
+				<cfset ArrayAppend(problems.unrecognized, header)>
+			</cfif>
+		</cfif>
+	</cfloop>
+	<cfloop from="1" to="#variables.NUMBER_OF_RELATIONSHIP_PAIRS#" index="i">
+		<cfset ArrayAppend(pairs, ["MEDIA_RELATIONSHIP_#i#", "MEDIA_RELATED_TO_#i#"])>
+	</cfloop>
+	<cfloop from="1" to="#variables.NUMBER_OF_LABEL_VALUE_PAIRS#" index="i">
+		<cfset ArrayAppend(pairs, ["MEDIA_LABEL_#i#", "LABEL_VALUE_#i#"])>
+	</cfloop>
+	<cfloop array="#pairs#" index="pair">
+		<cfset hasFirst = ArrayFind(found, pair[1]) GT 0>
+		<cfset hasSecond = ArrayFind(found, pair[2]) GT 0>
+		<cfif hasFirst AND NOT hasSecond>
+			<cfset ArrayAppend(problems.missing, pair[2])>
+		<cfelseif hasSecond AND NOT hasFirst>
+			<cfset ArrayAppend(problems.missing, pair[1])>
+		</cfif>
+	</cfloop>
+	<cfreturn problems>
+</cffunction>
+
 <!--- newBulkloadState returns the progress record the page keeps in session.bulkloadMedia for an upload.
 	@param stagingFile path of the copy of the uploaded file on the server.
 	@param format csv format chosen by the user.
@@ -1652,14 +1699,17 @@ other values for some methods.  busy means another batch for the same user is st
 
 <!--- stagingDoneResponse builds the result of the last staging batch.
 	@param state the upload's progress, session.bulkloadMedia.
-	@return struct, see progressResponse, with total the rows that had values, highCharacterExamples, and skipped
-		the rows with no values.
+	@return struct, see progressResponse, with total the rows that had values, highCharacterExamples, skipped
+		the rows with no values, and unrecognizedHeaders and missingHeaders, see headerProblems.
 --->
 <cffunction name="stagingDoneResponse" access="private" returntype="struct">
 	<cfargument name="state" type="struct" required="yes">
 	<cfset var result = progressResponse("done", arguments.state.staged, arguments.state.totalRows - arguments.state.skipped)>
+	<cfset var problems = headerProblems(arguments.state.foundHeaders)>
 	<cfset result["highCharacterExamples"] = arguments.state.highCharacterExamples>
 	<cfset result["skipped"] = arguments.state.skipped>
+	<cfset result["unrecognizedHeaders"] = problems.unrecognized>
+	<cfset result["missingHeaders"] = problems.missing>
 	<cfreturn result>
 </cffunction>
 
