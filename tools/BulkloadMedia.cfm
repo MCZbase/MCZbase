@@ -522,8 +522,11 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<!--- check for required fields in header line, list all fields, throw exception and fail if any required fields are missing --->
 						<cfset reqFieldsResponse = checkRequiredFields(fieldList=fieldList,requiredFieldList=requiredFieldList,NO_COLUMN_ERR=NO_COLUMN_ERR,TABLE_NAME=TABLE_NAME)>
 
-						<!--- Test for additional columns not in list, warn and ignore. --->
-						<cfset addFieldsResponse = checkAdditionalFields(fieldList=fieldList)>
+						<!--- Test for additional columns not in list, warn and ignore; the warning is kept to show at the top of
+							the right panel, beside the table, rather than below it --->
+						<cfsavecontent variable="additionalFieldsWarning">
+							<cfset addFieldsResponse = checkAdditionalFields(fieldList=fieldList)>
+						</cfsavecontent>
 
 						<!--- Identify duplicate columns and fail if found --->
 						<cfset dupFieldsResponse = checkDuplicateFields(foundHeaders=variables.foundHeaders,DUP_COLUMN_ERR=DUP_COLUMN_ERR)>
@@ -540,6 +543,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<cfset session.bulkloadMedia = variables.bulkloadMediaComponent.newBulkloadState(stagingFile, variables.format, variables.characterSet, variables.foundHeaders, variables.size, totalRows)>
 					</div>
 					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="stagingHeading">
+						#additionalFieldsWarning#
 						<h3 class="h4" id="stagingHeading">Reading #totalRows# rows into the bulkloader table</h3>
 						<label for="stagingProgressBar" class="data-entry-label">Rows read from the CSV file</label>
 						<progress id="stagingProgressBar" class="w-100" max="#max(totalRows,1)#" value="0"></progress>
