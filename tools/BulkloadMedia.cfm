@@ -176,7 +176,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 			<p>This tool adds media records. The media can be related to records that have to be in MCZbase prior to uploading this csv. Duplicate columns will be ignored. Some of the values must appear as they do on the controlled vocabulary lists.  For media on the shared storage, you may <a href="/tools/BulkloadMedia.cfm?action=pickTopDirectory">create a bulkloader sheet</a> from files that have no media record.  For very large image files you may include height and width attributes to skip automatic calculation if that is too slow.
 			</p>
 			<h2 class="h4">Use Template to Load Data</h2>
-			<button class="btn btn-xs btn-primary float-left mr-3" id="copyButton">Copy Column Headers</button>
+			<button type="button" class="btn btn-xs btn-primary float-left mr-3" id="copyButton">Copy Column Headers</button>
 			<div id="template" class="my-1 mx-0">
 				<label for="templatearea" class="data-entry-label" style="line-height: inherit;">
 					Copy this header line, paste it into a blank worksheet, and save it as a .csv file or <a href="/tools/#pageTitle#.cfm?action=getCSVHeader" class="font-weight-bold">download</a> a template.
@@ -237,15 +237,16 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 									<cfif getComments.recordcount GT 0>
 										<cfset comment = getComments.comments>
 									</cfif>
-									<cfset aria = "">
-									<cfif listContains(requiredfieldlist,field,",")>
+									<!--- required is told by color, so screen readers are told in hidden text; aria-label on a span is not allowed and would hide the column name --->
+									<cfset requiredText = "">
+									<cfif ListFindNoCase(requiredfieldlist,field,",") GT 0>
 										<cfset class="text-danger">
-										<cfset aria = "aria-label='Required Field'">
+										<cfset requiredText = "<span class=""sr-only""> (required)</span>">
 									<cfelse>
 										<cfset class="text-dark">
 									</cfif>
 									<li class="pb-1 mx-3">
-										<span class="#class# font-weight-lessbold" #aria#>#field#: </span> <span class="text-secondary">#comment#</span>
+										<span class="#class# font-weight-lessbold">#field##requiredText#: </span> <span class="text-secondary">#comment#</span>
 									</li>
 								</cfloop>
 							</ul>
@@ -368,7 +369,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 								ORDER BY media_license_id
 							</cfquery>
 							<p class="px-3 py-2 mb-0">The MEDIA_LICENSE_ID should be entered using the numeric codes below. If omitted this will default to the &quot;1 - MCZ Permissions &amp; Copyright&quot; license.</p>
-							<h3 class="small90 pl-3">Media License Codes:</h3>
+							<h4 class="small90 pl-3">Media License Codes:</h4>
 							<dl class="pl-3 mb-4">
 								<cfloop query="getMediaLicences">
 									<dt class="btn-secondary"><span class="badge badge-light">#getMediaLicences.media_license_id# </span> #getMediaLicences.display#</dt> <dd>#getMediaLicences.description#</dd>
@@ -429,8 +430,9 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 							</select>
 						</div>
 						<div class="col-12 col-md-2">
-							<label for="submitButton" class="data-entry-label">&nbsp;</label>
-							<input type="submit" id="submittButton" value="Upload this file" class="btn btn-primary btn-xs">
+							<!--- spacer to line the button up with the fields; the button is named by its value --->
+							<span class="data-entry-label d-block">&nbsp;</span>
+							<input type="submit" id="submitButton" value="Upload this file" class="btn btn-primary btn-xs">
 						</div>
 					</div>
 				</form>
