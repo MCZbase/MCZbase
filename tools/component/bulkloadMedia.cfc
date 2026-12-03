@@ -1199,8 +1199,6 @@ other values for some methods.  busy means another batch for the same user is st
 --->
 <cffunction name="localFilePath" access="private" returntype="string">
 	<cfargument name="mediaUri" type="string" required="yes">
-	<cfset var root = "">
-	<cfset var candidate = "">
 	<cfset var uriPath = "">
 	<cfif left(arguments.mediaUri, len(variables.LOCAL_URI_PREFIX)) NEQ variables.LOCAL_URI_PREFIX>
 		<cfreturn "">
@@ -1213,13 +1211,14 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfset uriPath = "/" & mid(arguments.mediaUri, len(variables.LOCAL_URI_PREFIX) + 1, len(arguments.mediaUri))>
 	</cfcatch>
 	</cftry>
-	<!--- normalized without following links, as the shared storage is linked in; .. may not leave the web directory --->
-	<cfset root = createObject("java", "java.io.File").init(JavaCast("string", Application.webDirectory)).toPath().normalize()>
-	<cfset candidate = createObject("java", "java.io.File").init(JavaCast("string", Application.webDirectory & uriPath)).toPath().normalize()>
-	<cfif NOT candidate.startsWith(root)>
+	<!--- A path with a .. segment could leave the web directory, so it is not looked for on disk (the HEAD request
+		checks it instead).  This is checked on the string rather than with java.nio.file.Path, whose methods
+		ColdFusion can not call on Java 17 (sun.nio.fs is not opened to it), and rather than with getCanonicalPath(),
+		which would follow the link to the shared storage out of the web directory. --->
+	<cfif REFind("(^|[/\\])\.\.([/\\]|$)", uriPath) GT 0>
 		<cfreturn "">
 	</cfif>
-	<cfreturn candidate.toString()>
+	<cfreturn Application.webDirectory & uriPath>
 </cffunction>
 
 <!--- imageDimensions finds the height and width of an image file.
