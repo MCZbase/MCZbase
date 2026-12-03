@@ -21,11 +21,32 @@ limitations under the License.
 <cfinclude template="/shared/component/error_handler.cfc" runOnce="true">
 <script src="/lib/misc/sorttable.js"></script>
 
-<cfif not isDefined("result_id") OR len(result_id) EQ 0>
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<cfparam name="url.filterOrder" default="">
+<cfparam name="form.filterOrder" default="">
+<cfparam name="url.filterFamily" default="">
+<cfparam name="form.filterFamily" default="">
+<cfparam name="form.newcollecting_event_id" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfif len(variables.result_id) EQ 0>
 	<cfthrow message = "No result_id provided for result set on which to change collecting events.">
 </cfif>
-<cfif not isDefined("action") OR len(action) EQ 0>
-	<cfset action="entryPoint">
+<!--- the filter form and the return links come by GET, the search and change forms by POST --->
+<cfset variables.filterOrder = form.filterOrder>
+<cfif len(variables.filterOrder) EQ 0><cfset variables.filterOrder = url.filterOrder></cfif>
+<cfset variables.filterFamily = form.filterFamily>
+<cfif len(variables.filterFamily) EQ 0><cfset variables.filterFamily = url.filterFamily></cfif>
+<cfset variables.newcollecting_event_id = form.newcollecting_event_id>
+<!--- the change is made only from the posted form; updateComplete is where it redirects after --->
+<cfset variables.action = "entryPoint">
+<cfif listFind("findCollectingEvent,updateCollectingEvent", form.action) GT 0>
+	<cfset variables.action = form.action>
+<cfelseif url.action EQ "updateComplete">
+	<cfset variables.action = "updateComplete">
 </cfif>
 <cfset actionWord = "To Be">
 <cftry>
@@ -91,10 +112,10 @@ limitations under the License.
 		left join accepted_lat_long on locality.locality_id = accepted_lat_long.locality_id
 	WHERE
 		result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
-		<cfif isdefined("filterOrder") and len(#filterOrder#) GT 0>
+		<cfif len(variables.filterOrder) GT 0>
 			and flat.phylorder in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#filterOrder#" list="true">)
 		</cfif>
-		<cfif isdefined("filterFamily") and len(#filterFamily#) GT 0>
+		<cfif len(variables.filterFamily) GT 0>
 			and flat.family in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#listqualify(filterFamily, '')#" list="true">)
 		</cfif>
 	ORDER BY
@@ -105,11 +126,11 @@ limitations under the License.
 </cfif>
 <cfset filterTextForHead = "">
 <cfset hasFilter = false>
-<cfif isdefined("filterOrder") AND len(filterOrder) GT 0 >
+<cfif len(variables.filterOrder) GT 0>
 	<cfset filterTextForHead = "#filterTextForHead# filtered by Order #encodeForHtml(filterOrder)#">
 	<cfset hasFilter = true>
 </cfif>
-<cfif isdefined("filterFamily") AND len(filterFamily) GT 0 >
+<cfif len(variables.filterFamily) GT 0>
 	<cfset filterTextForHead = "#filterTextForHead# filtered by Family #encodeForHtml(filterFamily)#">
 	<cfset hasFilter = true>
 </cfif>
@@ -122,7 +143,7 @@ limitations under the License.
   findCollectingEvent (run locality search, list localities to pick from), updateCollectingEvent (apply change), and 
   updateComplete (report on sucessfull update) --->
 
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<cfset title = "Change Collecting Event">
 		<cfset showLocality=1>
@@ -132,7 +153,7 @@ limitations under the License.
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 					}  
 				} 
@@ -141,12 +162,12 @@ limitations under the License.
 				<h1 class="h2 mt-3 mb-0 px-4">Find new collecting event for cataloged items [in #encodeForHtml(result_id)#]#filterTextForHead#</h1>
 				<form name="getLoc" method="post" action="/specimens/changeQueryCollEvent.cfm">
 					<input type="hidden" name="Action" value="findCollectingEvent">
-					<input type="hidden" name="result_id" value="#result_id#">
-					<cfif isdefined("filterOrder")>
-						<input type="hidden" name="filterOrder" value="#filterOrder#">
+					<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
+					<cfif len(variables.filterOrder) GT 0>
+						<input type="hidden" name="filterOrder" value="#encodeForHtmlAttribute(variables.filterOrder)#">
 					</cfif>
-					<cfif isdefined("filterFamily")>
-						<input type="hidden" name="filterFamily" value="#filterFamily#">
+					<cfif len(variables.filterFamily) GT 0>
+						<input type="hidden" name="filterFamily" value="#encodeForHtmlAttribute(variables.filterFamily)#">
 					</cfif>
 					<cfset showSpecimenCounts = false>
 					<div class="row mx-0">
@@ -195,10 +216,10 @@ limitations under the License.
 				</cftry>
 			</cftransaction>
 			<cfset returnURL = "/specimens/changeQueryCollEvent.cfm?result_id=#encodeForURL(result_id)#">
-			<cfif isdefined("filterOrder")>
+			<cfif len(variables.filterOrder) GT 0>
 				<cfset returnURL = returnURL & "&filterOrder=#encodeForURL(filterOrder)#">
 			</cfif>
-			<cfif isdefined("filterFamily")>
+			<cfif len(variables.filterFamily) GT 0>
 				<cfset returnURL = returnURL & "&filterFamily=#encodeForURL(filterFamily)#">
 			</cfif>
 			<cfif failed>
@@ -211,17 +232,17 @@ limitations under the License.
 					</div>
 				</div>
 			<cfelse>
-				<cflocation url="#returnURL#&action=updateComplete">
+				<cflocation url="#returnURL#&action=updateComplete" addtoken="false">
 			</cfif>
 		</cfoutput>
 	</cfcase>
 
 	<cfcase value="updateComplete">
 		<cfset returnURL = "/specimens/changeQueryCollEvent.cfm?result_id=#encodeForURL(result_id)#">
-		<cfif isdefined("filterOrder")>
+		<cfif len(variables.filterOrder) GT 0>
 			<cfset returnURL = returnURL & "&filterOrder=#encodeForURL(filterOrder)#">
 		</cfif>
-		<cfif isdefined("filterFamily")>
+		<cfif len(variables.filterFamily) GT 0>
 			<cfset returnURL = returnURL & "&filterFamily=#encodeForURL(filterFamily)#">
 		</cfif>
 		<cfset actionWord = "That Have Been">
@@ -338,7 +359,7 @@ limitations under the License.
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$(".makechangebutton").prop("disabled",true);
 						$(".makechangebutton").addClass("disabled");
@@ -435,14 +456,14 @@ limitations under the License.
 								</td>
 								<td>
 									<form name="coll#i#" method="post" action="/specimens/changeQueryCollEvent.cfm">
-										<input type="hidden" name="result_id" value="#result_id#">
+										<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 										<input type="hidden" name="newcollecting_event_id" value="#collecting_event_id#">
 										<input type="hidden" name="action" value="updateCollectingEvent">
-										<cfif isdefined("filterOrder")>
-											<input type="hidden" name="filterOrder" value="#filterOrder#">
+										<cfif len(variables.filterOrder) GT 0>
+											<input type="hidden" name="filterOrder" value="#encodeForHtmlAttribute(variables.filterOrder)#">
 										</cfif>
-										<cfif isdefined("filterFamily")>
-											<input type="hidden" name="filterFamily" value="#filterFamily#">
+										<cfif len(variables.filterFamily) GT 0>
+											<input type="hidden" name="filterFamily" value="#encodeForHtmlAttribute(variables.filterFamily)#">
 										</cfif>
 										<cfset targetCount = "ALL">
 										<cfif hasFilter>
@@ -472,10 +493,10 @@ limitations under the License.
 		</div>
 	</div>
 	<cfset returnURL = "/specimens/changeQueryCollEvent.cfm?result_id=#encodeForURL(result_id)#">
-	<cfif isdefined("filterOrder")>
+	<cfif len(variables.filterOrder) GT 0>
 		<cfset returnURL = returnURL & "&filterOrder=#encodeForURL(filterOrder)#">
 	</cfif>
-	<cfif isdefined("filterFamily")>
+	<cfif len(variables.filterFamily) GT 0>
 		<cfset returnURL = returnURL & "&filterFamily=#encodeForURL(filterFamily)#">
 	</cfif>
 	<div class="container-fluid">
@@ -509,14 +530,14 @@ limitations under the License.
 					<form name="filterResults">
 						<div class="col-7 px-0 mx-auto">
 							<div class="form-row mx-0 mb-0">
-								<input type="hidden" name="result_id" value="#result_id#">
+								<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 								<input type="hidden" name="action" value="entryPoint" id="action">
 								<div class="col-12 col-md-5 my-0">
 									<label for="filterOrder" class="data-entry-label">Filter by Order:</label>
 									<select id="filterOrder" name="filterOrder" class="data-entry-select">
 										<option></option>
 										<cfloop query="orders">
-											<option <cfif isdefined("filterOrder") and #phylorder# EQ #filterOrder#>selected</cfif>>#orders.phylorder#</option>
+											<option <cfif orders.phylorder EQ variables.filterOrder>selected</cfif>>#orders.phylorder#</option>
 										</cfloop>
 									</select>
 								</div>

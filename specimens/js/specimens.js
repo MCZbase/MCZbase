@@ -432,3 +432,18 @@ function checkPickFields(pickFields, feedbackId) {
 	firstProblem.focus();
 	return false;
 }
+
+/** Clear a pick field's id when its text is typed into after a pick, so an edited name isn't
+ * saved with the id of the item picked before; picking again sets the id.
+ * @param nameId the id of the text input.
+ * @param idId the id of its hidden id input.
+ * @param onClear optional function to call when the id is cleared.
+ */
+function clearPickedIdOnEdit(nameId, idId, onClear) {
+	$('#' + nameId).on('input', function() {
+		if ($('#' + idId).val() != '') {
+			$('#' + idId).val('');
+			if (typeof onClear === 'function') { onClear(); }
+		}
+	});
+}

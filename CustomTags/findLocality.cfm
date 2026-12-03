@@ -1,5 +1,14 @@
 <!--- custom tag cf_findLocality  returns query object localityResults --->
 <cfinclude template="/includes/functionLib.cfm">
+<!--- search fields arrive by GET or POST; url first, as implicit scope lookup took them --->
+<cfset variables.searchFields = "accentInsensitive,began_date,begDateOper,coll_event_remarks,collecting_event_id,collecting_method,collecting_source,collection_id,collnOper,continent_ocean,coordinateDeterminer,country,county,curated_fg,depth_units,endDateOper,ended_date,feature,findHasGeoRef,findNoAccGeoRef,findNoAccGeoRefStrict,findNoGeoRef,geo_att_value,geog_auth_rec_id,geolocate_precision,geolocate_score,geolocate_score2,geology_attribute,geology_attribute_hier,GeorefMethod,gs_comparator,habitat_desc,higher_geog,include_ce_counts,include_counts,isIncomplete,island,island_group,locality_id,locality_remarks,max_depth,max_depth_m,maxDepthOper,maxDepthOperM,maxElevOper,maxElevOperM,maximum_elevation,maximum_elevation_m,min_depth,min_depth_m,minDepthOper,minDepthOperM,minElevOper,minElevOperM,minimum_elevation,minimum_elevation_m,NoGeorefBecause,nullNoGeorefBecause,ocean_region,ocean_subregion,onlyShared,orig_elev_units,quad,sea,sovereign_nation,spec_locality,state_prov,verbatim_date,verbatim_locality,verbatimdepth,verbatimelevation,VerificationStatus,water_feature">
+<cfloop list="#variables.searchFields#" index="variables.searchField">
+	<cfif structKeyExists(url, variables.searchField)>
+		<cfset variables[variables.searchField] = url[variables.searchField]>
+	<cfelseif structKeyExists(form, variables.searchField)>
+		<cfset variables[variables.searchField] = form[variables.searchField]>
+	</cfif>
+</cfloop>
 <cfset linguisticFlag = false>
 <cfif isdefined("accentInsensitive") AND accentInsensitive EQ 1>
 	<cfset linguisticFlag=true>
@@ -73,6 +82,8 @@
 			higher_geog,
 			spec_locality,
 			sovereign_nation,
+			geog_auth_rec.feature,
+			geog_auth_rec.island,
 			locality_remarks,
 			locality.curated_fg,
 			began_date,
