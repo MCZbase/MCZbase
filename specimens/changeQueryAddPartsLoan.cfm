@@ -23,20 +23,18 @@ limitations under the License.
 <cfinclude template="/transactions/component/itemFunctions.cfc" runOnce="true">
 <cfinclude template="/transactions/component/functions.cfc" runOnce="true">
 
-<cfif isDefined("url.result_id") and len(url.result_id) GT 0>
-	<cfset result_id = url.result_id>
-<cfelseif isDefined("form.result_id") and len(form.result_id) GT 0>
-	<cfset result_id = form.result_id>
+<!--- reached only by links, nothing posts to this page --->
+<cfparam name="url.result_id" default="">
+<cfparam name="url.transaction_id" default="">
+<cfset variables.result_id = url.result_id>
+<cfset variables.transaction_id = url.transaction_id>
+<!--- transaction_id is written into script --->
+<cfif len(variables.transaction_id) GT 0 AND NOT REFind("^[0-9]+$", variables.transaction_id)>
+	<cfthrow message="Unable to identify loan with provided transaction ID.">
 </cfif>
-<cfif isDefined("url.transaction_id") and len(url.transaction_id) GT 0>
-	<cfset transaction_id = url.transaction_id>
-<cfelseif isDefined("form.transaction_id") and len(form.transaction_id) GT 0>
-	<cfset transaction_id = form.transaction_id>
-</cfif>
-<cfif not isDefined("transaction_id") OR len(transaction_id) EQ 0 >
-	<cfset action = "entryPoint">
-<cfelse>
-	<cfset action = "hasTransaction">
+<cfset variables.action = "entryPoint">
+<cfif len(variables.transaction_id) GT 0>
+	<cfset variables.action = "hasTransaction">
 </cfif>
 
 <!--- get list of collection codes in result set --->
@@ -55,7 +53,7 @@ limitations under the License.
 <main class="container-fluid px-4 py-3" id="content">
 <cftry>
 	<cfoutput>
-	<cfif isDefined("result_id") and len(result_id) GT 0>
+	<cfif len(variables.result_id) GT 0>
 		<cfquery name="getCount" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT count(*) ct
 			FROM 
@@ -66,13 +64,13 @@ limitations under the License.
 	<cfelse>
 		<cfthrow message="Unable to identify parts on [required variable result_id not defined].">
 	</cfif>
-	<cfswitch expression="#action#">
+	<cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<!--- initial entry point, show form to select loan before listing parts--->
 		<div class="row mx-0">
 			<div class="col-12">
 				<h1 class="h2 px-2">Add Parts to Loan</h1>
-				<p class="px-2 mb-1">Add Parts from #getCount.ct# cataloged items from specimen search result [#result_id#] to a Loan</p>
+				<p class="px-2 mb-1">Add Parts from #getCount.ct# cataloged items from specimen search result [#encodeForHtml(variables.result_id)#] to a Loan</p>
 				<cfif getCount.ct gte 1000>
 					<cfthrow message="You can only use this form on up to 1000 specimens at a time. Please <a href='/Specimens.cfm'>revise your search</a>."><!--- " --->
 				</cfif>
@@ -85,6 +83,11 @@ limitations under the License.
 						<script>
 							$(document).ready(function() { 
 								makeLoanPicker("loan_number", "loan_transaction_id",fetchLoanDetails); 
+								clearPickedIdOnEdit("loan_number", "loan_transaction_id", function() {
+									$("##loanDetails").html("");
+									$("##continueButton").prop("disabled",true).addClass("disabled");
+									$("##continueButton").attr("href","/specimens/changeQueryAddPartsLoan.cfm?result_id=#encodeForUrl(variables.result_id)#&action=hasTransaction");
+								});
 							});
 							function fetchLoanDetails() {
 								var transaction_id = $("##loan_transaction_id").val();
@@ -129,7 +132,7 @@ limitations under the License.
 			var resultbc = new BroadcastChannel('resultset_channel');
 			resultbc.onmessage = function (message) { 
 				console.log(message);
-				if (message.data.result_id == "#result_id#") { 
+				if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 					reloadPageDialog("Warning: You have removed one or more records from this result set. Reload this page to see the current list of records this page affects?", "Result Set Changed Warning");
 					$(".makeChangeButton").prop("disabled",true);
 					$(".makeChangeButton").addClass("disabled");
@@ -139,14 +142,14 @@ limitations under the License.
 			} 
 			var loanbc = new BroadcastChannel('loan_channel');
 			function loanModifiedHere() { 
-				loanbc.postMessage({"source":"addloanitems","transaction_id":"#transaction_id#"});
+				loanbc.postMessage({"source":"addloanitems","transaction_id":"#encodeForJavaScript(variables.transaction_id)#"});
 			}
 			loanbc.onmessage = function (message) { 
 				console.log(message);
-				if (message.data.source == "loan" && message.data.transaction_id == "#transaction_id#") { 
+				if (message.data.source == "loan" && message.data.transaction_id == "#encodeForJavaScript(variables.transaction_id)#") { 
 					 reloadLoanSummary();
 				}
-				if (message.data.source == "reviewitems" && message.data.transaction_id == "#transaction_id#") { 
+				if (message.data.source == "reviewitems" && message.data.transaction_id == "#encodeForJavaScript(variables.transaction_id)#") { 
 					reloadPageDialog("Warning: You have added or removed an item from this loan.  Reload this page to see the current records?", "Loan Item List Changed Warning");
 				}
 			}
@@ -165,7 +168,7 @@ limitations under the License.
 		<div class="row mx-0">
 			<div class="col-12">
 				<h1 class="h2 px-2">Add Parts to Loan</h1>
-				<p class="px-2 mb-1">Add Parts from #getCount.ct# cataloged items from specimen search result [#result_id#] to Loan #loannumber#</p>
+				<p class="px-2 mb-1">Add Parts from #getCount.ct# cataloged items from specimen search result [#encodeForHtml(variables.result_id)#] to Loan #encodeForHtml(loannumber)#</p>
 				<cfif getCount.ct gte 1000>
 					<cfthrow message="You can only use this form on up to 1000 specimens at a time. Please <a href='/Specimens.cfm'>revise your search</a>."><!--- " --->
 				</cfif>
@@ -173,8 +176,8 @@ limitations under the License.
 				<div class="row border mx-0 mb-3 p-2">
 					<div class="col-12 col-md-2 pt-1">
 						<label for="loan_number" class="data-entry-label">Loan Number</label>
-						<input type="hidden" id="loan_transaction_id" name="loan_transaction_id" value="#transaction_id#">
-						<input type="text" name="loan_number" id="loan_number" class="data-entry-text" readonly disabled value="#loannumber#">
+						<input type="hidden" id="loan_transaction_id" name="loan_transaction_id" value="#encodeForHtmlAttribute(variables.transaction_id)#">
+						<input type="text" name="loan_number" id="loan_number" class="data-entry-text" readonly disabled value="#encodeForHtmlAttribute(loannumber)#">
 					</div>
 					<div class="col-12 col-md-8 pt-1">
 						<div id="loanDetails">

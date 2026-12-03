@@ -24,19 +24,31 @@ limitations under the License.
 <cfinclude template="/containers/component/public.cfc" runOnce="true"><!--- for resolvePartCurrentContainer, used to detect a proxy parent below --->
 <cfinclude template="/containers/component/search.cfc" runOnce="true"><!--- for getContainerBreadcrumb, used to show the target container's ancestor trail below --->
 <!--------------------------------------------------------------------->
-<cfif isDefined("result_id") and len(result_id) GT 0>
-	<cfset table_name="user_search_table">
-</cfif>
-<cfif not isDefined("action")>
-	<cfset action="entryPoint">
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.partIDs" default="">
+<cfparam name="form.target_container_id" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfset variables.partIDs = form.partIDs>
+<cfset variables.target_container_id = form.target_container_id>
+<!--- moves are made only from the posted forms --->
+<cfset variables.action = "entryPoint">
+<cfif listFind("movePart,movePartConfirm,movePart2", form.action) GT 0>
+	<cfset variables.action = form.action>
 </cfif>
 <!--- the part-selection filter criteria, needed again by a destination-fitness block page (see
 	checkDestinationFitness/renderDestinationBlockedHtml below) to offer a way back to movePart with
 	the same parts already selected, without forcing the whole filter step to be redone. --->
-<cfparam name="exist_part_name" default="">
-<cfparam name="exist_preserve_method" default="">
-<cfparam name="existing_lot_count" default="">
-<cfparam name="existing_coll_obj_disposition" default="">
+<cfparam name="form.exist_part_name" default="">
+<cfset variables.exist_part_name = form.exist_part_name>
+<cfparam name="form.exist_preserve_method" default="">
+<cfset variables.exist_preserve_method = form.exist_preserve_method>
+<cfparam name="form.existing_lot_count" default="">
+<cfset variables.existing_lot_count = form.existing_lot_count>
+<cfparam name="form.existing_coll_obj_disposition" default="">
+<cfset variables.existing_coll_obj_disposition = form.existing_coll_obj_disposition>
 
 <!--- container types that cannot be used in this tool at all -- unlike a proxy-role container (pin/slide/
 	cryovial/envelope/glass vial, handled below by moving the proxy instead of the leaf, with the user's
@@ -118,7 +130,7 @@ both show identical results for identical outcomes.
 			<div class="row mx-0">
 				<div class="col-12 mt-2">
 					<h2>Successfully moved #arguments.moved_count# part(s) into #local.getTarget.container_type# #local.getTarget.label# </h2>
-					<h4 class="mt-2"><a href="/specimens/changeQueryPartContainers.cfm?result_id=#arguments.result_id#">Return to move parts in bulk</a></h4>
+					<h4 class="mt-2"><a href="/specimens/changeQueryPartContainers.cfm?result_id=#encodeForUrl(arguments.result_id)#">Return to move parts in bulk</a></h4>
 					<h4 class="mt-2"><a href="/containers/Containers.cfm?barcode=#encodeForUrl('=' & local.getTarget.barcode)#&execute=true">View Container</a></h4>
 				</div>
 			</div>
@@ -270,10 +282,10 @@ have to be rebuilt from scratch).
 							</cfloop>
 						</ul>
 					</div>
-					<a href="/specimens/changeQueryPartContainers.cfm?result_id=#arguments.result_id#" class="btn btn-xs btn-warning">Choose different parts to move</a>
+					<a href="/specimens/changeQueryPartContainers.cfm?result_id=#encodeForUrl(arguments.result_id)#" class="btn btn-xs btn-warning">Choose different parts to move</a>
 					<form name="chooseDifferentContainerForm" method="post" action="/specimens/changeQueryPartContainers.cfm" class="d-inline">
 						<input type="hidden" name="action" value="movePart">
-						<input type="hidden" name="result_id" value="#arguments.result_id#">
+						<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(arguments.result_id)#">
 						<input type="hidden" name="exist_part_name" value="#encodeForHtml(arguments.exist_part_name)#">
 						<input type="hidden" name="exist_preserve_method" value="#encodeForHtml(arguments.exist_preserve_method)#">
 						<input type="hidden" name="existing_lot_count" value="#encodeForHtml(arguments.existing_lot_count)#">
@@ -289,10 +301,10 @@ have to be rebuilt from scratch).
 
 <main class="container-fluid px-4 py-3" id="content">
 <cftry>
-	<cfswitch expression="#action#">
+	<cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<cfoutput>
-			<cfif isDefined("result_id") and len(result_id) GT 0>
+			<cfif len(variables.result_id) GT 0>
 				<cfquery name="getCount" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT count(*) ct
 					FROM 
@@ -307,7 +319,7 @@ have to be rebuilt from scratch).
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$(".makeChangeButton").prop("disabled",true);
 						$(".makeChangeButton").addClass("disabled");
@@ -319,7 +331,7 @@ have to be rebuilt from scratch).
 			<div class="row mx-0">
 				<div class="col-12">
 					<h1 class="h2 px-2">Bulk Part Container Change</h1>
-					<p class="px-2 mb-1">Move parts on #getCount.ct# cataloged items from specimen search result [#result_id#]</p>
+					<p class="px-2 mb-1">Move parts on #getCount.ct# cataloged items from specimen search result [#encodeForHtml(variables.result_id)#]</p>
 					<ul>
 						<li>Step 1: (This step) Filter a selected set of parts of the cataloged items in the search result that are to be moved.</li>
 						<li>Step 2: Review the selected parts and identify the container into which to move them.</li>
@@ -431,9 +443,8 @@ have to be rebuilt from scratch).
 						<h3 class="h4 px-2">Select values to identify the existing parts to be moved.</h3>
 						<form name="movePart" id="movePartForm" method="post" action="/specimens/changeQueryPartContainers.cfm">
 							<input type="hidden" name="action" value="movePart">
-							<input type="hidden" name="table_name" value="#table_name#">
-							<cfif isDefined("result_id") and len(result_id) GT 0>
-								<input type="hidden" name="result_id" value="#result_id#">
+							<cfif len(variables.result_id) GT 0>
+								<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 							</cfif>
 							<div class="form-row mx-0">
 								<div class="col-12 col-md-3 pt-1">
@@ -726,10 +737,10 @@ have to be rebuilt from scratch).
 							</div>
 						</cfif>
 						<cfif local.showTryAgainOptions>
-							<a href="/specimens/changeQueryPartContainers.cfm?result_id=#result_id#" class="btn btn-xs btn-warning">Choose different parts to move</a>
+							<a href="/specimens/changeQueryPartContainers.cfm?result_id=#encodeForUrl(variables.result_id)#" class="btn btn-xs btn-warning">Choose different parts to move</a>
 							<form name="chooseDifferentContainerForm" method="post" action="/specimens/changeQueryPartContainers.cfm" class="d-inline">
 								<input type="hidden" name="action" value="movePart">
-								<input type="hidden" name="result_id" value="#result_id#">
+								<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 								<input type="hidden" name="exist_part_name" value="#encodeForHtml(exist_part_name)#">
 								<input type="hidden" name="exist_preserve_method" value="#encodeForHtml(exist_preserve_method)#">
 								<input type="hidden" name="existing_lot_count" value="#encodeForHtml(existing_lot_count)#">
@@ -739,16 +750,16 @@ have to be rebuilt from scratch).
 						</cfif>
 						<form name="movePartConfirmForm" method="post" action="/specimens/changeQueryPartContainers.cfm">
 							<input type="hidden" name="action" value="movePart2">
-							<input type="hidden" name="result_id" value="#result_id#">
-							<input type="hidden" name="partIDs" value="#partIDs#">
-							<input type="hidden" name="target_container_id" value="#target_container_id#">
+							<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
+							<input type="hidden" name="partIDs" value="#encodeForHtmlAttribute(variables.partIDs)#">
+							<input type="hidden" name="target_container_id" value="#encodeForHtmlAttribute(variables.target_container_id)#">
 							<input type="hidden" name="exist_part_name" value="#encodeForHtml(exist_part_name)#">
 							<input type="hidden" name="exist_preserve_method" value="#encodeForHtml(exist_preserve_method)#">
 							<input type="hidden" name="existing_lot_count" value="#encodeForHtml(existing_lot_count)#">
 							<input type="hidden" name="existing_coll_obj_disposition" value="#encodeForHtml(existing_coll_obj_disposition)#">
 							<button type="submit" class="btn btn-xs btn-primary">Yes, move these parts</button>
 							<cfif NOT local.showTryAgainOptions>
-								<a href="/specimens/changeQueryPartContainers.cfm?result_id=#result_id#" class="btn btn-xs btn-warning">Cancel</a>
+								<a href="/specimens/changeQueryPartContainers.cfm?result_id=#encodeForUrl(variables.result_id)#" class="btn btn-xs btn-warning">Cancel</a>
 							</cfif>
 						</form>
 					</div>
@@ -908,7 +919,7 @@ have to be rebuilt from scratch).
 							</cfif>
 						</p>
 					</cfif>
-					<cfset targeturl="/specimens/changeQueryPartContainers.cfm?result_id=#result_id#">
+					<cfset targeturl="/specimens/changeQueryPartContainers.cfm?result_id=#encodeForUrl(variables.result_id)#">
 					<cfif d.recordcount EQ 0>
 						<h3 class="h4 mt-2">
 							Return to the Bulk Part Move tool <a href="#targeturl#">to change your criteria of which parts to move</a>.
@@ -917,7 +928,7 @@ have to be rebuilt from scratch).
 						<div class="p-2 border border-rounded">
 							<form name="movePartForm" method="post" action="/specimens/changeQueryPartContainers.cfm">
 								<input type="hidden" name="action" value="movePartConfirm">
-								<input type="hidden" name="result_id" value="#result_id#">
+								<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 								<input type="hidden" name="partIDs" value="#local.eligiblePartIDs#">
 								<!--- carried forward so a later destination-fitness block page can offer a way
 									back to this same part list without re-filtering from scratch. --->

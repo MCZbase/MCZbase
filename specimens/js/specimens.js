@@ -398,3 +398,52 @@ function openPartContainerHistoryDialog(container_id, dialogid) {
 		}
 	});
 }
+
+/** Stop a form being submitted when a pick field wasn't picked from its list, as only the
+ * picked id is saved.
+ * @param pickFields array of { name: id of the text input, id: id of its hidden id input,
+ *   label: what to call the field in the message, required: optional, true if an item must be
+ *   picked even when the text input is empty }; disabled text inputs are skipped.
+ * @param feedbackId the id of the output element for the list of problems.
+ * @return true if the form can be submitted, false otherwise.
+ */
+function checkPickFields(pickFields, feedbackId) {
+	var problems = [];
+	var firstProblem = null;
+	$.each(pickFields, function(i, field) {
+		var nameInput = $('#' + field.name);
+		nameInput.removeClass('is-invalid').removeAttr('aria-invalid');
+		if (nameInput.length == 0 || nameInput.prop('disabled')) { return; }
+		var hasText = $.trim(nameInput.val()).length > 0;
+		var hasId = $.trim($('#' + field.id).val()).length > 0;
+		if (!hasId && (hasText || field.required === true)) {
+			nameInput.addClass('is-invalid').attr('aria-invalid', 'true');
+			problems.push(field.label);
+			if (firstProblem == null) { firstProblem = nameInput; }
+		}
+	});
+	var feedback = $('#' + feedbackId);
+	feedback.empty();
+	if (problems.length == 0) { return true; }
+	feedback.append($('<span>').text('Select an item from the pick list that appears as you type for: '));
+	var list = $('<ul>');
+	$.each(problems, function(i, label) { list.append($('<li>').text(label)); });
+	feedback.append(list);
+	firstProblem.focus();
+	return false;
+}
+
+/** Clear a pick field's id when its text is typed into after a pick, so an edited name isn't
+ * saved with the id of the item picked before; picking again sets the id.
+ * @param nameId the id of the text input.
+ * @param idId the id of its hidden id input.
+ * @param onClear optional function to call when the id is cleared.
+ */
+function clearPickedIdOnEdit(nameId, idId, onClear) {
+	$('#' + nameId).on('input', function() {
+		if ($('#' + idId).val() != '') {
+			$('#' + idId).val('');
+			if (typeof onClear === 'function') { onClear(); }
+		}
+	});
+}

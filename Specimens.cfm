@@ -712,7 +712,7 @@
 																	</script>
 																</div>
 																<div class="col-12 col-md-3 col-xl-4 mb-1">
-																	<label for="publication_id">Cited In</label>
+																	<label for="citation">Cited In</label>
 																	<cfif not isdefined("publication_id")><cfset publication_id=""></cfif>
 																	<cfif not isdefined("citation")><cfset citation=""></cfif>
 																	<input type="hidden"  id="publication_id" name="publication_id" value="#encodeForHtml(publication_id)#" >

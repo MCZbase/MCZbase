@@ -1,11 +1,21 @@
 <cfset pageTitle = "Change Accession for Search Result">
 <cfinclude template="/shared/_header.cfm">
 
-<cfif not isDefined("result_id") OR len(result_id) EQ 0>
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.collection_id" default="">
+<cfparam name="form.accn_number" default="">
+<cfparam name="form.trans_id" default="">
+<cfset variables.result_id = form.result_id>
+<cfif len(variables.result_id) EQ 0><cfset variables.result_id = url.result_id></cfif>
+<cfif len(variables.result_id) EQ 0>
 	<cfthrow message = "No result_id provided for result set on which to change accession.">
 </cfif>
-<cfif not isDefined("action") OR len(action) EQ 0>
-	<cfset action="entryPoint">
+<!--- the change is made only from the posted form --->
+<cfset variables.action = "entryPoint">
+<cfif form.action EQ "addItems">
+	<cfset variables.action = "addItems">
 </cfif>
 
 <cfquery name="ctcoll" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -13,7 +23,7 @@
 </cfquery>
 
 <!--------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<cfquery name="getItemCount" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT
@@ -22,7 +32,7 @@
 				user_search_table 
 				JOIN cataloged_item on user_search_table.collection_object_id = cataloged_item.collection_object_id
 			WHERE
-				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 		</cfquery>
 		<cfquery name="getAccns" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT
@@ -37,7 +47,7 @@
 				JOIN trans on accn.transaction_id = trans.transaction_id 
 				JOIN collection accn_coll on trans.collection_id=accn_coll.collection_id
 			WHERE
-				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 			GROUP BY accn_number, accn_coll.collection, nvl(to_char(accn.received_date,'YYYY'),'[no date]')
 			ORDER BY accn_number
 		</cfquery>
@@ -70,7 +80,7 @@
 				JOIN collection on cataloged_item.collection_id = collection.collection_id
 				JOIN collection accn_coll on trans.collection_id=accn_coll.collection_id
 			WHERE
-				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+				result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 				and rownum < 1001
 			ORDER BY cataloged_item.collection_cde, cataloged_item.cat_num
 		</cfquery>
@@ -82,7 +92,7 @@
 				var bc = new BroadcastChannel('resultset_channel');
 				bc.onmessage = function (message) { 
 					console.log(message);
-					if (message.data.result_id == "#result_id#") { 
+					if (message.data.result_id == "#encodeForJavaScript(variables.result_id)#") { 
 						messageDialog("Warning: You have removed one or more records from this result set, you must reload this page to see the current list of records this page affects.", "Result Set Changed Warning");
 						$("##s_btn").prop("disabled",true);
 						$("##s_btn").addClass("disabled");
@@ -99,9 +109,9 @@
 								Move all the catloged items listed below (#getItems.recordcount#) to accession:
 							</cfif>
 						</h1>
-						<form name="addItems" method="post" action="/specimens/changeQueryAccession.cfm">
+						<form name="addItems" method="post" action="/specimens/changeQueryAccession.cfm" onsubmit="return checkPickFields([ { name: 'accn_number', id: 'trans_id', label: 'Accession', required: true } ], 'addItemsFeedback');">
 							<input type="hidden" name="Action" value="addItems">
-							<input type="hidden" name="result_id" value="#result_id#">
+							<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(variables.result_id)#">
 							<div class="form-row mb-2">
 								<div class="col-12 col-md-4 col-lg-4 pb-2">
 									<label for="collection_id" class="data-entry-label">Collection</label>
@@ -123,12 +133,14 @@
 									<script>
 										jQuery(document).ready(function() {
 											makeAccessionAutocompleteLimitedMeta("accn_number", "trans_id","collection_id");
+											clearPickedIdOnEdit("accn_number", "trans_id");
 										});
 									</script>
 								</div>
 								<div class="col-12 col-md-4 col-lg-4 mb-2 mb-md-0">
 									<div class="data-entry-label">&nbsp;</div>
 									<input type="submit" id="s_btn" value="Change Accession" class="btn btn-xs btn-warning">
+									<output id="addItemsFeedback" class="d-block text-danger mt-1"></output>
 								</div>
 							</div>
 						</form>
@@ -190,8 +202,8 @@
 			
 	<!--------------------------------------------------------------------------------->
 	<cfcase value="addItems">
-		<cfif not isDefined("accn_number") or len(accn_number) EQ 0>
-			<cfif not isDefined("trans_id") or len(trans_id) EQ 0>
+		<cfif len(form.accn_number) EQ 0>
+			<cfif len(form.trans_id) EQ 0>
 				<cfthrow message="No Accession Number or transaction_id specified,  Can't update specimens">
 			</cfif>
 		</cfif>
@@ -200,19 +212,19 @@
 				SELECT count(distinct collection_object_id) ct
 				FROM user_search_table
 				WHERE
-					result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 			</cfquery>
 			<cfquery name="accn" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				SELECT accn.TRANSACTION_ID
 				FROM accn
 					LEFT JOIN trans on accn.TRANSACTION_ID=trans.TRANSACTION_ID
 				WHERE
-					<cfif isDefined("trans_id") and len(trans_id) GT 0>
-						accn.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#trans_id#">
+					<cfif len(form.trans_id) GT 0>
+						accn.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.trans_id#">
 					<cfelse>
-						accn_number = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#accn_number#">
+						accn_number = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.accn_number#">
 					</cfif>
-					and collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_id#">
+					and collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.collection_id#">
 			</cfquery>
 			<cfif accn.recordcount is 1 and accn.transaction_id gt 0>
 				<cfquery name="upAccn" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="upAccn_result">
@@ -222,20 +234,21 @@
 						SELECT collection_object_id 
 						FROM user_search_table
 						WHERE
-							result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+							result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 					)
 				</cfquery>
-				<cfif countCheck.ct GT upAccn_result.recordcount>
+				<cfif upAccn_result.recordcount GT countCheck.ct>
+					<cftransaction action="rollback">
 					<cfthrow message="Error: Query would update more rows (#upAccn_result.recordcount#) than there are in the result (#countCheck.ct#).">
 				</cfif>
 				<cftransaction action="commit">
 			<cfelse>
 				<cftransaction action="rollback">
-				<cfthrow message="Accession [#encodeForHtml(accn_number)#] in collection #encodeForHtml(collection_id)# was not found!">
+				<cfthrow message="Accession [#encodeForHtml(form.accn_number)#] in collection #encodeForHtml(form.collection_id)# was not found!">
 			</cfif>
 		</cftransaction>
 		
-		<cflocation url="/specimens/changeQueryAccession.cfm?result_id=#encodeForURL(result_id)#" addtoken="false">
+		<cflocation url="/specimens/changeQueryAccession.cfm?result_id=#encodeForURL(variables.result_id)#" addtoken="false">
 	</cfcase>
 
 </cfswitch>
