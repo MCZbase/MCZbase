@@ -518,8 +518,12 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					<div class="col-12 col-lg-7 mt-4 mb-2">
 						<!--- while the left panel is open, an error in the header checks is shown in the right panel, see cfcatch --->
 						<cfset columnPanelOpen = true>
-						<h3 class="h4">Found #size# columns in header of csv file.</h3>
-						<h3 class="h4">There are #ListLen(fieldList)# columns expected in the header (of these #ListLen(requiredFieldList)# are required).</h3>
+						<cfset columnPlural = "s">
+						<cfif size EQ 1>
+							<cfset columnPlural = "">
+						</cfif>
+						<h3 class="h5">Columns in the file</h3>
+						<p>The file has #size# column#columnPlural#; the bulkloader has #ListLen(fieldList)#, of which #ListLen(requiredFieldList)# are required.</p>
 						<!--- checkRequiredFields in csv.cfc reads colNameArray from the page rather than taking it as an argument --->
 						<cfset variables.colNameArray = listToArray(ucase(variables.foundHeaders))>
 						<!--- check for required fields in header line, list all fields, throw exception and fail if any required fields are missing --->
@@ -548,7 +552,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					</div>
 					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="stagingHeading">
 						#additionalFieldsWarning#
-						<h3 class="h4" id="stagingHeading">Reading #totalRows# rows into the bulkloader table</h3>
+						<h3 class="h5" id="stagingHeading">Reading #totalRows# rows into the bulkloader table</h3>
 						<label for="stagingProgressBar" class="data-entry-label">Rows read from the CSV file</label>
 						<progress id="stagingProgressBar" class="w-100" max="#max(totalRows,1)#" value="0"></progress>
 						<output id="stagingProgressText" class="d-block"><img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
@@ -568,7 +572,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="readErrorHeading">
 					<cfif isDefined("additionalFieldsWarning")>#additionalFieldsWarning#</cfif>
 				</cfif>
-				<h3 class="h4" id="readErrorHeading">
+				<h3 class="h5" id="readErrorHeading">
 					Failed to read the CSV file.  Fix the errors in the file and <a href="/tools/BulkloadMedia.cfm">reload</a>.
 				</h3>
 				<cfif isDefined("arrResult")>
@@ -592,7 +596,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						</cfif>
 					</cfloop>
 					<cfif isDefined("foundHighCount") AND foundHighCount GT 0>
-						<h3 class="h4">Found characters with unexpected encoding in the header row.  This is probably the cause of your error.</h3>
+						<h3 class="h5">Found characters with unexpected encoding in the header row.  This is probably the cause of your error.</h3>
 						<div>
 							Showing #foundHighCount# examples. Did you select utf-16 or unicode for the encoding for a file that does not have multibyte encoding?
 						</div>
@@ -652,7 +656,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 		<h2 class="h4 mb-3">Second step: Data Validation</h2>
 		<cfoutput>
 			<section class="mb-4" aria-labelledby="validateHeading">
-				<h3 class="h4" id="validateHeading">Checking the rows in the bulkloader table</h3>
+				<h3 class="h5" id="validateHeading">Checking the rows in the bulkloader table</h3>
 				<p>The rows are checked in batches; for a large file this may take a while. Keep this page open until the results are shown.</p>
 				<label for="validateProgressBar" class="data-entry-label">Rows checked</label>
 				<progress id="validateProgressBar" class="w-100" max="1" value="0"></progress>
@@ -793,7 +797,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 		<h2 class="h4">Third step: Apply changes.</h2>
 		<cfoutput>
 			<section class="mb-4" aria-labelledby="loadHeading">
-				<h3 class="h4" id="loadHeading">Loading media records</h3>
+				<h3 class="h5" id="loadHeading">Loading media records</h3>
 				<p>Rows are loaded in batches and removed from the bulkloader table as they are loaded. Keep this page open until loading finishes; if it is interrupted, open this step again to load the rows that remain.</p>
 				<label for="loadProgressBar" class="data-entry-label">Rows loaded</label>
 				<progress id="loadProgressBar" class="w-100" max="1" value="0"></progress>

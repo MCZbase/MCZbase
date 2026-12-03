@@ -186,7 +186,7 @@ function runBulkloadMediaStaging(progressBarId, progressTextId, resultId) {
 				return;
 			}
 			if (result.highcharacterexamples && result.highcharacterexamples.length > 0) {
-				target.append($("<h3>").addClass("h4").text("Found characters where the encoding is probably important in the input data."));
+				target.append($("<h3>").addClass("h5").text("Found characters where the encoding is probably important in the input data."));
 				target.append($("<p>").html('If these do not appear as the correct characters, the file likely has a different encoding from the one you selected and you probably want to <strong><a href="' + BULKLOAD_MEDIA_PAGE + '">reload</a></strong> this file selecting a different encoding. If these appear as expected, then you selected the correct encoding and can continue to validate.'));
 				var examples = $("<ul>").addClass("pb-1 h4 list-unstyled");
 				$.each(result.highcharacterexamples, function (i, example) {
@@ -202,7 +202,11 @@ function runBulkloadMediaStaging(progressBarId, progressTextId, resultId) {
 			if (headerWarning) {
 				target.append(headerWarning);
 			}
-			target.append($("<p>").addClass("h3").html("Successfully read " + result.processed.toLocaleString() + ' records from the CSV file. Next <a href="' + BULKLOAD_MEDIA_PAGE + '?action=validate">click to validate</a>.'));
+			var recordWord = result.processed === 1 ? " record" : " records";
+			var success = $("<div>").addClass("alert alert-success");
+			success.append($("<p>").text("Successfully read " + result.processed.toLocaleString() + recordWord + " from the CSV file. Next, check the rows before they are loaded."));
+			success.append($("<a>").addClass("btn btn-xs btn-primary").attr("href", BULKLOAD_MEDIA_PAGE + "?action=validate").text("Validate"));
+			target.append(success);
 		},
 		function (result) {
 			showBulkloadMediaProblem(resultId, result, 'Fix the errors in the file and <a href="' + BULKLOAD_MEDIA_PAGE + '">reload</a>.');

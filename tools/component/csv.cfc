@@ -522,16 +522,26 @@ limitations under the License.
 		<cfif containsAdditional >
 			<cfif additionalCount GT 1><cfset plural1="s"><cfelse><cfset plural1=""></cfif>
 			<cfif additionalCount GT 1><cfset plural1a="are"><cfelse><cfset plural1a="is"></cfif>
-			<cfif #fieldList# contains 'loan_number'><cfset message="Note:"><cfelse><cfset message="Warning:"></cfif>
-			<h3 class="h4">#Message# Found #additionalCount# additional column header#plural1# in the CSV that #plural1a# not in the list of expected headers: </h3>
-			<!--- Identify additional columns that will be ignored --->
-			<ul class="pb-1 h4">
-				<cfloop list="#foundHeaders#" item="aField">
-					<cfif ListFindNoCase(fieldList,aField) EQ 0>
-						<li class="pb-1 text-dark">#encodeForHtml(aField)#</li>
-					</cfif>
-				</cfloop>
-			</ul>
+			<!--- the loan items bulkloader has long shown this as a note rather than a warning --->
+			<cfif #fieldList# contains 'loan_number'>
+				<cfset message="Note:">
+				<cfset alertClass="alert-info">
+			<cfelse>
+				<cfset message="Warning:">
+				<cfset alertClass="alert-warning">
+			</cfif>
+			<!--- a box at the size of the text around it, rather than a heading, as it is a message about the file, not a section of the page --->
+			<div class="alert #alertClass#">
+				<p class="mb-1"><strong>#message#</strong> Found #additionalCount# additional column header#plural1# in the CSV that #plural1a# not in the list of expected headers:</p>
+				<!--- Identify additional columns that will be ignored --->
+				<ul class="mb-0">
+					<cfloop list="#foundHeaders#" item="aField">
+						<cfif ListFindNoCase(fieldList,aField) EQ 0>
+							<li>#encodeForHtml(aField)#</li>
+						</cfif>
+					</cfloop>
+				</ul>
+			</div>
 			<!--- Do not throw an exception, additional columns to be ignored are not fatal. --->
 		</cfif>
 	</cfoutput>
