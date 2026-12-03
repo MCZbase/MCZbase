@@ -121,6 +121,39 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfreturn problems>
 </cffunction>
 
+<!--- headerWarningHtml builds the message asking the user to fix the column headers found by headerProblems,
+	shown beside the column table when the file is read and again above the validation results.
+	@param foundHeaders comma separated list of the headers in the file.
+	@param extraClass classes to add to the message box, e.g. for its margins.
+	@return html of a warning box, or an empty string if no header needs fixing.
+--->
+<cffunction name="headerWarningHtml" access="public" returntype="string" output="false">
+	<cfargument name="foundHeaders" type="string" required="yes">
+	<cfargument name="extraClass" type="string" required="no" default="">
+	<cfset var problems = headerProblems(arguments.foundHeaders)>
+	<cfset var warningHtml = "">
+	<cfif ArrayLen(problems.unrecognized) EQ 0 AND ArrayLen(problems.missing) EQ 0>
+		<cfreturn "">
+	</cfif>
+	<cfsavecontent variable="warningHtml">
+		<cfoutput>
+			<div class="alert alert-warning #encodeForHtmlAttribute(arguments.extraClass)#" role="alert">
+				<p class="font-weight-bold mb-1">Check the column headers of your file.</p>
+				<ul class="mb-1">
+					<cfif ArrayLen(problems.unrecognized) GT 0>
+						<li>Not columns of the bulkloader, so their values were ignored: #encodeForHtml(ArrayToList(problems.unrecognized, ", "))#. If one of these is a misspelling of a column in the template, correct it.</li>
+					</cfif>
+					<cfif ArrayLen(problems.missing) GT 0>
+						<li>Missing: #encodeForHtml(ArrayToList(problems.missing, ", "))#. The file has the other column of each pair; add the missing column, or correct the spelling of the header meant for it.</li>
+					</cfif>
+				</ul>
+				<p class="mb-0">Fix the headers and <a href="/tools/BulkloadMedia.cfm">upload the file again</a>; otherwise those values will not be loaded.</p>
+			</div>
+		</cfoutput>
+	</cfsavecontent>
+	<cfreturn warningHtml>
+</cffunction>
+
 <!--- newBulkloadState returns the progress record the page keeps in session.bulkloadMedia for an upload.
 	@param stagingFile path of the copy of the uploaded file on the server.
 	@param format csv format chosen by the user.
@@ -1699,17 +1732,14 @@ other values for some methods.  busy means another batch for the same user is st
 
 <!--- stagingDoneResponse builds the result of the last staging batch.
 	@param state the upload's progress, session.bulkloadMedia.
-	@return struct, see progressResponse, with total the rows that had values, highCharacterExamples, skipped
-		the rows with no values, and unrecognizedHeaders and missingHeaders, see headerProblems.
+	@return struct, see progressResponse, with total the rows that had values, highCharacterExamples and skipped
+		the rows with no values.
 --->
 <cffunction name="stagingDoneResponse" access="private" returntype="struct">
 	<cfargument name="state" type="struct" required="yes">
 	<cfset var result = progressResponse("done", arguments.state.staged, arguments.state.totalRows - arguments.state.skipped)>
-	<cfset var problems = headerProblems(arguments.state.foundHeaders)>
 	<cfset result["highCharacterExamples"] = arguments.state.highCharacterExamples>
 	<cfset result["skipped"] = arguments.state.skipped>
-	<cfset result["unrecognizedHeaders"] = problems.unrecognized>
-	<cfset result["missingHeaders"] = problems.missing>
 	<cfreturn result>
 </cffunction>
 

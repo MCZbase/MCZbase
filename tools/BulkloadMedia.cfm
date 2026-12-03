@@ -529,11 +529,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<!--- check for required fields in header line, list all fields, throw exception and fail if any required fields are missing --->
 						<cfset reqFieldsResponse = checkRequiredFields(fieldList=fieldList,requiredFieldList=requiredFieldList,NO_COLUMN_ERR=NO_COLUMN_ERR,TABLE_NAME=TABLE_NAME)>
 
-						<!--- Test for additional columns not in list, warn and ignore; the warning is kept to show at the top of
-							the right panel, beside the table, rather than below it --->
-						<cfsavecontent variable="additionalFieldsWarning">
-							<cfset addFieldsResponse = checkAdditionalFields(fieldList=fieldList)>
-						</cfsavecontent>
+						<!--- additional columns are not checked with checkAdditionalFields in csv.cfc here: headerWarningHtml, at the
+							top of the right panel, names them together with the missing half of any pair, and says what to do --->
 
 						<!--- Identify duplicate columns and fail if found --->
 						<cfset dupFieldsResponse = checkDuplicateFields(foundHeaders=variables.foundHeaders,DUP_COLUMN_ERR=DUP_COLUMN_ERR)>
@@ -550,14 +547,13 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<cfset session.bulkloadMedia = variables.bulkloadMediaComponent.newBulkloadState(stagingFile, variables.format, variables.characterSet, variables.foundHeaders, variables.size, totalRows)>
 						<cfset columnPanelOpen = false>
 					</div>
-					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="stagingHeading">
-						#additionalFieldsWarning#
-						<h3 class="h5" id="stagingHeading">Reading #totalRows# rows into the bulkloader table</h3>
+					<div class="col-12 col-lg-5 mt-lg-4 mb-4">
+						#variables.bulkloadMediaComponent.headerWarningHtml(variables.foundHeaders)#
 						<label for="stagingProgressBar" class="data-entry-label">Rows read from the CSV file</label>
 						<progress id="stagingProgressBar" class="w-100" max="#max(totalRows,1)#" value="0"></progress>
 						<output id="stagingProgressText" class="d-block"><img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
 						<div id="stagingResult" class="mt-3"></div>
-					</section>
+					</div>
 				</div>
 				<script>
 					$(document).ready(function() {
@@ -570,7 +566,6 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						beside the table, as the reading progress would have; the matching tags close after the messages --->
 					</div>
 					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="readErrorHeading">
-					<cfif isDefined("additionalFieldsWarning")>#additionalFieldsWarning#</cfif>
 				</cfif>
 				<h3 class="h5" id="readErrorHeading">
 					Failed to read the CSV file.  Fix the errors in the file and <a href="/tools/BulkloadMedia.cfm">reload</a>.
@@ -631,6 +626,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					#reportCsvReadError(cfcatch, variables.format, variables.characterSet)#
 				</cfif>
 				<cfif columnPanelOpen>
+					<!--- a misspelled header may be the cause of a missing required column --->
+					#variables.bulkloadMediaComponent.headerWarningHtml(variables.foundHeaders, "mt-3")#
 					</section>
 					</div>
 				</cfif>
@@ -697,25 +694,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				<cfset validationComplete = true>
 			</cfif>
 			<!--- a misspelled header's values are ignored, so its rows fail for a missing value; say which header to fix --->
-			<cfset headerProblems = StructNew()>
-			<cfset headerProblems.unrecognized = ArrayNew(1)>
-			<cfset headerProblems.missing = ArrayNew(1)>
 			<cfif isDefined("session.bulkloadMedia") AND structKeyExists(session.bulkloadMedia, "foundHeaders")>
-				<cfset headerProblems = variables.bulkloadMediaComponent.headerProblems(session.bulkloadMedia.foundHeaders)>
-			</cfif>
-			<cfif ArrayLen(headerProblems.unrecognized) GT 0 OR ArrayLen(headerProblems.missing) GT 0>
-				<div class="alert alert-warning mt-3" role="alert">
-					<p class="font-weight-bold mb-1">Check the column headers of your file.</p>
-					<ul class="mb-1">
-						<cfif ArrayLen(headerProblems.unrecognized) GT 0>
-							<li>Not columns of the bulkloader, so their values were ignored: #encodeForHtml(ArrayToList(headerProblems.unrecognized, ", "))#. If one of these is a misspelling of a column in the template, correct it.</li>
-						</cfif>
-						<cfif ArrayLen(headerProblems.missing) GT 0>
-							<li>Missing: #encodeForHtml(ArrayToList(headerProblems.missing, ", "))#. The file has the other column of each pair; add the missing column, or correct the spelling of the header meant for it.</li>
-						</cfif>
-					</ul>
-					<p class="mb-0">Fix the headers and <a href="/tools/BulkloadMedia.cfm">upload the file again</a>; otherwise those values will not be loaded.</p>
-				</div>
+				#variables.bulkloadMediaComponent.headerWarningHtml(session.bulkloadMedia.foundHeaders, "mt-3")#
 			</cfif>
 			<h3 class="mt-3">
 				<cfif NOT validationComplete>
