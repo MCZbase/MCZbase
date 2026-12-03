@@ -101,6 +101,8 @@ other values for some methods.  busy means another batch for the same user is st
 	<!--- the next data row of the file to read, counting from 1 after the header --->
 	<cfset state.nextRecord = 1>
 	<cfset state.staged = 0>
+	<!--- rows with no values (e.g. a line of only commas from blank spreadsheet rows), not loaded --->
+	<cfset state.skipped = 0>
 	<cfset state.highCharacterExamples = ArrayNew(1)>
 	<cfset state.stagingComplete = false>
 	<cfset state.tableChecked = false>
@@ -259,6 +261,10 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfreturn errorResponse("No upload is in progress. Upload the file again.")>
 	</cfif>
 	<cfset state = session.bulkloadMedia>
+	<cfif NOT structKeyExists(state, "skipped")>
+		<!--- an upload begun before rows with no values were skipped --->
+		<cfset state.skipped = 0>
+	</cfif>
 	<cfif state.stagingComplete>
 		<cfreturn stagingDoneResponse(state)>
 	</cfif>
@@ -294,6 +300,13 @@ other values for some methods.  busy means another batch for the same user is st
 					<cfset ArrayAppend(state.highCharacterExamples, cellValue)>
 				</cfif>
 			</cfloop>
+			<!--- a row with no values, such as a line of only commas that a spreadsheet writes for blank rows, is skipped
+				rather than loaded as a row failing every required field --->
+			<cfif len(trim(ArrayToList(cellValues, ""))) EQ 0>
+				<cfset state.nextRecord = state.nextRecord + 1>
+				<cfset state.skipped = state.skipped + 1>
+				<cfcontinue>
+			</cfif>
 			<cfif columnsCountInRow NEQ state.headerCount>
 				<cfset result = rowErrorResponse(state, rowNumber, cellValues, "Row #rowNumber# contains #columnsCountInRow# columns, but #state.headerCount# are expected from the headers.")>
 				<cfbreak>
@@ -350,7 +363,8 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfreturn result>
 	</cfif>
 	<cfif moreRows>
-		<cfreturn progressResponse("continue", state.staged, state.totalRows)>
+		<!--- progress counts rows read from the file, skipped ones included, so it reaches the file's total --->
+		<cfreturn progressResponse("continue", state.nextRecord - 1, state.totalRows)>
 	</cfif>
 	<cfset state.stagingComplete = true>
 	<cfset fileDelete(state.stagingFile)>
@@ -1579,12 +1593,14 @@ other values for some methods.  busy means another batch for the same user is st
 
 <!--- stagingDoneResponse builds the result of the last staging batch.
 	@param state the upload's progress, session.bulkloadMedia.
-	@return struct, see progressResponse, with highCharacterExamples.
+	@return struct, see progressResponse, with total the rows that had values, highCharacterExamples, and skipped
+		the rows with no values.
 --->
 <cffunction name="stagingDoneResponse" access="private" returntype="struct">
 	<cfargument name="state" type="struct" required="yes">
-	<cfset var result = progressResponse("done", arguments.state.staged, arguments.state.totalRows)>
+	<cfset var result = progressResponse("done", arguments.state.staged, arguments.state.totalRows - arguments.state.skipped)>
 	<cfset result["highCharacterExamples"] = arguments.state.highCharacterExamples>
+	<cfset result["skipped"] = arguments.state.skipped>
 	<cfreturn result>
 </cffunction>
 

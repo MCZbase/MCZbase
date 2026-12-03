@@ -168,6 +168,10 @@ function runBulkloadMediaStaging(progressBarId, progressTextId, resultId) {
 				});
 				target.append(examples);
 			}
+			if (result.skipped > 0) {
+				var rowWord = result.skipped === 1 ? " row" : " rows";
+				target.append($("<p>").text("Skipped " + result.skipped.toLocaleString() + rowWord + " of the file with no values in any column (e.g. blank spreadsheet rows saved as lines of commas)."));
+			}
 			target.append($("<p>").addClass("h3").html("Successfully read " + result.processed.toLocaleString() + ' records from the CSV file. Next <a href="' + BULKLOAD_MEDIA_PAGE + '?action=validate">click to validate</a>.'));
 		},
 		function (result) {
