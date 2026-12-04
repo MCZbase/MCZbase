@@ -229,7 +229,10 @@ function runBulkloadMediaValidation(progressBarId, progressTextId, resultId) {
 	runBulkloadMediaBatches("validateTable", progressBarId, progressTextId, "Checked", null,
 		function () {
 			runBulkloadMediaBatches("validateRows", progressBarId, progressTextId, "Checked", null,
-				function () {
+				function (result) {
+					// the results page can take a while to build for a large sheet; say so rather than sit at a finished count
+					showBulkloadMediaProgress(progressBarId, progressTextId, "Checked", result.processed, result.total, true);
+					$("#" + progressTextId).append(document.createTextNode(" Displaying the results..."));
 					window.location.href = BULKLOAD_MEDIA_PAGE + "?action=validationResults";
 				},
 				onError
