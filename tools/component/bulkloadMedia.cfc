@@ -362,6 +362,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var i = 0>
 	<cfset var insertRow = "">
 	<cfset var insertRow_result = "">
+	<cfset var notNumber = "">
 
 	<cfif NOT isDefined("session.bulkloadMedia") OR NOT structKeyExists(session.bulkloadMedia, "stagingFile")>
 		<cfreturn errorResponse("No upload is in progress. Upload the file again.")>
@@ -428,6 +429,17 @@ other values for some methods.  busy means another batch for the same user is st
 				</cfif>
 				<cfset ArrayAppend(preparedValues, cellValue)>
 			</cfloop>
+			<!--- ColdFusion binds yes, no, true and false to a number as 1 or 0, so a word would pass for a value --->
+			<cfset notNumber = "">
+			<cfloop from="1" to="#ArrayLen(fieldArray)#" index="col">
+				<cfif typeArray[col] EQ "CF_SQL_DECIMAL" AND len(preparedValues[col]) GT 0 AND REFind("^[0-9]+$", preparedValues[col]) EQ 0>
+					<cfset notNumber = listAppend(notNumber, "#fieldArray[col]# [#preparedValues[col]#]", ";")>
+				</cfif>
+			</cfloop>
+			<cfif len(notNumber) GT 0>
+				<cfset result = rowErrorResponse(state, rowNumber, cellValues, "Error inserting data from row #rowNumber#. MASK_MEDIA must be 1, 0 or blank and MEDIA_LICENSE_ID must be a number or blank: #replace(notNumber, ";", "; ", "all")#.")>
+				<cfbreak>
+			</cfif>
 			<cftry>
 				<cfquery name="insertRow" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="insertRow_result">
 					INSERT INTO cf_temp_media
