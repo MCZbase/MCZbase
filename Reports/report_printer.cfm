@@ -17,17 +17,19 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfif isDefined("url.result_id")>
-	<cfset result_id = url.result_id>
-<cfelseif isDefined("form.result_id")>
-	<cfset result_id = form.result_id>
-</cfif>
-<cfif isDefined("url.container_id")>
-	<cfset container_id = url.container_id>
-<cfelseif isDefined("form.container_id")>
-	<cfset container_id = form.container_id>
-</cfif>
-<cfif isDefined("result_id") AND len(result_id) GT 0>
+<!--- Reached by GET from links on other pages and by POST from its own form; a url value is
+	taken over a posted one, as before. --->
+<cfset REQUEST_PARAMETERS = "action,collection_object_id,container_id,part_name_limit,preserve_limit,report,report_id,result_id,show_all,sort,transaction_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfif len(url[parameterName]) GT 0>
+		<cfset variables[parameterName] = url[parameterName]>
+	<cfelse>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(result_id) GT 0>
 	<cfquery name="getCollectionObjectIdList" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT collection_object_id
 		FROM user_search_table
@@ -37,7 +39,7 @@ limitations under the License.
 	<cfif getCollectionObjectIdList.recordcount GT 0>
 		<cfset collection_object_id = ValueList(getCollectionObjectIdList.collection_object_id)> 
 	</cfif>
-<cfelseif isDefined("container_id") AND len(container_id) GT 0>
+<cfelseif len(container_id) GT 0>
 	<!--- if given a list of containers, find the cataloged items for parts that have containers of type collection object in that list --->
 	<!--- this is not the list of all leaf collection object nodes for the given containers, just containers in the list that are collection objects --->
 	<cfquery name="getCollectionObjectIdList" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -55,23 +57,10 @@ limitations under the License.
 	</cfif>
 	<cfset container_id = "">
 </cfif>
-<cfif not isdefined("collection_object_id")>
-	<cfset collection_object_id="">
-</cfif>
-<cfif not isdefined("transaction_id")>
-	<cfset transaction_id="">
-</cfif>
-<cfif not isdefined("container_id")>
-	<cfset container_id="">
-</cfif>
-
 <cfif len(collection_object_id) EQ 0 AND len(transaction_id) EQ 0 AND len(container_id) EQ 0>
 	<cfthrow message="Nothing to print: No collection_object_id, transaction_id, or container_id specifies collection objects to print labels for.">
 </cfif>
 
-<cfif not isdefined("sort")>
-	<cfset sort="">
-</cfif>
 <!--- These are written into the report SQL from cf_report_sql, which is run as a string: accept only
 	id lists, and a column name to sort on (an unknown sort is dropped, as a failing sort already is). --->
 <cfset collection_object_id = replace(collection_object_id, " ", "", "all")>
@@ -86,10 +75,10 @@ limitations under the License.
 <cfif REFind("^[A-Za-z_][A-Za-z0-9_]*$", sort) EQ 0>
 	<cfset sort = "">
 </cfif>
-<cfif not isdefined("show_all")>
+<cfif len(show_all) EQ 0>
 	<cfset show_all = "false" >
 </cfif>
-<cfif not isdefined("action")>
+<cfif len(action) EQ 0>
 	<cfset action = "entryPoint" >
 </cfif>
 
@@ -116,7 +105,7 @@ limitations under the License.
 					WHERE 
 						sql_text like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%-- ##limit_part_name##%">
 				</cfquery>
-				<cfif isdefined("report") and len(#report#) gt 0>
+				<cfif len(report) gt 0>
 					<cfquery name="id" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						SELECT report_id 
 						FROM cf_report_sql 
@@ -177,7 +166,6 @@ limitations under the License.
 					<input type="hidden" name="action" value="print">
 					<input type="hidden" name="transaction_id" value="#transaction_id#">
 					<input type="hidden" name="container_id" value="#container_id#">
-					<cfif not isDefined("result_id")><cfset result_id = ""></cfif>
 					<input type="hidden" name="result_id" value="#encodeForHtmlAttribute(result_id)#">
 					<input type="hidden" name="collection_object_id" value="#collection_object_id#">
 					<script>
@@ -253,7 +241,7 @@ limitations under the License.
 								<h2 class="h3" id="selectedReportName">No report selected</h2>
 								<div id="report_description_section" class="mb-2">Select a report from the list.</div>
 								<div id="preserve_limit_section" class="d-none mb-2">
-									<cfif isdefined("collection_object_id") and len(#collection_object_id#) gt 0>
+									<cfif len(collection_object_id) gt 0>
 										<label for="preserve_limit" class="data-entry-label">Limit to Preservation Type:</label>
 										<cfquery name="partsList" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 											SELECT count(*) as ct, preserve_method 
@@ -277,7 +265,7 @@ limitations under the License.
 									</details>
 								</div>
 								<div id="part_name_limit_section" class="d-none mb-2">
-									<cfif isdefined("collection_object_id") and len(#collection_object_id#) gt 0>
+									<cfif len(collection_object_id) gt 0>
 										<label for="part_name_limit" class="data-entry-label">Limit to Part Name:</label>
 										<cfquery name="partNameList" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 											SELECT count(*) as ct, part_name
@@ -329,7 +317,7 @@ limitations under the License.
 	<!------------------------------------------------------>
 	<cfcase value="print">
 		<cfoutput>
-			<cfif not isDefined("report_id") or len(report_id) EQ 0>
+			<cfif len(report_id) EQ 0>
 				<cfthrow message="No report_id was specified for a report to print.">
 			</cfif>
 			<cfquery name="e" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -342,7 +330,7 @@ limitations under the License.
 				<!--- The limits and the other identifier type go inside quotes in the report SQL: accept
 					only values from their code tables, and double any quote in them. --->
 				<cfset variables.preserveLimitSql = "">
-				<cfif isdefined("preserve_limit") and len(preserve_limit) gt 0>
+				<cfif len(preserve_limit) gt 0>
 					<cfquery name="checkPreserveLimit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="checkPreserveLimit_result">
 						SELECT count(*) ct
 						FROM ctspecimen_preserv_method
@@ -354,7 +342,7 @@ limitations under the License.
 					<cfset variables.preserveLimitSql = replace(preserve_limit, "'", "''", "all")>
 				</cfif>
 				<cfset variables.partNameLimitSql = "">
-				<cfif isdefined("part_name_limit") and len(part_name_limit) gt 0>
+				<cfif len(part_name_limit) gt 0>
 					<cfquery name="checkPartNameLimit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="checkPartNameLimit_result">
 						SELECT count(*) ct
 						FROM ctspecimen_part_name
@@ -456,7 +444,13 @@ limitations under the License.
 				<!---  e.sql may be empty and e.pre_function may point to a query from a CustomTag --->
 				<!---  The query for loan invoices comes from a CustomTag --->
 				<!---  Other reports may have a query in e.sql and have it modified by e.pre_function --->
-				<cfset d=evaluate(e.pre_function & "(d)")>
+				<!--- called by name from the functions label_functions.cfm defines, rather than evaluated --->
+				<cfset preFunctionName = trim(e.pre_function)>
+				<cfif NOT structKeyExists(variables, preFunctionName) OR NOT isCustomFunction(variables[preFunctionName])>
+					<cfthrow message="Unknown pre-function for this report: #encodeForHtml(preFunctionName)#">
+				</cfif>
+				<cfset preFunction = variables[preFunctionName]>
+				<cfset d = preFunction(d)>
 			</cfif>
 		
 			<!---  Add the sort if one is not present (to add a sort to a query from CustomTags --->
