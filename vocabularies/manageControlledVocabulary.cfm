@@ -1997,7 +1997,7 @@ What still requires file edits:
 			</cfloop>
 			</div>
 		</div>
-	<!--- RETAINED SPECIAL CASE: Essential warning text: last word must be a table name; adding new relationship requires code changes to MCZBASE.get_media_descriptor and MCZBASE.get_media_title. --->
+	<!--- RETAINED SPECIAL CASE: Essential warning text: last word must be a table name; adding new relationship requires code changes to MCZBASE.get_media_descriptor and MCZBASE.get_media_title; a relationship to a new table also needs a CFK_{table} column on MCZBASE.TAB_MEDIA_REL_FKEY. --->
 	<cfelseif tbl is "ctmedia_relationship"><!---------------------------------------------------->
 		<!---  Media relationship code table includes field for label, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -2006,6 +2006,7 @@ What still requires file edits:
 		<h2>Relationships between media records and other tables.</h2>
 		<p>Last word in Media Relationship must be a table name.  Adding new relationship also involves code changes to MCZBASE.get_media_descriptor and MCZBASE.get_media_title.</p>
 		<p>If adding relationships to a new table, additions are needed to MCZBASE.MEDIA_RELATION_SUMMARY</p>
+		<p>A relationship to a new table also needs a column CFK_{TABLE} (the last word of the relationship, in upper case) on MCZBASE.TAB_MEDIA_REL_FKEY, of the type of that table's primary key, with a foreign key to it and an index on the column.  The MEDIA_RELATIONS_AFTER trigger writes the related record's key into that column, so without it, adding a media relationship of the new type fails; the foreign key keeps the related record from being deleted while media show it.</p>
 		<h3 class="h5 mt-3 mb-2 text-success">Add Media Relationship</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
