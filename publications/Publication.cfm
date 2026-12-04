@@ -280,7 +280,18 @@ limitations under the License.
 							<cfif useCount EQ 0 AND getMediaCount.ct EQ 0 AND NOT isMCZpub>
 								<input type="button" value="Delete Publication" class="btn btn-danger btn-xs" onclick="editPubForm.action.value='deletePub'; confirmDialog('Delete this Publication?','Confirm Delete Publication', function() { $('##action').val('deletePub'); $('##editPubForm').removeAttr('onsubmit'); $('##editPubForm').submit(); } );" >
 							<cfelse>
-								<input type="button" value="Delete Publication" class="float-right btn btn-danger btn-xs disabled" disabled>
+								<cfset deleteBlockers = "">
+								<cfif isMCZpub>
+									<cfset deleteBlockers = listAppend(deleteBlockers, "it is an MCZ publication", ";")>
+								</cfif>
+								<cfif useCount GT 0>
+									<cfset deleteBlockers = listAppend(deleteBlockers, "it is used by #useCount# records, listed below", ";")>
+								</cfif>
+								<cfif getMediaCount.ct GT 0>
+									<cfset deleteBlockers = listAppend(deleteBlockers, "#getMediaCount.ct# media show it", ";")>
+								</cfif>
+								<input type="button" value="Delete Publication" class="float-right btn btn-danger btn-xs disabled" disabled aria-describedby="deleteDisabledNote">
+								<p id="deleteDisabledNote" class="float-right w-100 text-right small text-muted mb-0">Can't be deleted: #replace(deleteBlockers, ";", "; ", "all")#.</p>
 							</cfif>
 						</div>
 					</div>
