@@ -403,6 +403,10 @@ limitations under the License.
 			<cfset Application.bugReportEmail = "bhaley@oeb.harvard.edu" />
 			<cfset Application.technicalEmail = "bhaley@oeb.harvard.edu" />
 			<cfset Application.mapHeaderUrl = "#Application.serverRootUrl#/images/nada.gif" />
+			<!--- The BerkeleyMapper header links to MCZbase, so is shown only on MCZbase's own servers. --->
+			<cfif serverName contains "mczbase">
+				<cfset Application.mapHeaderUrl = "#Application.serverRootUrl#/bnhmMaps/_bmHeader.html" />
+			</cfif>
 			<cfset Application.mapFooterUrl = "#Application.serverRootUrl#/bnhmMaps/BerkMapFooter.html" />
 			<cfset Application.genBankPrid = "" />
 			<cfset Application.genBankUsername="" />
