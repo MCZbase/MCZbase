@@ -45,21 +45,24 @@ limitations under the License.
 </cfif>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<cfif NOT isDefined("addedMetaDescription")>
-	<cfset addedMetaDescription="">
+<!--- The flags and values below (addedMetaDescription, addedKeywords, pageTitle, minimal, includeJQXEditor,
+	includeJQXMoreInputs, addheaderresource, pageHasContainers, pageHasTabs) are set by the including page before
+	it includes this header, so they are read from the variables scope only, never from the url or form. --->
+<cfif NOT isDefined("variables.addedMetaDescription")>
+	<cfset variables.addedMetaDescription="">
 </cfif>
-<meta name="description" content="#Application.meta_description# #addedMetaDescription#">
-<cfif NOT isDefined("addedKeywords")>
-	<cfset addedKeywords="">
+<meta name="description" content="#Application.meta_description# #variables.addedMetaDescription#">
+<cfif NOT isDefined("variables.addedKeywords")>
+	<cfset variables.addedKeywords="">
 </cfif>
-<meta name="keywords" content="#Application.meta_keywords# #addedKeywords#">
+<meta name="keywords" content="#Application.meta_keywords# #variables.addedKeywords#">
 <meta name="author" content="Museum of Comparative Zoology, Harvard University">
 <link rel="SHORTCUT ICON" href="/shared/images/favicon.ico">
-<cfif not isdefined("pageTitle")>
+<cfif NOT isDefined("variables.pageTitle")>
 	<!--- Long term we can set a default value, short term throw an exception to make developers add pageTitle to invoking pages. --->
 	<cfthrow message="Error: shared/_header.cfm was included from a page that does not set the required pageTitle.">
 </cfif>
-<title>#pageTitle# | MCZbase</title>
+<title>#variables.pageTitle# | MCZbase</title>
 <!--- ColdFusion functions reused across the application, including versionedUrl, used below for local css and js;
 	runOnce, as a page may include it ahead of the header. --->
 <cfinclude template="/shared/functionLib.cfm" runOnce="true">
@@ -84,7 +87,7 @@ limitations under the License.
 <!---<script type="text/javascript" src="/lib/bootstrap/js/bootstrap-multiselect.js"></script>---> 
 <script type="text/javascript" src="/lib/bootstrap/bootstrap-4.6.2-dist/js/bootstrap.bundle.min.js"></script><!--- popper is in the bundle---> 
 <!---<script type="text/javascript" src="/lib/bootstrap/js/bootstrap-select.min.js"></script>---> 
-<cfif isdefined("minimal") AND minimal IS 'true'>
+<cfif isDefined("variables.minimal") AND variables.minimal IS 'true'>
 	<!--- faster load (for login page), don't include jqxwidgets library --->
 <cfelse> 
 	<script type="text/javascript" src="/lib/JQWidgets/#jqwidgets_ver#/jqwidgets/jqxcore.js"></script>
@@ -129,7 +132,7 @@ limitations under the License.
 </cfif>
 
 <!---- JQX WSIWG text editor ---->
-<cfif isdefined("includeJQXEditor") AND includeJQXEditor IS 'true'>
+<cfif isDefined("variables.includeJQXEditor") AND variables.includeJQXEditor IS 'true'>
 	<script type="text/javascript" src="/lib/JQWidgets/#jqwidgets_ver#/jqwidgets/jqxscrollbar.js"></script>
 	<script type="text/javascript" src="/lib/JQWidgets/#jqwidgets_ver#/jqwidgets/jqxdropdownbutton.js"></script>
 	<script type="text/javascript" src="/lib/JQWidgets/#jqwidgets_ver#/jqwidgets/jqxcolorpicker.js"></script>
@@ -137,7 +140,7 @@ limitations under the License.
 	<script type="text/javascript" src="/lib/JQWidgets/#jqwidgets_ver#/jqwidgets/jqxtooltip.js"></script>
 	<script type="text/javascript" src="/lib/JQWidgets/#jqwidgets_ver#/jqwidgets/jqxcheckbox.js"></script>
 </cfif>
-<cfif isdefined("includeJQXMoreInputs") AND includeJQXMoreInputs IS 'true'>
+<cfif isDefined("variables.includeJQXMoreInputs") AND variables.includeJQXMoreInputs IS 'true'>
 	<script type="text/javascript" src="/lib/JQWidgets/#jqwidgets_ver#/jqwidgets/jqxnumberinput.js"></script>
 </cfif>
 
@@ -174,8 +177,8 @@ limitations under the License.
 	<script src="/lib/deckgl/deckgl-google-maps.min.js"></script>
 	<script src="#versionedUrl('/shared/js/mcz-heatmap-distMap.js')#"></script>
 </cfif>
-<cfif isdefined("addheaderresource")>
-	<cfif addheaderresource EQ "feedreader">
+<cfif isDefined("variables.addheaderresource")>
+	<cfif variables.addheaderresource EQ "feedreader">
 		<script type="text/javascript" src="/lib/misc/jquery.jfeed.js"></script>
 	</cfif>
 </cfif>
@@ -218,7 +221,7 @@ limitations under the License.
 	<script type="text/javascript" src="/lib/JQWidgets/#jqwidgets_ver#/jqwidgets/jqxcheckbox.js"></script>
 	<script type="text/javascript" src="#versionedUrl('/specimens/js/specimens.js')#"></script>
 </cfif>
-<cfif isDefined("pageHasContainers") AND pageHasContainers EQ "true">
+<cfif isDefined("variables.pageHasContainers") AND variables.pageHasContainers EQ "true">
 	<script type="text/javascript" src="#versionedUrl('/containers/js/containers.js')#"></script>
 </cfif>
 <cfif CGI.script_name CONTAINS "/Bulkloader/">
@@ -227,7 +230,10 @@ limitations under the License.
 <cfif CGI.script_name IS "/containers/placePartInContainer.cfm">
 	<script type="text/javascript" src="#versionedUrl('/containers/js/placePartInContainer.js')#"></script>
 </cfif>
-<cfif isDefined("pageHasTabs") AND pageHasTabs EQ "true">
+<cfif CGI.script_name IS "/tools/BulkloadMedia.cfm">
+	<script type="text/javascript" src="#versionedUrl('/tools/js/bulkloadMedia.js')#"></script>
+</cfif>
+<cfif isDefined("variables.pageHasTabs") AND variables.pageHasTabs EQ "true">
 	<script type="text/javascript" src="#versionedUrl('/shared/js/tabs.js')#"></script>
 </cfif>
 <cfif CGI.script_name IS "/Specimens.cfm" AND isdefined("session.roles") AND listfindnocase(session.roles,"manage_transactions")>
@@ -268,7 +274,7 @@ limitations under the License.
 </cfif>
 
 <cfif not isdefined("session.header_color")>
-	<cfif NOT isDefined('setDbUser')>
+	<cfif NOT isDefined("variables.setDbUser")>
 		<cfinclude template="/shared/loginFunctions.cfm">
 	</cfif>
 	<cfset setDbUser()>
@@ -804,8 +810,18 @@ limitations under the License.
 				</form>
 			<cfelse>
 				<!--- user is not logged in, if they do login, determine where to send them from the login page --->
-				<cfif isdefined("gotopage") and len(trim(gotopage)) GT 0>
-					<cfset gtp = trim(gotopage)>
+				<!--- where to return after login: the including page's own gotopage (login.cfm sets one after including this header),
+					else one passed to the page, which may have been requested by GET or POST; login.cfm checks it with localReturnPath --->
+				<cfset requestedGotopage = "">
+				<cfif isDefined("variables.gotopage")>
+					<cfset requestedGotopage = trim(variables.gotopage)>
+				<cfelseif structKeyExists(url, "gotopage")>
+					<cfset requestedGotopage = trim(url.gotopage)>
+				<cfelseif structKeyExists(form, "gotopage")>
+					<cfset requestedGotopage = trim(form.gotopage)>
+				</cfif>
+				<cfif len(requestedGotopage) GT 0>
+					<cfset gtp = requestedGotopage>
 				<cfelseif cgi.script_name EQ "/guid/handler.cfm" AND isDefined("url.catalog") AND len(trim(url.catalog)) GT 0 AND REFind("^[A-Z]+:[A-Za-z]+:[A-Za-z0-9-]+$", trim(url.catalog)) GT 0>
 					<!--- initial request was for /guid/{guid} but user is not logged in, so send to login page and then back to the guid page after successful login --->
 					<cfset gtp = "/guid/#trim(url.catalog)#">

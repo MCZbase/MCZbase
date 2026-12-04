@@ -347,9 +347,19 @@ limitations under the License.
 </cffunction>
 
 
-<!--- given a list of provided fields and a list of required fields, check that all required
-  fields are present in the provided list, and if not, throw an exception where the message
-  includes a provided text string that identifies the exception.
+<!---
+ Given the columns of a bulkloader and the columns it requires, output a table of the columns, with
+ whether each is in the file, and throw an exception if a required column is not in the file.  The
+ table lists required columns that are missing first, then the columns in the file, and puts the
+ optional columns that are not in the file in a closed details element, so the columns that matter
+ are not buried in a long list.  Reads foundHeaders, colNameArray and size from the page that includes
+ this file.
+
+ @param fieldList the columns of the bulkloader, in the order they are to be listed.
+ @param requiredFieldList the columns that must be in the file.
+ @param NO_COLUMN_ERR text that starts the message of the exception thrown for missing required columns.
+ @param TABLE_NAME the bulkloader table, whose column comments are shown as the descriptions of the columns.
+ @throws an exception with a message starting with NO_COLUMN_ERR if any required column is missing.
 --->
 <cffunction name="checkRequiredFields" returntype="string" access="remote" returnformat="plain">
 	<cfargument name="fieldList" type="string" required="yes">
@@ -369,62 +379,122 @@ limitations under the License.
 				</cfif>
 			</cfif>
 		</cfloop>
-		<table class='table table-responsive small'>
-			<cfloop list="#fieldlist#" index="field" delimiters=",">
-				<cfset hint="">
-				<cfset comment = "">
-				<cfif isDefined("TABLE_NAME") AND len(TABLE_NAME) GT 0>
-					<cfquery name = "getComments"  datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#"  result="getComments_result">
-						SELECT comments 
-							from sys.all_col_comments
-						WHERE 
-							owner = 'MCZBASE'
-						AND
-							TABLE_NAME = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(TABLE_NAME)#" />
-						AND
-							column_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(field)#" />
-					</cfquery>
-					<cfif getComments.recordcount GT 0>
-						<cfset comment = getComments.comments>
-					</cfif>
-				</cfif>
-				<cfif listContains(requiredfieldlist,field,",")>
-					<cfset class="text-danger">
-					<cfset hint="aria-label='required'">
-				<cfelse>
-					<cfset class="text-dark">
-				</cfif>
-				<tr>
-					<td class="pl-xl-3">
-						<cfif arrayFindNoCase(colNameArray,field) GT 0>
-							<span class="text-success font-weight-bold">[&nbsp;Present&nbsp;in&nbsp;CSV&nbsp;]</span>
-						<cfelse>
-							<!--- Case 2. Check by identifying field in required field list --->
-							<cfif ListFindNoCase(requiredFieldList,field) GT 0>
-								<strong class="text-dark">[&nbsp;Required&nbsp;Column&nbsp;Not&nbsp;Found&nbsp;]</strong>
-								<cfif ListFind(missingRequiredFields,field) EQ 0>
-									<cfset missingRequiredFields = ListAppend(missingRequiredFields,field)>
-								</cfif>
-							<cfelse>
-								<span class="text-warning font-weight-bold">[&nbsp;Not&nbsp;Found&nbsp;]</span>
-							</cfif>
-						</cfif>
-					</td>
-					<td class="pl-xl-1">
-						<span class="#class# font-weight-lessbold pl-3" #hint#>#field#</span>
-					</td>
-					<td colspan="3" class="pl-xl-3">
-						<span class="text-secondary">#comment#</span>
-					</td>
-				</tr>
+		<!--- the descriptions of the columns are the comments on the bulkloader table, written by MCZbase staff with
+			html links to the controlled vocabularies, so they are output as written rather than encoded --->
+		<cfset var getComments = "">
+		<cfset var getComments_result = "">
+		<cfset var columnComments = StructNew()>
+		<cfif len(TABLE_NAME) GT 0>
+			<cfquery name="getComments" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getComments_result">
+				SELECT column_name, comments
+				FROM sys.all_col_comments
+				WHERE
+					owner = 'MCZBASE'
+					AND table_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(TABLE_NAME)#">
+			</cfquery>
+			<cfloop query="getComments">
+				<cfset columnComments[getComments.column_name] = getComments.comments>
 			</cfloop>
+		</cfif>
+		<!--- build the rows in three groups: required columns not in the file, columns in the file, optional columns not in the file --->
+		<cfset var field = "">
+		<cfset var comment = "">
+		<cfset var isRequired = false>
+		<cfset var fieldClass = "">
+		<cfset var requiredNote = "">
+		<cfset var rowHtml = "">
+		<cfset var missingRows = "">
+		<cfset var presentRows = "">
+		<cfset var absentOptionalRows = "">
+		<cfset var absentOptionalCount = 0>
+		<cfset var absentOptionalPlural = "">
+		<cfloop list="#fieldList#" index="field" delimiters=",">
+			<cfset comment = "">
+			<cfif StructKeyExists(columnComments, field)>
+				<cfset comment = columnComments[field]>
+			</cfif>
+			<cfset isRequired = false>
+			<cfif ListFindNoCase(requiredFieldList,field) GT 0>
+				<cfset isRequired = true>
+			</cfif>
+			<cfif isRequired>
+				<cfset fieldClass = "text-danger">
+				<cfset requiredNote = "<span class='sr-only'> (required)</span>">
+			<cfelse>
+				<cfset fieldClass = "text-dark">
+				<cfset requiredNote = "">
+			</cfif>
+			<cfif arrayFindNoCase(colNameArray,field) GT 0>
+				<cfsavecontent variable="rowHtml">
+					<tr>
+						<td class="pl-xl-3"><span class="text-success font-weight-bold">[&nbsp;Present&nbsp;in&nbsp;CSV&nbsp;]</span></td>
+						<th scope="row" class="pl-xl-1 font-weight-lessbold"><span class="#fieldClass# pl-3">#encodeForHtml(field)#</span>#requiredNote#</th>
+						<td class="pl-xl-3"><span class="text-secondary">#comment#</span></td>
+					</tr>
+				</cfsavecontent>
+				<cfset presentRows = presentRows & rowHtml>
+			<cfelseif isRequired>
+				<!--- Case 2. Check by identifying field in required field list --->
+				<cfif ListFind(missingRequiredFields,field) EQ 0>
+					<cfset missingRequiredFields = ListAppend(missingRequiredFields,field)>
+				</cfif>
+				<cfsavecontent variable="rowHtml">
+					<tr>
+						<td class="pl-xl-3"><strong class="text-danger">[&nbsp;Required&nbsp;Column&nbsp;Not&nbsp;Found&nbsp;]</strong></td>
+						<th scope="row" class="pl-xl-1 font-weight-lessbold"><span class="#fieldClass# pl-3">#encodeForHtml(field)#</span>#requiredNote#</th>
+						<td class="pl-xl-3"><span class="text-secondary">#comment#</span></td>
+					</tr>
+				</cfsavecontent>
+				<cfset missingRows = missingRows & rowHtml>
+			<cfelse>
+				<cfset absentOptionalCount = absentOptionalCount + 1>
+				<cfsavecontent variable="rowHtml">
+					<tr>
+						<th scope="row" class="pl-xl-1 font-weight-lessbold"><span class="#fieldClass# pl-3">#encodeForHtml(field)#</span></th>
+						<td class="pl-xl-3"><span class="text-secondary">#comment#</span></td>
+					</tr>
+				</cfsavecontent>
+				<cfset absentOptionalRows = absentOptionalRows & rowHtml>
+			</cfif>
+		</cfloop>
+		<table class="table table-responsive small">
+			<caption class="sr-only">Columns of the bulkloader in the file, and required columns not in the file</caption>
+			<thead>
+				<tr>
+					<th scope="col" class="pl-xl-3">Status</th>
+					<th scope="col" class="pl-xl-1"><span class="pl-3">Column</span></th>
+					<th scope="col" class="pl-xl-3">Description</th>
+				</tr>
+			</thead>
+			<tbody>
+				#missingRows#
+				#presentRows#
+			</tbody>
 		</table>
+		<cfif absentOptionalCount GT 0>
+			<cfif absentOptionalCount GT 1><cfset absentOptionalPlural = "s"></cfif>
+			<!--- the optional columns the file does not use are kept out of the way, but can be opened to see what else can be loaded --->
+			<details class="mb-3">
+				<summary>Show the #absentOptionalCount# optional column#absentOptionalPlural# not in the file</summary>
+				<table class="table table-responsive small">
+					<caption class="sr-only">Optional columns of the bulkloader not in the file</caption>
+					<thead>
+						<tr>
+							<th scope="col" class="pl-xl-1"><span class="pl-3">Column</span></th>
+							<th scope="col" class="pl-xl-3">Description</th>
+						</tr>
+					</thead>
+					<tbody>
+						#absentOptionalRows#
+					</tbody>
+				</table>
+			</details>
+		</cfif>
 		<cfset errorMessage = "">
 		<cfloop list="#missingRequiredFields#" index="missingField">
 			<cfset errorMessage = "#errorMessage#<li style='font-size: 1.1rem;'>#missingField#</li>">
 		</cfloop>
 		<cfif len(errorMessage) GT 0>
-			<h3 class="h3">Error Messages</h3>
 			<cfset errorMessage = "<h4 class='h4'>Required Columns not found:</h4><ul>#errorMessage#</ul>">
 			<cfif size EQ 1>
 				<!--- Likely a problem parsing the first line into column headers --->
@@ -443,25 +513,47 @@ limitations under the License.
 		<!--- Test for additional columns not in list, warn and ignore. --->
 		<cfset containsAdditional=false>
 		<cfset additionalCount = 0>
+		<!--- a STATUS column is expected in a file downloaded from a bulkloader's problems report and uploaded again, so
+			it is explained rather than listed with the headers that may be misspelled --->
+		<cfset containsStatus=false>
 		<cfloop list="#foundHeaders#" item="aField">
 			<cfif ListFindNoCase(fieldList,aField) EQ 0>
-				<cfset containsAdditional=true>
-				<cfset additionalCount = additionalCount+1>
+				<cfif ucase(trim(aField)) EQ "STATUS">
+					<cfset containsStatus=true>
+				<cfelse>
+					<cfset containsAdditional=true>
+					<cfset additionalCount = additionalCount+1>
+				</cfif>
 			</cfif>
 		</cfloop>
-		<cfif containsAdditional >
+		<cfif containsAdditional OR containsStatus>
 			<cfif additionalCount GT 1><cfset plural1="s"><cfelse><cfset plural1=""></cfif>
 			<cfif additionalCount GT 1><cfset plural1a="are"><cfelse><cfset plural1a="is"></cfif>
-			<cfif #fieldList# contains 'loan_number'><cfset message="Note:"><cfelse><cfset message="Warning:"></cfif>
-			<h3 class="h4">#Message# Found #additionalCount# additional column header#plural1# in the CSV that #plural1a# not in the list of expected headers above: </h3>
-			<!--- Identify additional columns that will be ignored --->
-			<ul class="pb-1 h4">
-				<cfloop list="#foundHeaders#" item="aField">
-					<cfif ListFindNoCase(fieldList,aField) EQ 0>
-						<li class="pb-1 text-dark">#aField#</1i>
-					</cfif>
-				</cfloop>
-			</ul>
+			<!--- the loan items bulkloader has long shown this as a note rather than a warning --->
+			<cfif #fieldList# contains 'loan_number'>
+				<cfset message="Note:">
+				<cfset alertClass="alert-info">
+			<cfelse>
+				<cfset message="Warning:">
+				<cfset alertClass="alert-warning">
+			</cfif>
+			<!--- a box at the size of the text around it, rather than a heading, as it is a message about the file, not a section of the page --->
+			<div class="alert #alertClass#">
+				<cfif containsStatus>
+					<p class="mb-1"><strong>#message#</strong> The file has a STATUS column. This is expected if you are reloading a file downloaded from the problems report of this bulkloader: the values under STATUS are ignored and every row is checked again. If you added a STATUS column yourself, its values will not be loaded.</p>
+				</cfif>
+				<cfif containsAdditional>
+					<p class="mb-1"><strong>#message#</strong> Found #additionalCount# additional column header#plural1# in the CSV that #plural1a# not in the list of expected headers:</p>
+					<!--- Identify additional columns that will be ignored --->
+					<ul class="mb-0">
+						<cfloop list="#foundHeaders#" item="aField">
+							<cfif ListFindNoCase(fieldList,aField) EQ 0 AND ucase(trim(aField)) NEQ "STATUS">
+								<li>#encodeForHtml(aField)#</li>
+							</cfif>
+						</cfloop>
+					</ul>
+				</cfif>
+			</div>
 			<!--- Do not throw an exception, additional columns to be ignored are not fatal. --->
 		</cfif>
 	</cfoutput>
@@ -490,7 +582,7 @@ limitations under the License.
 			<ul class="pb-1 h4">
 				<!--- Identify duplicate columns and fail if found --->
 				<cfloop list="#duplicateFields#" item="aField">
-					<li class="pb-1 text-dark">#aField#</1i>
+					<li class="pb-1 text-dark">#encodeForHtml(aField)#</li>
 				</cfloop>
 			</ul>
 			<!--- throw exception to gracefully abort processing. --->
@@ -531,6 +623,47 @@ limitations under the License.
 			</ul>
 		</div>
 	</cfoutput>
+</cffunction>
+
+<!--- reportCsvReadError describes, for the user, an error a bulkloader met reading an uploaded file that it has no
+	specific message for, and writes the full error to the MCZbase log.  The user is not shown the stack trace or
+	server paths, only the error's message and the time, by which the log entry can be found.
+
+	@param caught the cfcatch structure.
+	@param format the format chosen for the file, a value from getFormatSelectHTML.
+	@param characterSet the character set chosen for the file, a value from getCharsetSelectHTML.
+	@return html for the page, with user values encoded.
+	@see reportError in /shared/component/error_handler.cfc, which logs AJAX errors in the same form.
+--->
+<cffunction name="reportCsvReadError" returntype="string" access="public">
+	<cfargument name="caught" type="any" required="yes">
+	<cfargument name="format" type="string" required="yes">
+	<cfargument name="characterSet" type="string" required="yes">
+	<cfset var errorTime = DateTimeFormat(now(), "yyyy-mm-dd HH:nn:ss")>
+	<cfset var errorMessage = "">
+	<cfset var errorDetail = "">
+	<cfset var logUser = "">
+	<cfset var shownFormat = arguments.format>
+	<cfset var html = "">
+
+	<cfif isDefined("arguments.caught.message")><cfset errorMessage = arguments.caught.message></cfif>
+	<cfif isDefined("arguments.caught.detail")><cfset errorDetail = arguments.caught.detail></cfif>
+	<cfif isDefined("session.username")><cfset logUser = session.username></cfif>
+	<cfif shownFormat EQ "DEFAULT"><cfset shownFormat = "CSV: Default Comma Separated values"></cfif>
+	<!--- one line, as the log reader treats each line beginning with a quote as a new entry --->
+	<cflog file="MCZbase" type="error" text="Error reading an uploaded file on #cgi.script_name# for user [#logUser#] at #errorTime# (format #arguments.format#, character set #arguments.characterSet#): #REReplace(errorMessage & ' ' & errorDetail, '[\r\n]+', ' ', 'all')#">
+	<cfsavecontent variable="html">
+		<cfoutput>
+			<div class="alert alert-danger" role="alert">
+				<p class="mb-1">Unable to read the file. Check that it is saved as #encodeForHtml(shownFormat)#, that its first line is the column headers, and that its character set is #encodeForHtml(arguments.characterSet)#.</p>
+				<cfif len(errorMessage) GT 0>
+					<p class="mb-1">Error: #encodeForHtml(errorMessage)#</p>
+				</cfif>
+				<p class="mb-0">If this keeps happening, report it through <a href="/info/bugs.cfm">Feedback/Report Errors</a> and give the time, #errorTime#.</p>
+			</div>
+		</cfoutput>
+	</cfsavecontent>
+	<cfreturn html>
 </cffunction>
 
 </cfcomponent>

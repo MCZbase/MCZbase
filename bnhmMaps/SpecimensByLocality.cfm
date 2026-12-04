@@ -1,7 +1,10 @@
 Retrieving map data - please wait....
 <cfflush>
 <cfoutput>
-	<cfif not isDefined("result_id") OR len(result_id) EQ 0>
+	<!--- Linked to by GET from specimens/manageSpecimens.cfm. --->
+	<cfparam name="url.result_id" default="">
+	<cfset variables.result_id = url.result_id>
+	<cfif len(variables.result_id) EQ 0>
 		<cfthrow message= "Invalid call.  The parameter result_id must be specified for SpecimensByLocality.cfm">
 	</cfif>
 	<cfset dlPath = "#Application.webDirectory#/bnhmMaps/tabfiles/">
@@ -42,7 +45,7 @@ Retrieving map data - please wait....
 					</cfif> flatTable
 					JOIN user_search_table ON flatTable.collection_object_id = user_search_table.collection_object_id 
 		 		WHERE
-					user_search_table.result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					user_search_table.result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 			)
 	</cfquery>
 	<cfquery name="loc" dbtype="query">

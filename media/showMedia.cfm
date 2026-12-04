@@ -42,9 +42,10 @@ limitations under the License.
 		<cfthrow message="Media record with media_id=[#encodeForHtml(media_id)#] not found." type="MCZbase.MEDIA_NOT_FOUND" errorCode="9995">
 	</cfif>
 	<div class="container-fluid px-0 py-1">
-		<div class="row">
+		<!--- mx-0, as a row's -15px margins reach past a container without padding and scroll the page sideways --->
+		<div class="row mx-0">
 			<div class="col-10 mx-auto px-1 px-md-0 pb-4">
-				<main class="content">
+				<main class="content" id="content">
 					<div class="row mx-0">
 						<div class="col-12 px-0 border-bottom border-dark my-3">
 							<h1 class="h2 my-2 py-2 px-2"> Media Record 	

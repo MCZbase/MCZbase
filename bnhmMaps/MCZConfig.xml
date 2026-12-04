@@ -6,7 +6,7 @@
 		<mapkeyword keyword="specimens"/>
 		<header location="http://mczbase.mcz.harvard.edu/images/empty.gif"/>
 		<linkbackheader location="http://mczbase.mcz.harvard.edu/"/>
-		<footer location="http://mczbase.mcz.harvard.edu/bnhmMaps/BerkMapFooter.html"/>
+		<footer location="https://mczbase.mcz.harvard.edu/bnhmMaps/mapFooter.cfm"/>
 	</metadata>
 	<colors method="field" fieldname="darwin:collectioncode" label="Collection">
 		<color key="Mamm" red="255" green="0" blue="0" symbol="7" label="UAM Mammal Collection"/>
