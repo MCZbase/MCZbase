@@ -67,6 +67,29 @@ function showBulkloadMediaProgress(progressBarId, progressTextId, verb, processe
 	text.append(document.createTextNode(verb + " " + processed.toLocaleString() + " of " + total.toLocaleString() + " rows."));
 }
 
+/** showBulkloadMediaFailed replaces the busy indicator of a step that has stopped on a problem with a failed marker.
+ * @param progressBarId the id of a progress element.
+ * @param progressTextId the id of an output element for the progress as text.
+ * @param verb what is done to each row, e.g. "Read".
+ * @param result the result reporting the problem; its counts are shown if it has a total.
+ */
+function showBulkloadMediaFailed(progressBarId, progressTextId, verb, result) {
+	var text = $("#" + progressTextId);
+	if (result.total > 0) {
+		showBulkloadMediaProgress(progressBarId, progressTextId, verb, result.processed, result.total, false);
+	} else {
+		text.find("img").remove();
+		// the step stopped before reporting any progress
+		if ($.trim(text.text()) === "Starting...") {
+			text.empty();
+		}
+	}
+	var marker = $("<span>").addClass("text-danger font-weight-bold mr-1");
+	marker.append($("<i>").addClass("fas fa-times-circle mr-1").attr("aria-hidden", "true"));
+	marker.append(document.createTextNode("Failed."));
+	text.prepend(marker);
+}
+
 /** runBulkloadMediaBatches calls a batch method of bulkloadMedia.cfc again and again until it reports that it is
  * done or has met a problem; if a request fails, it offers a button to carry on, as the method continues from
  * where it stopped.
@@ -94,7 +117,9 @@ function runBulkloadMediaBatches(method, progressBarId, progressTextId, verb, on
 				if (result.status === "busy") {
 					busyRetries = busyRetries + 1;
 					if (busyRetries > BULKLOAD_MEDIA_BUSY_RETRY_LIMIT) {
-						onError({ status: "error", message: "Another batch of this bulkload has not finished. Reload the page to try again." });
+						var busyResult = { status: "error", processed: 0, total: 0, message: "Another batch of this bulkload has not finished. Reload the page to try again." };
+						showBulkloadMediaFailed(progressBarId, progressTextId, verb, busyResult);
+						onError(busyResult);
 					} else {
 						setTimeout(runNextBatch, BULKLOAD_MEDIA_BUSY_RETRY_MS);
 					}
@@ -113,6 +138,7 @@ function runBulkloadMediaBatches(method, progressBarId, progressTextId, verb, on
 				} else if (result.status === "done") {
 					onDone(result);
 				} else {
+					showBulkloadMediaFailed(progressBarId, progressTextId, verb, result);
 					onError(result);
 				}
 			},
