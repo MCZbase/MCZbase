@@ -285,7 +285,8 @@ limitations under the License.
 									<cfset deleteBlockers = listAppend(deleteBlockers, "it is an MCZ publication", ";")>
 								</cfif>
 								<cfif useCount GT 0>
-									<cfset deleteBlockers = listAppend(deleteBlockers, "it is used by #useCount# records, listed below", ";")>
+									<cfif useCount EQ 1><cfset citationWord = "citation"><cfelse><cfset citationWord = "citations"></cfif>
+									<cfset deleteBlockers = listAppend(deleteBlockers, "it is used by #useCount# #citationWord#", ";")>
 								</cfif>
 								<cfif getMediaCount.ct GT 0>
 									<cfset deleteBlockers = listAppend(deleteBlockers, "#getMediaCount.ct# media show it", ";")>
