@@ -69,7 +69,7 @@ other values for some methods.  busy means another batch for the same user is st
 
 <!--- getBulkloadConfig returns the fields of the bulkloader sheet, for the page.
 	@return struct with fieldlist, fieldTypes, requiredfieldlist, NUMBER_OF_LABEL_VALUE_PAIRS, NUMBER_OF_RELATIONSHIP_PAIRS,
-		DEFAULT_MEDIA_LICENSE_ID and DEFAULT_MASK_MEDIA.
+		DEFAULT_MEDIA_LICENSE_ID, DEFAULT_MASK_MEDIA, BATCH_SECONDS and LOAD_ROWS_PER_TRANSACTION.
 --->
 <cffunction name="getBulkloadConfig" access="public" returntype="struct">
 	<cfset var config = StructNew()>
@@ -80,6 +80,8 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset config["NUMBER_OF_RELATIONSHIP_PAIRS"] = variables.NUMBER_OF_RELATIONSHIP_PAIRS>
 	<cfset config["DEFAULT_MEDIA_LICENSE_ID"] = variables.DEFAULT_MEDIA_LICENSE_ID>
 	<cfset config["DEFAULT_MASK_MEDIA"] = variables.DEFAULT_MASK_MEDIA>
+	<cfset config["BATCH_SECONDS"] = variables.BATCH_SECONDS>
+	<cfset config["LOAD_ROWS_PER_TRANSACTION"] = variables.LOAD_ROWS_PER_TRANSACTION>
 	<cfreturn config>
 </cffunction>
 

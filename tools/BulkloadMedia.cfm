@@ -44,6 +44,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 <cfset requiredfieldlist = variables.bulkloadConfig.requiredfieldlist>
 <cfset DEFAULT_MEDIA_LICENSE_ID = variables.bulkloadConfig.DEFAULT_MEDIA_LICENSE_ID>
 <cfset DEFAULT_MASK_MEDIA = variables.bulkloadConfig.DEFAULT_MASK_MEDIA>
+<cfset BATCH_SECONDS = variables.bulkloadConfig.BATCH_SECONDS>
+<cfset LOAD_ROWS_PER_TRANSACTION = variables.bulkloadConfig.LOAD_ROWS_PER_TRANSACTION>
 <!--- At most this many rows are shown in the table of validation results --->
 <cfset VALIDATION_ROWS_SHOWN = 1000>
 <!--- Directories under specimen_images given in url.path must not climb out of it --->
@@ -560,7 +562,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						#variables.bulkloadMediaComponent.headerWarningHtml(variables.foundHeaders, "mt-3")#
 						<label for="stagingProgressBar" class="data-entry-label">Rows read from the CSV file</label>
 						<progress id="stagingProgressBar" class="w-100" max="#max(totalRows,1)#" value="0"></progress>
-						<output id="stagingProgressText" class="d-block"><img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
+						<output id="stagingProgressText" class="d-block">Working: <img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
 						<div id="stagingResult" class="mt-3"></div>
 					</div>
 				</div>
@@ -663,10 +665,10 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 		<cfoutput>
 			<section class="mb-4" aria-labelledby="validateHeading">
 				<h3 class="h5" id="validateHeading">Checking the rows in the bulkloader table</h3>
-				<p>The rows are checked in batches; for a large file this may take a while. Keep this page open until the results are shown.</p>
+				<p>The rows are checked in batches of about #BATCH_SECONDS# seconds of work each, so the count below moves in steps, with pauses while slow links are checked; for a large file this may take a while. Keep this page open until the results are shown.</p>
 				<label for="validateProgressBar" class="data-entry-label">Rows checked</label>
 				<progress id="validateProgressBar" class="w-100" max="1" value="0"></progress>
-				<output id="validateProgressText" class="d-block"><img src="/shared/images/indicator.gif" alt="" class="mr-1">Running the checks that apply to all rows...</output>
+				<output id="validateProgressText" class="d-block">Working: <img src="/shared/images/indicator.gif" alt="" class="mr-1">Running the checks that apply to all rows...</output>
 				<div id="validateResult" class="mt-3"></div>
 			</section>
 			<script>
@@ -854,10 +856,10 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 		<cfoutput>
 			<section class="mb-4" aria-labelledby="loadHeading">
 				<h3 class="h5" id="loadHeading">Loading media records</h3>
-				<p>Rows are loaded in batches and removed from the bulkloader table as they are loaded. Keep this page open until loading finishes; if it is interrupted, open this step again to load the rows that remain.</p>
+				<p>Rows are loaded in batches of about #BATCH_SECONDS# seconds of work each, #LOAD_ROWS_PER_TRANSACTION# rows to a database transaction, and removed from the bulkloader table as they are loaded. Keep this page open until loading finishes; if it is interrupted, open this step again to load the rows that remain.</p>
 				<label for="loadProgressBar" class="data-entry-label">Rows loaded</label>
 				<progress id="loadProgressBar" class="w-100" max="1" value="0"></progress>
-				<output id="loadProgressText" class="d-block"><img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
+				<output id="loadProgressText" class="d-block">Working: <img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
 				<div id="loadResult" class="mt-3"></div>
 				<ul id="loadedList" class="list-unstyled mt-2"></ul>
 			</section>

@@ -62,9 +62,27 @@ function showBulkloadMediaProgress(progressBarId, progressTextId, verb, processe
 	bar.val(processed);
 	text.empty();
 	if (running) {
+		// said in words as well as by the spinner, as the count can sit still for a while between batches
+		text.append(document.createTextNode("Working: "));
 		text.append($("<img>").attr({ src: "/shared/images/indicator.gif", alt: "" }).addClass("mr-1"));
+		text.append(document.createTextNode(verb.toLowerCase() + " " + processed.toLocaleString() + " of " + total.toLocaleString() + " rows."));
+	} else {
+		text.append(document.createTextNode(verb + " " + processed.toLocaleString() + " of " + total.toLocaleString() + " rows."));
 	}
-	text.append(document.createTextNode(verb + " " + processed.toLocaleString() + " of " + total.toLocaleString() + " rows."));
+}
+
+/** stopBulkloadMediaWorking takes the "Working:" prefix and the busy indicator off a step's progress text, keeping
+ * the count, or clearing a placeholder such as "Starting..." shown before any progress was reported.
+ * @param progressTextId the id of an output element for the progress as text.
+ */
+function stopBulkloadMediaWorking(progressTextId) {
+	var text = $("#" + progressTextId);
+	text.find("img").remove();
+	var remaining = $.trim(text.text().replace(/^\s*Working:\s*/, ""));
+	text.empty();
+	if (remaining !== "Starting..." && remaining.indexOf("Running the checks") !== 0) {
+		text.text(remaining.charAt(0).toUpperCase() + remaining.slice(1));
+	}
 }
 
 /** showBulkloadMediaFailed replaces the busy indicator of a step that has stopped on a problem with a failed marker.
@@ -78,11 +96,7 @@ function showBulkloadMediaFailed(progressBarId, progressTextId, verb, result) {
 	if (result.total > 0) {
 		showBulkloadMediaProgress(progressBarId, progressTextId, verb, result.processed, result.total, false);
 	} else {
-		text.find("img").remove();
-		// the step stopped before reporting any progress
-		if ($.trim(text.text()) === "Starting...") {
-			text.empty();
-		}
+		stopBulkloadMediaWorking(progressTextId);
 	}
 	var marker = $("<span>").addClass("text-danger font-weight-bold");
 	marker.append($("<i>").addClass("fas fa-times-circle mr-1").attr("aria-hidden", "true"));
@@ -151,7 +165,7 @@ function runBulkloadMediaBatches(method, progressBarId, progressTextId, verb, on
 					continueButton.remove();
 					runNextBatch();
 				});
-				text.find("img").remove();
+				stopBulkloadMediaWorking(progressTextId);
 				text.append(document.createTextNode(" Stopped by an error; the work done so far is kept."));
 				text.append(continueButton);
 				handleFail(jqXHR, textStatus, error, "running a batch of the media bulkloader");
