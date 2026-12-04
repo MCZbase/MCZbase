@@ -863,7 +863,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 		<cfoutput>
 			<section class="mb-4" aria-labelledby="loadHeading">
 				<h3 class="h5" id="loadHeading">Loading media records</h3>
-				<p>Rows are loaded in batches of about #BATCH_SECONDS# seconds of work each, #LOAD_ROWS_PER_TRANSACTION# rows to a database transaction, and removed from the bulkloader table as they are loaded. Keep this page open until loading finishes; if it is interrupted, open this step again to load the rows that remain.</p>
+				<p>Rows are loaded in batches of about #BATCH_SECONDS# seconds each, saved #LOAD_ROWS_PER_TRANSACTION# rows at a time, and removed from the bulkloader table as they are saved. Keep this page open until loading finishes; if it is interrupted, open this step again to load the rows that remain.</p>
 				<label for="loadProgressBar" class="data-entry-label">Rows loaded</label>
 				<progress id="loadProgressBar" class="w-100" max="1" value="0"></progress>
 				<output id="loadProgressText" class="d-block">Working: <img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
