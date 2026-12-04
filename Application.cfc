@@ -402,12 +402,8 @@ limitations under the License.
 			<cfset Application.DownloadPath = "/var/www/html/arctos/download/" />
 			<cfset Application.bugReportEmail = "bhaley@oeb.harvard.edu" />
 			<cfset Application.technicalEmail = "bhaley@oeb.harvard.edu" />
-			<cfset Application.mapHeaderUrl = "#Application.serverRootUrl#/images/nada.gif" />
-			<!--- The BerkeleyMapper header links to MCZbase, so is shown only on MCZbase's own servers. --->
-			<cfif serverName contains "mczbase">
-				<cfset Application.mapHeaderUrl = "#Application.serverRootUrl#/bnhmMaps/_bmHeader.html" />
-			</cfif>
-			<cfset Application.mapFooterUrl = "#Application.serverRootUrl#/bnhmMaps/BerkMapFooter.html" />
+			<cfset Application.mapHeaderUrl = "#Application.serverRootUrl#/bnhmMaps/mapHeader.cfm" />
+			<cfset Application.mapFooterUrl = "#Application.serverRootUrl#/bnhmMaps/mapFooter.cfm" />
 			<cfset Application.genBankPrid = "" />
 			<cfset Application.genBankUsername="" />
 			<cfset Application.convertPath = "/usr/bin/convert" />
