@@ -822,7 +822,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 							</td>
 							<td>
 								<cfif len(problemData.warning) GT 0>
-									<span class="badge badge-warning mr-1">Warning</span>#encodeForHtml(problemData.warning)#
+									<span class="badge badge-warning">Warning</span> #encodeForHtml(problemData.warning)#
 								</cfif>
 							</td>
 							<!--- a link the bulkloader could not check is made followable, for the user to try in a browser --->
