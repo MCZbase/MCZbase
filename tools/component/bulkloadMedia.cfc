@@ -1658,8 +1658,9 @@ other values for some methods.  busy means another batch for the same user is st
 		</cfif>
 	</cfloop>
 
-	<!--- labels from the required columns, from the checks (height, width and hash), then from the sheet --->
-	<cfset ArrayAppend(labels, {label="Subject", value=arguments.rows.subject[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
+	<!--- labels from the required columns, from the checks (height, width and hash), then from the sheet; names must match
+		ctmedia_label exactly, as media_labels has no foreign key to it and the media search matches them exactly --->
+	<cfset ArrayAppend(labels, {label="subject", value=arguments.rows.subject[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
 	<cfset ArrayAppend(labels, {label="description", value=arguments.rows.description[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
 	<cfset ArrayAppend(labels, {label="made date", value=arguments.rows.made_date[rowIndex], cfsqltype="CF_SQL_DATE"})>
 	<!--- the height and width labels of the sheet were checked into the height and width columns --->
@@ -1670,7 +1671,7 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfset ArrayAppend(labels, {label="width", value=arguments.rows.width[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
 	</cfif>
 	<cfif len(arguments.rows.md5hash[rowIndex]) GT 0>
-		<cfset ArrayAppend(labels, {label="MD5HASH", value=arguments.rows.md5hash[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
+		<cfset ArrayAppend(labels, {label="md5hash", value=arguments.rows.md5hash[rowIndex], cfsqltype="CF_SQL_VARCHAR"})>
 	</cfif>
 	<cfloop from="1" to="#variables.NUMBER_OF_LABEL_VALUE_PAIRS#" index="kvpNum">
 		<cfset mediaLabel = trim(arguments.rows["media_label_#kvpNum#"][rowIndex])>
