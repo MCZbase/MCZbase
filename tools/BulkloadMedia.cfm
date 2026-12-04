@@ -58,7 +58,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 	<cfset separator = "">
 	<cfquery name="getProblemData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getProblemData_result">
 		SELECT 
-			REGEXP_REPLACE( status, '\s*</?\w+((\s+\w+(\s*=\s*(".*?"|''.*?''|[^''">\s]+))?)+\s*|\s*)/?>\s*', NULL, 1, 0, 'im') AS STATUS, 
+			TRIM(REGEXP_REPLACE(REGEXP_REPLACE( status, '</?\w+((\s+\w+(\s*=\s*(".*?"|''.*?''|[^''">\s]+))?)+\s*|\s*)/?>', NULL, 1, 0, 'im'), ' {2,}', ' ')) AS STATUS, 
 			MEDIA_URI,MIME_TYPE,MEDIA_TYPE,PREVIEW_URI,SUBJECT,MADE_DATE,DESCRIPTION,MEDIA_LICENSE_ID,MASK_MEDIA,
 			<!--- each pair ends with a comma, as the label columns follow; without it Oracle reads the next column as an alias --->
 			<cfloop from="1" to="#NUMBER_OF_RELATIONSHIP_PAIRS#" index="rpi">

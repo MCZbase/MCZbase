@@ -25,7 +25,7 @@ limitations under the License.
 <cfif isDefined("variables.action") AND variables.action is "dumpProblems">
 	<cfquery name="getProblemData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT 
-			REGEXP_REPLACE( status, '\s*</?\w+((\s+\w+(\s*=\s*(".*?"|''.*?''|[^''">\s]+))?)+\s*|\s*)/?>\s*', NULL, 1, 0, 'im') AS STATUS, 
+			TRIM(REGEXP_REPLACE(REGEXP_REPLACE( status, '</?\w+((\s+\w+(\s*=\s*(".*?"|''.*?''|[^''">\s]+))?)+\s*|\s*)/?>', NULL, 1, 0, 'im'), ' {2,}', ' ')) AS STATUS, 
 			spec_locality, locality_id,verbatim_date,verbatim_locality,coll_event_remarks,valid_distribution_fg,collecting_source,collecting_method,habitat_desc,
 			date_determined_by_agent, date_determined_by_agent_id, fish_field_number,
 			began_date,ended_date,collecting_time,verbatimcoordinates,verbatimlatitude,verbatimlongitude,verbatimcoordinatesystem,
