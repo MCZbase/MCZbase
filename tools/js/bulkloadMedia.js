@@ -84,9 +84,11 @@ function showBulkloadMediaFailed(progressBarId, progressTextId, verb, result) {
 			text.empty();
 		}
 	}
-	var marker = $("<span>").addClass("text-danger font-weight-bold mr-1");
+	var marker = $("<span>").addClass("text-danger font-weight-bold");
 	marker.append($("<i>").addClass("fas fa-times-circle mr-1").attr("aria-hidden", "true"));
 	marker.append(document.createTextNode("Failed."));
+	// a real space, not a margin, so the words stay apart when read aloud or copied
+	text.prepend(document.createTextNode(" "));
 	text.prepend(marker);
 }
 

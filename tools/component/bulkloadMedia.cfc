@@ -357,6 +357,8 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var cellValue = "">
 	<cfset var columnsCountInRow = 0>
 	<cfset var errorSummary = "">
+	<cfset var tooLong = "">
+	<cfset var oracleErrors = "">
 	<cfset var moreRows = false>
 	<cfset var col = 0>
 	<cfset var i = 0>
@@ -462,7 +464,21 @@ other values for some methods.  busy means another batch for the same user is st
 				<cfelseif cfcatch.message CONTAINS "CFSQLTYPE CF_SQL_DECIMAL">
 					<cfset errorSummary = "MASK_MEDIA must be a number or blank and MEDIA_LICENSE_ID must be a number. ">
 				</cfif>
-				<cfset result = rowErrorResponse(state, rowNumber, cellValues, "Error inserting data from row #rowNumber#. #errorSummary##cfcatch.message#")>
+				<!--- a database error's message is only "Error Executing Database Query."; the cause is in the detail --->
+				<cfset tooLong = REFind('ORA-12899: value too large for column "[^"]*"\."[^"]*"\."([^"]+)" \(actual: ([0-9]+), maximum: ([0-9]+)\)', cfcatch.detail, 1, true)>
+				<cfif tooLong.pos[1] GT 0>
+					<cfset errorSummary = "#mid(cfcatch.detail, tooLong.pos[2], tooLong.len[2])# is too long: #mid(cfcatch.detail, tooLong.pos[3], tooLong.len[3])# characters, at most #mid(cfcatch.detail, tooLong.pos[4], tooLong.len[4])# are allowed. ">
+				<cfelse>
+					<cfset oracleErrors = REMatch("ORA-[0-9]+:[^\r\n]*", cfcatch.detail)>
+					<cfif ArrayLen(oracleErrors) GT 0>
+						<cfset errorSummary = errorSummary & oracleErrors[1] & " ">
+					</cfif>
+				</cfif>
+				<cfif tooLong.pos[1] GT 0>
+					<cfset result = rowErrorResponse(state, rowNumber, cellValues, "Error inserting data from row #rowNumber#. #errorSummary#")>
+				<cfelse>
+					<cfset result = rowErrorResponse(state, rowNumber, cellValues, "Error inserting data from row #rowNumber#. #errorSummary##cfcatch.message#")>
+				</cfif>
 				<cfbreak>
 			</cfcatch>
 			</cftry>
