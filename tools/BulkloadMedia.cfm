@@ -519,12 +519,14 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				<cfset variables.size=""><!--- populated by loadCsvFile --->
 				<cfset iterator = loadCsvFile(FileToUpload=variables.fileToUpload,format=variables.format,characterSet=variables.characterSet)>
 
-				<!--- on wide screens the columns found are on the left and the reading progress, with any warning about
-					the headers, on the right beside them, where it is seen without scrolling past the table; stacked on
-					narrow screens --->
+				<!--- DELIBERATE LAYOUT, DO NOT CHANGE: the progress and outcome of reading the rows MUST sit below the list of
+					columns in the file, never beside it (e.g. in a second column) or above it.  Users have to scroll through the
+					whole column mapping to reach the result, which makes them look at whether the columns they expected were
+					found and matched.  A layout that shows the result without scrolling invites skipping that check.
+					The same layout is used in all of the bulkloaders. --->
 				<div class="row">
-					<div class="col-12 col-lg-7 mt-4 mb-2">
-						<!--- while the left panel is open, an error in the header checks is shown in the right panel, see cfcatch --->
+					<div class="col-12 mt-4 mb-4">
+						<!--- while the column list is open, an error in the header checks is shown below it, see cfcatch --->
 						<cfset columnPanelOpen = true>
 						<cfset columnPlural = "s">
 						<cfif size EQ 1>
@@ -537,8 +539,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<!--- check for required fields in header line, list all fields, throw exception and fail if any required fields are missing --->
 						<cfset reqFieldsResponse = checkRequiredFields(fieldList=fieldList,requiredFieldList=requiredFieldList,NO_COLUMN_ERR=NO_COLUMN_ERR,TABLE_NAME=TABLE_NAME)>
 
-						<!--- additional columns are not checked with checkAdditionalFields in csv.cfc here: headerWarningHtml, at the
-							top of the right panel, names them together with the missing half of any pair, and says what to do --->
+						<!--- additional columns are not checked with checkAdditionalFields in csv.cfc here: headerWarningHtml, below
+							the column list, names them together with the missing half of any pair, and says what to do --->
 
 						<!--- Identify duplicate columns and fail if found --->
 						<cfset dupFieldsResponse = checkDuplicateFields(foundHeaders=variables.foundHeaders,DUP_COLUMN_ERR=DUP_COLUMN_ERR)>
@@ -554,9 +556,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 						<cfset fileCopy(variables.fileToUpload, stagingFile)>
 						<cfset session.bulkloadMedia = variables.bulkloadMediaComponent.newBulkloadState(stagingFile, variables.format, variables.characterSet, variables.foundHeaders, variables.size, totalRows)>
 						<cfset columnPanelOpen = false>
-					</div>
-					<div class="col-12 col-lg-5 mt-lg-4 mb-4">
-						#variables.bulkloadMediaComponent.headerWarningHtml(variables.foundHeaders)#
+						<!--- below the column list on purpose, see the comment above --->
+						#variables.bulkloadMediaComponent.headerWarningHtml(variables.foundHeaders, "mt-3")#
 						<label for="stagingProgressBar" class="data-entry-label">Rows read from the CSV file</label>
 						<progress id="stagingProgressBar" class="w-100" max="#max(totalRows,1)#" value="0"></progress>
 						<output id="stagingProgressText" class="d-block"><img src="/shared/images/indicator.gif" alt="" class="mr-1">Starting...</output>
@@ -570,10 +571,9 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				</script>
 			<cfcatch>
 				<cfif columnPanelOpen>
-					<!--- the table of columns is open in the left panel: close it and give the error the right panel,
-						beside the table, as the reading progress would have; the matching tags close after the messages --->
-					</div>
-					<section class="col-12 col-lg-5 mt-lg-4 mb-4" aria-labelledby="readErrorHeading">
+					<!--- the column list is open: the error goes below it, where the reading progress would have been (see
+						the layout comment above); the matching tags close after the messages --->
+					<section class="mt-3" aria-labelledby="readErrorHeading">
 				</cfif>
 				<h3 class="h5" id="readErrorHeading">
 					Failed to read the CSV file.  Fix the errors in the file and <a href="/tools/BulkloadMedia.cfm">reload</a>.
@@ -637,6 +637,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					<!--- a misspelled header may be the cause of a missing required column --->
 					#variables.bulkloadMediaComponent.headerWarningHtml(variables.foundHeaders, "mt-3")#
 					</section>
+					</div>
 					</div>
 				</cfif>
 			</cfcatch>
