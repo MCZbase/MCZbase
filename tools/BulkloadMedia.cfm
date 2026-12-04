@@ -702,10 +702,8 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 			<cfif isDefined("session.bulkloadMedia") AND session.bulkloadMedia.validationComplete>
 				<cfset validationComplete = true>
 			</cfif>
-			<!--- a misspelled header's values are ignored, so its rows fail for a missing value; say which header to fix --->
-			<cfif isDefined("session.bulkloadMedia") AND structKeyExists(session.bulkloadMedia, "foundHeaders")>
-				#variables.bulkloadMediaComponent.headerWarningHtml(session.bulkloadMedia.foundHeaders, "mt-3")#
-			</cfif>
+			<!--- this step shows only its own findings: warnings about the file's headers belong to the first step, and
+				are not repeated here --->
 			<h3 class="mt-3 h4">
 				<cfif NOT validationComplete>
 					The rows have not all been checked since they were uploaded. <a href="/tools/BulkloadMedia.cfm?action=validate">Validate them</a>, or <a href="/tools/BulkloadMedia.cfm" class="text-danger">start again</a>.
