@@ -69,6 +69,14 @@ other values for some methods.  busy means another batch for the same user is st
 <cfset variables.LINK_CHECK_TIMEOUT_SECONDS = 5>
 <!--- cfhttp reports a request that got no answer in time as 408 --->
 <cfset variables.TIMED_OUT_LINK_STATUS_CODE = "408">
+<!--- a site answering 429 is limiting how often it is asked (e.g. a firewall's rate limit): later link checks to that
+	host wait first, starting at LINK_CHECK_FIRST_WAIT_MS and doubling, or as long as the site's Retry-After asks, up to
+	LINK_CHECK_MAX_WAIT_MS, and the refused row is asked once more after the wait; each answered request shortens the wait by a
+	tenth, until below LINK_CHECK_MIN_WAIT_MS it is dropped --->
+<cfset variables.RATE_LIMITED_LINK_STATUS_CODE = "429">
+<cfset variables.LINK_CHECK_FIRST_WAIT_MS = 1000>
+<cfset variables.LINK_CHECK_MAX_WAIT_MS = 10000>
+<cfset variables.LINK_CHECK_MIN_WAIT_MS = 100>
 <!--- start of the warning for a link a site refused to let the bulkloader check; the page links MEDIA_URI in these rows --->
 <cfset variables.UNCHECKED_LINK_WARNING = "MEDIA_URI could not be checked">
 <!--- start of the warning for an image on this server whose height and width could not be read --->
@@ -244,6 +252,8 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset state.lastValidatedKey = 0>
 	<cfset state.validated = 0>
 	<cfset state.validationComplete = false>
+	<!--- milliseconds to wait before each link check, by host, for hosts that have answered 429 --->
+	<cfset state.linkHostWaits = StructNew()>
 	<cfset state.loaded = 0>
 	<cfreturn state>
 </cffunction>
@@ -612,6 +622,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset state.lastValidatedKey = 0>
 	<cfset state.validated = 0>
 	<cfset state.validationComplete = false>
+	<cfset state.linkHostWaits = StructNew()>
 
 	<!--- start from no messages, so checking again does not repeat them --->
 	<cfquery name="clearStatus" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="clearStatus_result">
@@ -808,6 +819,11 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset state = session.bulkloadMedia>
 	<cfset lookups.primaryKeys = StructNew()>
 	<cfset lookups.tableNames = StructNew()>
+	<cfif NOT structKeyExists(state, "linkHostWaits")>
+		<cfset state.linkHostWaits = StructNew()>
+	</cfif>
+	<!--- the same struct as in the session, so a wait found in one batch is kept for the next --->
+	<cfset lookups.linkHostWaits = state.linkHostWaits>
 
 	<cfloop condition="moreRows AND getTickCount() - startTick LT variables.BATCH_SECONDS * 1000">
 		<cfquery name="getRows" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getRows_result">
@@ -1020,6 +1036,10 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var localPath = localFilePath(mediaUri)>
 	<cfset var localFileFound = false>
 	<cfset var headResult = "">
+	<cfset var linkHost = "">
+	<cfset var linkAttempt = 0>
+	<cfset var retryAfter = "">
+	<cfset var hostWait = 0>
 	<cfset var statusNumber = "">
 	<cfset var formattedDate = "">
 	<cfset var relationship = "">
@@ -1048,11 +1068,46 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfset localFileFound = true>
 	</cfif>
 	<cfif len(mediaUri) GT 0 AND NOT localFileFound>
-		<!--- redirects are followed, and the status of the page they end at is used --->
-		<cfhttp url="#mediaUri#" method="HEAD" timeout="#variables.LINK_CHECK_TIMEOUT_SECONDS#" throwonerror="false" redirect="yes" result="headResult">
-		<!--- e.g. "200 OK", "403 Forbidden"; not a number when there was no response (host not found, connection
-			failed, timed out) --->
-		<cfset statusNumber = listFirst(trim(headResult.statusCode), " ")>
+		<cftry>
+			<cfset linkHost = lcase(createObject("java", "java.net.URI").init(JavaCast("string", mediaUri)).getHost())>
+		<cfcatch>
+			<cfset linkHost = "">
+		</cfcatch>
+		</cftry>
+		<cfloop from="1" to="2" index="linkAttempt">
+			<cfif len(linkHost) GT 0 AND structKeyExists(arguments.lookups.linkHostWaits, linkHost)>
+				<cfset sleep(arguments.lookups.linkHostWaits[linkHost])>
+			</cfif>
+			<!--- redirects are followed, and the status of the page they end at is used --->
+			<cfhttp url="#mediaUri#" method="HEAD" timeout="#variables.LINK_CHECK_TIMEOUT_SECONDS#" throwonerror="false" redirect="yes" result="headResult">
+			<!--- e.g. "200 OK", "403 Forbidden"; not a number when there was no response (host not found, connection
+				failed, timed out) --->
+			<cfset statusNumber = listFirst(trim(headResult.statusCode), " ")>
+			<cfif statusNumber NEQ variables.RATE_LIMITED_LINK_STATUS_CODE OR len(linkHost) EQ 0>
+				<cfbreak>
+			</cfif>
+			<!--- asked too often: wait longer before every later request to this host --->
+			<cfset hostWait = variables.LINK_CHECK_FIRST_WAIT_MS>
+			<cfif structKeyExists(arguments.lookups.linkHostWaits, linkHost)>
+				<cfset hostWait = arguments.lookups.linkHostWaits[linkHost] * 2>
+			</cfif>
+			<cfif isStruct(headResult.responseHeader) AND structKeyExists(headResult.responseHeader, "Retry-After")>
+				<cfset retryAfter = trim(headResult.responseHeader["Retry-After"])>
+				<cfif REFind("^[0-9]+$", retryAfter) AND retryAfter * 1000 GT hostWait>
+					<cfset hostWait = retryAfter * 1000>
+				</cfif>
+			</cfif>
+			<cfset arguments.lookups.linkHostWaits[linkHost] = Min(hostWait, variables.LINK_CHECK_MAX_WAIT_MS)>
+		</cfloop>
+		<!--- answered: ease the wait off, so it settles near the rate the site allows rather than staying at its longest --->
+		<cfif statusNumber NEQ variables.RATE_LIMITED_LINK_STATUS_CODE AND len(linkHost) GT 0 AND structKeyExists(arguments.lookups.linkHostWaits, linkHost)>
+			<cfset hostWait = Int(arguments.lookups.linkHostWaits[linkHost] * 0.9)>
+			<cfif hostWait LT variables.LINK_CHECK_MIN_WAIT_MS>
+				<cfset structDelete(arguments.lookups.linkHostWaits, linkHost)>
+			<cfelse>
+				<cfset arguments.lookups.linkHostWaits[linkHost] = hostWait>
+			</cfif>
+		</cfif>
 		<cfif NOT isNumeric(statusNumber)>
 			<cfset ArrayAppend(check.messages, variables.BAD_LINK_MESSAGE)>
 		<cfelseif statusNumber EQ variables.TIMED_OUT_LINK_STATUS_CODE>
