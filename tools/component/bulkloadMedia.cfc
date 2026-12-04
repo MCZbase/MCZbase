@@ -85,8 +85,9 @@ other values for some methods.  busy means another batch for the same user is st
 	the other half of a relationship or label pair of which the file has only one half.  Required columns missing
 	from the file are refused earlier, by checkRequiredFields in csv.cfc.
 	@param foundHeaders comma separated list of the headers in the file.
-	@return struct with unrecognized (array of the file's headers that are not bulkloader columns) and missing
-		(array of the bulkloader columns missing from a pair the file has half of).
+	@return struct with unrecognized (array of the file's headers that are not bulkloader columns, other than
+		STATUS), missing (array of the bulkloader columns missing from a pair the file has half of), and
+		hasStatus (true if the file has the STATUS column of a problems file downloaded from the validation step).
 --->
 <cffunction name="headerProblems" access="public" returntype="struct">
 	<cfargument name="foundHeaders" type="string" required="yes">
@@ -100,11 +101,15 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var i = 0>
 	<cfset problems["unrecognized"] = ArrayNew(1)>
 	<cfset problems["missing"] = ArrayNew(1)>
+	<cfset problems["hasStatus"] = false>
 	<cfloop list="#arguments.foundHeaders#" index="header">
 		<cfset header = ucase(trim(header))>
 		<cfif len(header) GT 0>
 			<cfset ArrayAppend(found, header)>
-			<cfif ListFindNoCase(variables.fieldlist, header) EQ 0>
+			<cfif header EQ "STATUS">
+				<!--- the first column of the problems download, see action=dumpProblems in BulkloadMedia.cfm --->
+				<cfset problems.hasStatus = true>
+			<cfelseif ListFindNoCase(variables.fieldlist, header) EQ 0>
 				<cfset ArrayAppend(problems.unrecognized, header)>
 			</cfif>
 		</cfif>
@@ -128,7 +133,8 @@ other values for some methods.  busy means another batch for the same user is st
 </cffunction>
 
 <!--- headerWarningHtml builds the message asking the user to fix the column headers found by headerProblems,
-	shown beside the column table when the file is read and again above the validation results.
+	shown below the column table when the file is read.  A STATUS column is explained as expected in a reloaded
+	problems download rather than listed with the headers that may be misspelled.
 	@param foundHeaders comma separated list of the headers in the file.
 	@param extraClass classes to add to the message box, e.g. for its margins.
 	@return html of a warning box, or an empty string if no header needs fixing.
@@ -142,7 +148,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var headerPlural = "s">
 	<cfset var headerVerb = "are">
 	<cfset var unrecognizedHeader = "">
-	<cfif unrecognizedCount EQ 0 AND ArrayLen(problems.missing) EQ 0>
+	<cfif unrecognizedCount EQ 0 AND ArrayLen(problems.missing) EQ 0 AND NOT problems.hasStatus>
 		<cfreturn "">
 	</cfif>
 	<cfif unrecognizedCount EQ 1>
@@ -152,26 +158,32 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfsavecontent variable="warningHtml">
 		<cfoutput>
 			<div class="alert alert-warning #encodeForHtmlAttribute(arguments.extraClass)#" role="alert">
-				<!--- the short list of the additional headers first, as it is quick to take in, then what to do about them --->
-				<cfif unrecognizedCount GT 0>
-					<p class="mb-1"><strong>Warning:</strong> Found #unrecognizedCount# additional column header#headerPlural# in the CSV that #headerVerb# not in the list of expected headers:</p>
-					<ul class="mb-2">
-						<cfloop array="#problems.unrecognized#" index="unrecognizedHeader">
-							<li>#encodeForHtml(unrecognizedHeader)#</li>
-						</cfloop>
-					</ul>
+				<cfif problems.hasStatus>
+					<p class="mb-2"><strong>Warning:</strong> The file has a STATUS column. This is expected if you are reloading a file downloaded from the validation step: the values under STATUS are ignored and every row is checked again. If you added a STATUS column yourself, its values will not be loaded.</p>
 				</cfif>
-				<p class="font-weight-bold mb-1">Check the column headers of your file.</p>
-				<ul class="mb-1">
+				<!--- with only the STATUS column there is nothing for the user to fix --->
+				<cfif unrecognizedCount GT 0 OR ArrayLen(problems.missing) GT 0>
+					<!--- the short list of the additional headers first, as it is quick to take in, then what to do about them --->
 					<cfif unrecognizedCount GT 0>
-						<li>The values under the header#headerPlural# above were ignored. If one of these is a misspelling of a column in the template, correct it.</li>
+						<p class="mb-1"><strong>Warning:</strong> Found #unrecognizedCount# additional column header#headerPlural# in the CSV that #headerVerb# not in the list of expected headers:</p>
+						<ul class="mb-2">
+							<cfloop array="#problems.unrecognized#" index="unrecognizedHeader">
+								<li>#encodeForHtml(unrecognizedHeader)#</li>
+							</cfloop>
+						</ul>
 					</cfif>
-					<cfif ArrayLen(problems.missing) GT 0>
-						<li>Missing: #encodeForHtml(ArrayToList(problems.missing, ", "))#. The file has the other column of each pair; add the missing column, or correct the spelling of the header meant for it.</li>
-					</cfif>
-				</ul>
-				<!--- bold, not larger: it is what the user is to do, but text size on the page is kept for headings --->
-				<p class="mb-0 font-weight-bold">Fix the headers and <a href="/tools/BulkloadMedia.cfm">upload the file again</a>; otherwise those values will not be loaded.</p>
+					<p class="font-weight-bold mb-1">Check the column headers of your file.</p>
+					<ul class="mb-1">
+						<cfif unrecognizedCount GT 0>
+							<li>The values under the header#headerPlural# above were ignored. If one of these is a misspelling of a column in the template, correct it.</li>
+						</cfif>
+						<cfif ArrayLen(problems.missing) GT 0>
+							<li>Missing: #encodeForHtml(ArrayToList(problems.missing, ", "))#. The file has the other column of each pair; add the missing column, or correct the spelling of the header meant for it.</li>
+						</cfif>
+					</ul>
+					<!--- bold, not larger: it is what the user is to do, but text size on the page is kept for headings --->
+					<p class="mb-0 font-weight-bold">Fix the headers and <a href="/tools/BulkloadMedia.cfm">upload the file again</a>; otherwise those values will not be loaded.</p>
+				</cfif>
 			</div>
 		</cfoutput>
 	</cfsavecontent>
