@@ -65,11 +65,17 @@ other values for some methods.  busy means another batch for the same user is st
 <!--- Responses from sites that refuse automated requests (e.g. bot protection) rather than reporting a missing file:
 	such a link may well work in a browser, so it is noted for the user to check but does not stop the load. --->
 <cfset variables.UNCHECKABLE_LINK_STATUS_CODES = "401,403,405,429">
+<!--- seconds to wait for a remote site to answer the HEAD request of a link check --->
+<cfset variables.LINK_CHECK_TIMEOUT_SECONDS = 5>
+<!--- cfhttp reports a request that got no answer in time as 408 --->
+<cfset variables.TIMED_OUT_LINK_STATUS_CODE = "408">
+<!--- start of the warning for a link a site refused to let the bulkloader check; the page links MEDIA_URI in these rows --->
+<cfset variables.UNCHECKED_LINK_WARNING = "MEDIA_URI could not be checked">
 <cfset variables.HIGH_CHARACTER_EXAMPLE_LIMIT = 6>
 
 <!--- getBulkloadConfig returns the fields of the bulkloader sheet, for the page.
 	@return struct with fieldlist, fieldTypes, requiredfieldlist, NUMBER_OF_LABEL_VALUE_PAIRS, NUMBER_OF_RELATIONSHIP_PAIRS,
-		DEFAULT_MEDIA_LICENSE_ID, DEFAULT_MASK_MEDIA, BATCH_SECONDS and LOAD_ROWS_PER_TRANSACTION.
+		DEFAULT_MEDIA_LICENSE_ID, DEFAULT_MASK_MEDIA, BATCH_SECONDS, LOAD_ROWS_PER_TRANSACTION and UNCHECKED_LINK_WARNING.
 --->
 <cffunction name="getBulkloadConfig" access="public" returntype="struct">
 	<cfset var config = StructNew()>
@@ -82,6 +88,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset config["DEFAULT_MASK_MEDIA"] = variables.DEFAULT_MASK_MEDIA>
 	<cfset config["BATCH_SECONDS"] = variables.BATCH_SECONDS>
 	<cfset config["LOAD_ROWS_PER_TRANSACTION"] = variables.LOAD_ROWS_PER_TRANSACTION>
+	<cfset config["UNCHECKED_LINK_WARNING"] = variables.UNCHECKED_LINK_WARNING>
 	<cfreturn config>
 </cffunction>
 
@@ -91,8 +98,9 @@ other values for some methods.  busy means another batch for the same user is st
 	from the file are refused earlier, by checkRequiredFields in csv.cfc.
 	@param foundHeaders comma separated list of the headers in the file.
 	@return struct with unrecognized (array of the file's headers that are not bulkloader columns, other than
-		STATUS), missing (array of the bulkloader columns missing from a pair the file has half of), and
-		hasStatus (true if the file has the STATUS column of a problems file downloaded from the validation step).
+		STATUS and WARNING), missing (array of the bulkloader columns missing from a pair the file has half of), and
+		downloadedColumns (array of the STATUS and WARNING columns of a file downloaded from the validation step that the
+		file has).
 --->
 <cffunction name="headerProblems" access="public" returntype="struct">
 	<cfargument name="foundHeaders" type="string" required="yes">
@@ -106,14 +114,14 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var i = 0>
 	<cfset problems["unrecognized"] = ArrayNew(1)>
 	<cfset problems["missing"] = ArrayNew(1)>
-	<cfset problems["hasStatus"] = false>
+	<cfset problems["downloadedColumns"] = ArrayNew(1)>
 	<cfloop list="#arguments.foundHeaders#" index="header">
 		<cfset header = ucase(trim(header))>
 		<cfif len(header) GT 0>
 			<cfset ArrayAppend(found, header)>
-			<cfif header EQ "STATUS">
-				<!--- the first column of the problems download, see action=dumpProblems in BulkloadMedia.cfm --->
-				<cfset problems.hasStatus = true>
+			<cfif header EQ "STATUS" OR header EQ "WARNING">
+				<!--- the first columns of the problems download, see action=dumpProblems in BulkloadMedia.cfm --->
+				<cfset ArrayAppend(problems.downloadedColumns, header)>
 			<cfelseif ListFindNoCase(variables.fieldlist, header) EQ 0>
 				<cfset ArrayAppend(problems.unrecognized, header)>
 			</cfif>
@@ -138,8 +146,8 @@ other values for some methods.  busy means another batch for the same user is st
 </cffunction>
 
 <!--- headerWarningHtml builds the message asking the user to fix the column headers found by headerProblems,
-	shown below the column table when the file is read.  A STATUS column is explained as expected in a reloaded
-	problems download rather than listed with the headers that may be misspelled.
+	shown below the column table when the file is read.  STATUS and WARNING columns are explained as expected in a
+	reloaded problems download rather than listed with the headers that may be misspelled.
 	@param foundHeaders comma separated list of the headers in the file.
 	@param extraClass classes to add to the message box, e.g. for its margins.
 	@return html of a warning box, or an empty string if no header needs fixing.
@@ -153,7 +161,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var headerPlural = "s">
 	<cfset var headerVerb = "are">
 	<cfset var unrecognizedHeader = "">
-	<cfif unrecognizedCount EQ 0 AND ArrayLen(problems.missing) EQ 0 AND NOT problems.hasStatus>
+	<cfif unrecognizedCount EQ 0 AND ArrayLen(problems.missing) EQ 0 AND ArrayLen(problems.downloadedColumns) EQ 0>
 		<cfreturn "">
 	</cfif>
 	<cfif unrecognizedCount EQ 1>
@@ -163,10 +171,12 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfsavecontent variable="warningHtml">
 		<cfoutput>
 			<div class="alert alert-warning #encodeForHtmlAttribute(arguments.extraClass)#" role="alert">
-				<cfif problems.hasStatus>
-					<p class="mb-2"><strong>Warning:</strong> The file has a STATUS column. This is expected if you are reloading a file downloaded from the validation step: the values under STATUS are ignored and every row is checked again. If you added a STATUS column yourself, its values will not be loaded.</p>
+				<cfif ArrayLen(problems.downloadedColumns) EQ 1>
+					<p class="mb-2"><strong>Warning:</strong> The file has a #problems.downloadedColumns[1]# column. This is expected if you are reloading a file downloaded from the validation step: the values under #problems.downloadedColumns[1]# are ignored and every row is checked again. If you added a #problems.downloadedColumns[1]# column yourself, its values will not be loaded.</p>
+				<cfelseif ArrayLen(problems.downloadedColumns) GT 1>
+					<p class="mb-2"><strong>Warning:</strong> The file has STATUS and WARNING columns. This is expected if you are reloading a file downloaded from the validation step: the values under them are ignored and every row is checked again. If you added these columns yourself, their values will not be loaded.</p>
 				</cfif>
-				<!--- with only the STATUS column there is nothing for the user to fix --->
+				<!--- with only the STATUS and WARNING columns there is nothing for the user to fix --->
 				<cfif unrecognizedCount GT 0 OR ArrayLen(problems.missing) GT 0>
 					<!--- the short list of the additional headers first, as it is quick to take in, then what to do about them --->
 					<cfif unrecognizedCount GT 0>
@@ -230,9 +240,6 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset state.lastValidatedKey = 0>
 	<cfset state.validated = 0>
 	<cfset state.validationComplete = false>
-	<!--- notes that do not stop the load (links that could not be checked), by cf_temp_media key; kept here rather
-		than in status, as any status stops the load --->
-	<cfset state.linkNotes = StructNew()>
 	<cfset state.loaded = 0>
 	<cfreturn state>
 </cffunction>
@@ -601,12 +608,12 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset state.lastValidatedKey = 0>
 	<cfset state.validated = 0>
 	<cfset state.validationComplete = false>
-	<cfset state.linkNotes = StructNew()>
 
 	<!--- start from no messages, so checking again does not repeat them --->
 	<cfquery name="clearStatus" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="clearStatus_result">
 		UPDATE cf_temp_media
-		SET status = NULL
+		SET status = NULL,
+			warning = NULL
 		WHERE username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
 	</cfquery>
 
@@ -828,18 +835,10 @@ other values for some methods.  busy means another batch for the same user is st
 				<cfset rowCheck = StructNew()>
 				<cfset rowCheck.messages = ["Unable to check this row: " & encodeForHtml(cfcatch.message)]>
 				<cfset rowCheck.updates = ArrayNew(1)>
+				<cfset rowCheck.notes = ArrayNew(1)>
 			</cfcatch>
 			</cftry>
 			<cfset saveRowCheck(getRows.key, rowCheck)>
-			<cfif NOT structKeyExists(state, "linkNotes")>
-				<!--- a check begun before notes were kept --->
-				<cfset state.linkNotes = StructNew()>
-			</cfif>
-			<cfif structKeyExists(rowCheck, "notes") AND ArrayLen(rowCheck.notes) GT 0>
-				<cfset state.linkNotes[getRows.key] = ArrayToList(rowCheck.notes, " ")>
-			<cfelse>
-				<cfset structDelete(state.linkNotes, getRows.key)>
-			</cfif>
 			<cfset state.lastValidatedKey = getRows.key>
 			<cfset state.validated = state.validated + 1>
 			<cfif getTickCount() - startTick GTE variables.BATCH_SECONDS * 1000>
@@ -1046,14 +1045,16 @@ other values for some methods.  busy means another batch for the same user is st
 	</cfif>
 	<cfif len(mediaUri) GT 0 AND NOT localFileFound>
 		<!--- redirects are followed, and the status of the page they end at is used --->
-		<cfhttp url="#mediaUri#" method="HEAD" timeout="5" throwonerror="false" redirect="yes" result="headResult">
+		<cfhttp url="#mediaUri#" method="HEAD" timeout="#variables.LINK_CHECK_TIMEOUT_SECONDS#" throwonerror="false" redirect="yes" result="headResult">
 		<!--- e.g. "200 OK", "403 Forbidden"; not a number when there was no response (host not found, connection
 			failed, timed out) --->
 		<cfset statusNumber = listFirst(trim(headResult.statusCode), " ")>
 		<cfif NOT isNumeric(statusNumber)>
 			<cfset ArrayAppend(check.messages, variables.BAD_LINK_MESSAGE)>
+		<cfelseif statusNumber EQ variables.TIMED_OUT_LINK_STATUS_CODE>
+			<cfset ArrayAppend(check.messages, 'MEDIA_URI is invalid <span class="text-danger">(bad link, no response within #variables.LINK_CHECK_TIMEOUT_SECONDS# seconds)</span>')>
 		<cfelseif ListFind(variables.UNCHECKABLE_LINK_STATUS_CODES, statusNumber) GT 0>
-			<cfset ArrayAppend(check.notes, "MEDIA_URI could not be checked: the site refused the request (#statusNumber#). Check that the link works in a browser.")>
+			<cfset ArrayAppend(check.notes, "#variables.UNCHECKED_LINK_WARNING#: the site refused the request (#statusNumber#). Check that the link works in a browser.")>
 		<cfelseif statusNumber LT 200 OR statusNumber GE 400>
 			<cfset ArrayAppend(check.messages, 'MEDIA_URI is invalid <span class="text-danger">(bad link, #statusNumber#)</span>')>
 		</cfif>
@@ -1099,6 +1100,9 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfset dimensions = imageDimensions(localPath)>
 		<cfset height = dimensions.height>
 		<cfset width = dimensions.width>
+		<cfif len(height) EQ 0 OR len(width) EQ 0>
+			<cfset ArrayAppend(check.notes, "HEIGHT and WIDTH could not be read from the file, which may not be an image the server can read. Add height and width labels if they should be recorded.")>
+		</cfif>
 	</cfif>
 	<cfif len(height) EQ 0 OR len(width) EQ 0>
 		<cfset height = userHeight>
@@ -1145,7 +1149,8 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfreturn check>
 </cffunction>
 
-<!--- saveRowCheck saves the results of checkRow for one row of cf_temp_media.
+<!--- saveRowCheck saves the results of checkRow for one row of cf_temp_media: messages are added to status,
+	which stops the load, notes go in warning, which does not.
 	@param key the key of the row.
 	@param rowCheck the struct returned by checkRow.
 --->
@@ -1156,7 +1161,10 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var update = "">
 	<cfset var separator = "">
 	<cfset var saveCheck_result = "">
-	<cfif ArrayLen(arguments.rowCheck.messages) EQ 0 AND ArrayLen(arguments.rowCheck.updates) EQ 0>
+	<cfif NOT structKeyExists(arguments.rowCheck, "notes")>
+		<cfset arguments.rowCheck.notes = ArrayNew(1)>
+	</cfif>
+	<cfif ArrayLen(arguments.rowCheck.messages) EQ 0 AND ArrayLen(arguments.rowCheck.updates) EQ 0 AND ArrayLen(arguments.rowCheck.notes) EQ 0>
 		<cfreturn>
 	</cfif>
 	<!--- column names come from checkRow, never from the user --->
@@ -1169,6 +1177,11 @@ other values for some methods.  busy means another batch for the same user is st
 			</cfloop>
 			<cfif ArrayLen(arguments.rowCheck.messages) GT 0>
 				#separator#status = concat(nvl2(status, status || '; ', ''), <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ArrayToList(arguments.rowCheck.messages, '; ')#">)
+				<cfset separator = ",">
+			</cfif>
+			<!--- warnings do not stop the load, unlike status --->
+			<cfif ArrayLen(arguments.rowCheck.notes) GT 0>
+				#separator#warning = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ArrayToList(arguments.rowCheck.notes, ' ')#">
 			</cfif>
 		WHERE username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
 			AND key = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#arguments.key#">
@@ -1483,13 +1496,13 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset dimensions.height = "">
 	<cfset dimensions.width = "">
 	<cftry>
-		<!--- ImageMagick identify is fast and reads large files; it reports width x height, e.g. "photo.jpg JPEG 640x480 640x480+0+0 ...",
-			and a line for each image of a multi-image tiff, of which the first is used --->
-		<cfexecute name="/usr/bin/identify" arguments="#[arguments.filePath]#" variable="standardOut" errorVariable="errorOut" timeout="10">
-		<cfset geometry = REMatch(" [0-9]+x[0-9]+ ", standardOut)>
+		<!--- ImageMagick identify with -ping reads only the file's header, so it is quick on large files; [0] takes the
+			first image of a multi-image tiff.  Not installed on every server: the error is caught below. --->
+		<cfexecute name="/usr/bin/identify" arguments="#['-ping', '-format', '%w %h', arguments.filePath & '[0]']#" variable="standardOut" errorVariable="errorOut" timeout="10">
+		<cfset geometry = REMatch("^[0-9]+ [0-9]+$", trim(standardOut))>
 		<cfif ArrayLen(geometry) GT 0>
-			<cfset dimensions.width = trim(listFirst(geometry[1], "x"))>
-			<cfset dimensions.height = trim(listLast(geometry[1], "x"))>
+			<cfset dimensions.width = listFirst(geometry[1], " ")>
+			<cfset dimensions.height = listLast(geometry[1], " ")>
 		</cfif>
 	<cfcatch>
 		<!--- fall back on ColdFusion below --->

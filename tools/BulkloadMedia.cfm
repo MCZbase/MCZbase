@@ -46,6 +46,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 <cfset DEFAULT_MASK_MEDIA = variables.bulkloadConfig.DEFAULT_MASK_MEDIA>
 <cfset BATCH_SECONDS = variables.bulkloadConfig.BATCH_SECONDS>
 <cfset LOAD_ROWS_PER_TRANSACTION = variables.bulkloadConfig.LOAD_ROWS_PER_TRANSACTION>
+<cfset UNCHECKED_LINK_WARNING = variables.bulkloadConfig.UNCHECKED_LINK_WARNING>
 <!--- At most this many rows are shown in the table of validation results --->
 <cfset VALIDATION_ROWS_SHOWN = 1000>
 <!--- Directories under specimen_images given in url.path must not climb out of it --->
@@ -61,6 +62,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 	<cfquery name="getProblemData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getProblemData_result">
 		SELECT 
 			TRIM(REGEXP_REPLACE(REGEXP_REPLACE( status, '</?\w+((\s+\w+(\s*=\s*(".*?"|''.*?''|[^''">\s]+))?)+\s*|\s*)/?>', NULL, 1, 0, 'im'), ' {2,}', ' ')) AS STATUS, 
+			WARNING,
 			MEDIA_URI,MIME_TYPE,MEDIA_TYPE,PREVIEW_URI,SUBJECT,MADE_DATE,DESCRIPTION,MEDIA_LICENSE_ID,MASK_MEDIA,
 			<!--- each pair ends with a comma, as the label columns follow; without it Oracle reads the next column as an alias --->
 			<cfloop from="1" to="#NUMBER_OF_RELATIONSHIP_PAIRS#" index="rpi">
@@ -685,18 +687,19 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 		<h2 class="h4 mb-3">Second step: Data Validation</h2>
 		<cfoutput>
 			<cfquery name="countData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="countData_result">
-				SELECT count(*) AS total, count(status) AS problems
+				SELECT count(*) AS total, count(status) AS problems, count(warning) AS warnings
 				FROM cf_temp_media
 				WHERE username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
 			</cfquery>
-			<!--- a table of every row of a large file is too much for a browser; rows with problems come first --->
+			<!--- a table of every row of a large file is too much for a browser; rows with problems come first, then rows
+				with warnings --->
 			<cfquery name="problemData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="problemData_result">
 				SELECT *
 				FROM (
 					SELECT *
 					FROM cf_temp_media
 					WHERE username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
-					ORDER BY CASE WHEN status IS NULL THEN 1 ELSE 0 END, key
+					ORDER BY CASE WHEN status IS NOT NULL THEN 0 WHEN warning IS NOT NULL THEN 1 ELSE 2 END, key
 				)
 				WHERE ROWNUM <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#VALIDATION_ROWS_SHOWN#">
 			</cfquery>
@@ -715,16 +718,12 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					<span class="text-success">Validation checks passed</span>. Look over the table below and <a href="/tools/BulkloadMedia.cfm?action=load" class="btn-link font-weight-lessbold">click to continue (load data)</a> if it all looks good. Or, <a href="/tools/BulkloadMedia.cfm" class="text-danger">start again</a>.
 				</cfif>
 			</h3>
-			<!--- links that could not be checked (e.g. a site refusing automated requests) do not stop the load --->
-			<cfset linkNotes = StructNew()>
-			<cfif isDefined("session.bulkloadMedia") AND structKeyExists(session.bulkloadMedia, "linkNotes")>
-				<cfset linkNotes = session.bulkloadMedia.linkNotes>
-			</cfif>
-			<cfif StructCount(linkNotes) GT 0>
-				<p class="alert alert-warning py-1">The links of #StructCount(linkNotes)# row(s) could not be checked, as the sites refused the bulkloader's request; these rows can still be loaded. Check that their links work in a browser (see the notes in the status column).</p>
+			<!--- warnings (e.g. a link a site refused to let the bulkloader check) do not stop the load --->
+			<cfif validationComplete AND countData.warnings GT 0>
+				<p class="alert alert-warning py-1">#countData.warnings# row(s) have a warning (see the WARNING column). Warnings do not stop these rows from loading, but check them first: for example, follow a link the site refused to let the bulkloader check (it opens in a new tab).</p>
 			</cfif>
 			<cfif problemData.recordcount LT countData.total>
-				<p>The first #problemData.recordcount# of #countData.total# rows are shown below, rows with problems first. <a href="/tools/BulkloadMedia.cfm?action=dumpProblems">Download</a> all rows with their status.</p>
+				<p>The first #problemData.recordcount# of #countData.total# rows are shown below, rows with problems first, then rows with warnings. <a href="/tools/BulkloadMedia.cfm?action=dumpProblems">Download</a> all rows with their status.</p>
 			</cfif>
 			<!--- The columns before the relationship and label pairs are always shown, so they stay in the same place.  A pair
 				is shown when the file had either of its columns or a row shown has a value in either, so an empty half of a
@@ -779,6 +778,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 				<thead class="thead-light">
 					<tr>
 						<th>BULKLOAD&nbsp;STATUS</th>
+						<th>WARNING</th>
 						<th>MEDIA_URI</th>
 						<th>MIME_TYPE</th>
 						<th>MEDIA_TYPE</th>
@@ -819,11 +819,18 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 									<!--- status holds the checks' html messages, in which values from the sheet are encoded --->
 									<strong>#problemData.status#</strong>
 								</cfif>
-								<cfif structKeyExists(linkNotes, problemData.key)>
-									<div class="small font-italic">#encodeForHtml(linkNotes[problemData.key])#</div>
+							</td>
+							<td>
+								<cfif len(problemData.warning) GT 0>
+									<span class="badge badge-warning mr-1">Warning</span>#encodeForHtml(problemData.warning)#
 								</cfif>
 							</td>
-							<td>#encodeForHtml(problemData.MEDIA_URI)#</td>
+							<!--- a link the bulkloader could not check is made followable, for the user to try in a browser --->
+							<cfif Find(UNCHECKED_LINK_WARNING, problemData.warning) EQ 1 AND REFindNoCase("^https?://", problemData.MEDIA_URI) EQ 1>
+								<td><a href="#encodeForHtmlAttribute(problemData.MEDIA_URI)#" target="_blank" rel="noopener noreferrer">#encodeForHtml(problemData.MEDIA_URI)#</a></td>
+							<cfelse>
+								<td>#encodeForHtml(problemData.MEDIA_URI)#</td>
+							</cfif>
 							<td>#encodeForHtml(problemData.MIME_TYPE)#</td>
 							<td>#encodeForHtml(problemData.MEDIA_TYPE)#</td>
 							<td>#encodeForHtml(problemData.SUBJECT)#</td>
