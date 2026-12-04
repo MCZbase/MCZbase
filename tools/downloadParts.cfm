@@ -16,9 +16,22 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfif not isdefined("action")>
-	<cfset action="entryPoint">
+<!--- The filter form on this page submits by GET. --->
+<cfparam name="url.action" default="">
+<cfset variables.action = url.action>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "entryPoint">
 </cfif>
+<cfparam name="url.filterPartName" default="">
+<cfset variables.filterPartName = url.filterPartName>
+<cfparam name="url.filterPreserveMethod" default="">
+<cfset variables.filterPreserveMethod = url.filterPreserveMethod>
+<cfparam name="url.filterDisposition" default="">
+<cfset variables.filterDisposition = url.filterDisposition>
+<cfparam name="url.filterBarcode" default="">
+<cfset variables.filterBarcode = url.filterBarcode>
+<cfparam name="url.searchRemarks" default="">
+<cfset variables.searchRemarks = url.searchRemarks>
 <!--- Parts are listed for a result_id, which specimens/manageSpecimens.cfm, the one entry point,
 	passes.  Support for a table_name parameter is withdrawn: it named the table to select from, and
 	a table name cannot be bound. --->
@@ -174,19 +187,19 @@ limitations under the License.
 		and PC5.parent_container_id = PC6.container_id(+)
 		and SP.COLLECTION_OBJECT_ID = CO.COLLECTION_OBJECT_ID
 		AND F.COLLECTION_OBJECT_ID = T.COLLECTION_OBJECT_ID
-		<cfif isdefined("filterPartName") and len(#filterPartName#) GT 0>
+		<cfif len(filterPartName) GT 0>
 			and sp.part_name= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#filterPartName#">
 		</cfif>
-		<cfif isdefined("filterPreserveMethod") and len(#filterPreserveMethod#) GT 0>
+		<cfif len(filterPreserveMethod) GT 0>
 			and sp.PRESERVE_METHOD= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#filterPreserveMethod#">
 		</cfif>
-		<cfif isdefined("filterDisposition") and len(#filterDisposition#) GT 0>
+		<cfif len(filterDisposition) GT 0>
 			and CO.COLL_OBJ_DISPOSITION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#filterDisposition#">
 		</cfif>
-		<cfif isdefined("filterBarcode") and len(#filterBarcode#) GT 0>
+		<cfif len(filterBarcode) GT 0>
 			and upper(PC.BARCODE) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(filterBARCODE)#%">
 		</cfif>
-		<cfif isdefined("searchRemarks") and len(#searchRemarks#) GT 0>
+		<cfif len(searchRemarks) GT 0>
 			and upper(COR.COLL_OBJECT_REMARKS) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(searchRemarks)#%">
 		</cfif>
 	order by F.CAT_NUM_INTEGER
@@ -284,7 +297,9 @@ limitations under the License.
 								<select name="filterPartName" id="filterPartName" class="data-entry-select">
 									<option></option>
 									<cfloop query="partnames">
-										<option <cfif isdefined("filterPartName") and #part_name# EQ #filterPartName#>selected</cfif>>#part_name#</option>
+										<cfset selected = "">
+										<cfif part_name EQ filterPartName><cfset selected = "selected"></cfif>
+										<option #selected#>#encodeForHtml(part_name)#</option>
 									</cfloop>
 								</select>
 							</div>
@@ -293,7 +308,9 @@ limitations under the License.
 								<select name="filterPreserveMethod" id="filterPreserveMehtod" class="data-entry-select">
 									<option></option>
 									<cfloop query="preservemethods">
-										<option <cfif isdefined("filterPreserveMethod") and #preserve_method# EQ #filterPreserveMethod#>selected</cfif>>#preserve_method#</option>
+										<cfset selected = "">
+										<cfif preserve_method EQ filterPreserveMethod><cfset selected = "selected"></cfif>
+										<option #selected#>#encodeForHtml(preserve_method)#</option>
 									</cfloop>
 								</select>
 							</div>
@@ -302,18 +319,18 @@ limitations under the License.
 								<select name="filterDisposition" id="filterDisposition" class="data-entry-select">
 									<option></option>
 									<cfloop query="dispositions">
-										<option <cfif isdefined("filterDisposition") and #DISPOSITION# EQ #filterDisposition#>selected</cfif>>#DISPOSITION#</option>
+										<cfset selected = "">
+										<cfif DISPOSITION EQ filterDisposition><cfset selected = "selected"></cfif>
+										<option #selected#>#encodeForHtml(DISPOSITION)#</option>
 									</cfloop>
 								</select>
 							</div>
 							<div class="col-12 col-md-4 col-xl-2">
 								<label class="data-entry-label mt-1 mt-md-0" for="searchRemarks">Search Remarks (substring):</label>
-								<cfif not isdefined("searchremarks")><cfset searchremarks=""></cfif>
 								<input type="text" id="searchremarks" name="searchremarks" class="data-entry-input" value="#encodeForHtml(searchremarks)#">
 							</div>
 							<div class="col-12 col-md-4 col-xl-2">
 								<label class="data-entry-label mt-1 mt-md-0" for="filterBarcode">Part Container:</label>
-								<cfif not isdefined("filterBarcode")><cfset filterBarcode=""></cfif>
 								<input type="text" id="filterBarcode" name="filterBarcode" class="data-entry-input" value="#encodeForHtml(filterBARCODE)#">
 							</div>
 							<div class="col-12 col-md-12 col-xl-2">

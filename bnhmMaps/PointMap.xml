@@ -7,7 +7,7 @@
 		<header location="http://arctos.database.museum/images/empty.gif"/>
 		<linkbackheader location="http://arctos.database.museum/"/>
 		
-		<footer location="http://mczbase.mcz.harvard.edu/bnhmMaps/BerkMapFooter.html"/>
+		<footer location="https://mczbase.mcz.harvard.edu/bnhmMaps/mapFooter.cfm"/>
 	</metadata>
 
 	<colors method="field" fieldname="char120_3" label="Accepted LatLong">
