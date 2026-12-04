@@ -513,13 +513,20 @@ limitations under the License.
 		<!--- Test for additional columns not in list, warn and ignore. --->
 		<cfset containsAdditional=false>
 		<cfset additionalCount = 0>
+		<!--- a STATUS column is expected in a file downloaded from a bulkloader's problems report and uploaded again, so
+			it is explained rather than listed with the headers that may be misspelled --->
+		<cfset containsStatus=false>
 		<cfloop list="#foundHeaders#" item="aField">
 			<cfif ListFindNoCase(fieldList,aField) EQ 0>
-				<cfset containsAdditional=true>
-				<cfset additionalCount = additionalCount+1>
+				<cfif ucase(trim(aField)) EQ "STATUS">
+					<cfset containsStatus=true>
+				<cfelse>
+					<cfset containsAdditional=true>
+					<cfset additionalCount = additionalCount+1>
+				</cfif>
 			</cfif>
 		</cfloop>
-		<cfif containsAdditional >
+		<cfif containsAdditional OR containsStatus>
 			<cfif additionalCount GT 1><cfset plural1="s"><cfelse><cfset plural1=""></cfif>
 			<cfif additionalCount GT 1><cfset plural1a="are"><cfelse><cfset plural1a="is"></cfif>
 			<!--- the loan items bulkloader has long shown this as a note rather than a warning --->
@@ -532,15 +539,20 @@ limitations under the License.
 			</cfif>
 			<!--- a box at the size of the text around it, rather than a heading, as it is a message about the file, not a section of the page --->
 			<div class="alert #alertClass#">
-				<p class="mb-1"><strong>#message#</strong> Found #additionalCount# additional column header#plural1# in the CSV that #plural1a# not in the list of expected headers:</p>
-				<!--- Identify additional columns that will be ignored --->
-				<ul class="mb-0">
-					<cfloop list="#foundHeaders#" item="aField">
-						<cfif ListFindNoCase(fieldList,aField) EQ 0>
-							<li>#encodeForHtml(aField)#</li>
-						</cfif>
-					</cfloop>
-				</ul>
+				<cfif containsStatus>
+					<p class="mb-1"><strong>#message#</strong> The file has a STATUS column. This is expected if you are reloading a file downloaded from the problems report of this bulkloader: the values under STATUS are ignored and every row is checked again. If you added a STATUS column yourself, its values will not be loaded.</p>
+				</cfif>
+				<cfif containsAdditional>
+					<p class="mb-1"><strong>#message#</strong> Found #additionalCount# additional column header#plural1# in the CSV that #plural1a# not in the list of expected headers:</p>
+					<!--- Identify additional columns that will be ignored --->
+					<ul class="mb-0">
+						<cfloop list="#foundHeaders#" item="aField">
+							<cfif ListFindNoCase(fieldList,aField) EQ 0 AND ucase(trim(aField)) NEQ "STATUS">
+								<li>#encodeForHtml(aField)#</li>
+							</cfif>
+						</cfloop>
+					</ul>
+				</cfif>
 			</div>
 			<!--- Do not throw an exception, additional columns to be ignored are not fatal. --->
 		</cfif>
