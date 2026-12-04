@@ -3,7 +3,7 @@
 
 Publication editor 
 
-Copyright 2022 President and Fellows of Harvard College
+Copyright 2022-2026 President and Fellows of Harvard College
 Copyright 2008-2017 Contributors to Arctos
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,20 +19,27 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfif NOT isdefined("action") or len(action) EQ 0>
-	<cfset action="edit">
-</cfif>
-<cfif action EQ "edit">
-	<cfif NOT isDefined("publication_id") OR len(publication_id) EQ 0>
+<!--- GET: action (edit, new) and publication_id from links; POST: action (deletePub, createPub) from the forms below --->
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<cfparam name="url.publication_id" default="">
+<cfparam name="form.publication_id" default="">
+<cfset variables.action = "edit">
+<cfif len(url.action) GT 0><cfset variables.action = url.action></cfif>
+<cfif len(form.action) GT 0><cfset variables.action = form.action></cfif>
+<cfset variables.publication_id = url.publication_id>
+<cfif len(form.publication_id) GT 0><cfset variables.publication_id = form.publication_id></cfif>
+<cfif variables.action EQ "edit">
+	<cfif len(variables.publication_id) EQ 0>
 		<!--- redirect to publciations search page --->
 		<cflocation url="/Publications.cfm" addtoken="false">
 	</cfif>
 </cfif>
-<cfif action EQ "new">
+<cfif variables.action EQ "new">
 	<cfset pageTitle = "Create Publication">
 <cfelse>
 	<cfset shortCitation = "">
-	<cfif isdefined("publication_id") and len(publication_id) GT 0 and isNumeric(publication_id) >
+	<cfif len(variables.publication_id) GT 0 AND isNumeric(variables.publication_id)>
 		<!--- lookup the short form of the citation to display in the page title. --->
 		<cfquery name="lookupShort" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT
@@ -54,7 +61,7 @@ limitations under the License.
 
 <cfset help_publication_title = "Capitalize first letter and proper nouns in title, all else is lower case.  Italicize genus and species combinations in the title by selecting the text and clicking the i button. If a genus appears alone it should also be italicized.  No period is needed at the end of the title.">
 
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 <cfcase value="edit">
 	<cfinclude template="/publications/component/functions.cfc" runonce="true">
 	<!---------------------------------------------------------------------------------------------------------->
@@ -618,12 +625,25 @@ limitations under the License.
 </cfcase>
 <cfcase value="createPub">
 	<!---------------------------------------------------------------------------------------------------------->
+	<cfparam name="form.published_year" default="">
+	<cfparam name="form.publication_type" default="">
+	<cfparam name="form.publication_loc" default="">
+	<cfparam name="form.publication_title" default="">
+	<cfparam name="form.publication_remarks" default="">
+	<cfparam name="form.doi" default="">
+	<cfparam name="form.is_peer_reviewed_fg" default="">
+	<cfparam name="form.author_count" default="0">
+	<cfparam name="form.editor_count" default="0">
+	<cfset variables.author_count = 0>
+	<cfif isNumeric(form.author_count)><cfset variables.author_count = form.author_count></cfif>
+	<cfset variables.editor_count = 0>
+	<cfif isNumeric(form.editor_count)><cfset variables.editor_count = form.editor_count></cfif>
 	<cfoutput>
 		<cftransaction>
 			<cfquery name="seq" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				select sq_publication_id.nextval id from dual
 			</cfquery>
-			<cfset publication_id=seq.id>
+			<cfset variables.publication_id = seq.id>
 			<cfquery name="pub" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				INSERT INTO publication (
 					publication_id,
@@ -636,25 +656,26 @@ limitations under the License.
 					is_peer_reviewed_fg
 				) values (
 					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#publication_id#">,
-					<cfif len(published_year) gt 0>
-						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#published_year#">,
+					<cfif len(form.published_year) GT 0>
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.published_year#">,
 					<cfelse>
 						NULL,
 					</cfif>
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#publication_type#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#publication_loc#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#publication_title#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#publication_remarks#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#doi#">,
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#is_peer_reviewed_fg#">
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.publication_type#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.publication_loc#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.publication_title#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.publication_remarks#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.doi#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.is_peer_reviewed_fg#">
 				)
 			</cfquery>
 
 			<!--- Author names --->
-			<cfif isDefined("author_count") and len(author_count) GT 0 and author_count NEQ "0">
-				<cfloop index="i" from="1" to="#author_count#">
-					<cfset author_name_id = evaluate("author_name_id_#i#")>
-					<cfif isDefined("author_name_id") AND len(author_name_id) GT 0>
+			<cfif variables.author_count GT 0>
+				<cfloop index="i" from="1" to="#variables.author_count#">
+					<cfset author_name_id = "">
+					<cfif structKeyExists(form, "author_name_id_#i#")><cfset author_name_id = form["author_name_id_#i#"]></cfif>
+					<cfif len(author_name_id) GT 0>
 						<cfquery name="insertAuthor" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="insertAuthor_result">
 							INSERT INTO publication_author_name (
 								publication_id,
@@ -676,11 +697,12 @@ limitations under the License.
 			</cfif>
 
 			<!--- Editor names --->
-			<cfif isDefined("editor_count") and len(editor_count) GT 0 and editor_count NEQ "0">
-				<cfloop index="i" from="1" to="#editor_count#">
-					<cfset editor_name_id = evaluate("editor_name_id_#i#")><!--- 1 based, separate from author_position --->
-					<cfset position = i + author_count><!--- author_position is single ordinal counter for both authors and editors --->
-					<cfif isDefined("editor_name_id") AND len(editor_name_id) GT 0>
+			<cfif variables.editor_count GT 0>
+				<cfloop index="i" from="1" to="#variables.editor_count#">
+					<cfset editor_name_id = ""><!--- 1 based, separate from author_position --->
+					<cfif structKeyExists(form, "editor_name_id_#i#")><cfset editor_name_id = form["editor_name_id_#i#"]></cfif>
+					<cfset position = i + variables.author_count><!--- author_position is single ordinal counter for both authors and editors --->
+					<cfif len(editor_name_id) GT 0>
 						<cfquery name="insertEditor" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="insertEditor_result">
 							INSERT INTO publication_author_name (
 								publication_id,
@@ -711,9 +733,9 @@ limitations under the License.
 				FROM cf_pub_type_attribute
 			</cfquery>
 			<cfloop query="getAttributes">
-				<cfif isDefined("#getAttributes.publication_attribute_name#")>
-					<cfset val = evaluate("#getAttributes.publication_attribute_name#")>
-					<cfif len(val) GT 0>
+				<cfif structKeyExists(form, getAttributes.publication_attribute_name)>
+					<cfset attributeValue = form[getAttributes.publication_attribute_name]>
+					<cfif len(attributeValue) GT 0>
 						<cfquery name="addAtt" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="attAtt_result">
 							INSERT INTO publication_attributes (
 								publication_id,
@@ -722,7 +744,7 @@ limitations under the License.
 							) VALUES (
 								<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#publication_id#">,
 								<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getAttributes.publication_attribute#">,
-								<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#val#">
+								<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#attributeValue#">
 							)
 						</cfquery>
 					</cfif>
