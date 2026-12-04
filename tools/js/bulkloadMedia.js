@@ -65,7 +65,12 @@ function showBulkloadMediaProgress(progressBarId, progressTextId, verb, processe
 		// said in words as well as by the spinner, as the count can sit still for a while between batches
 		text.append(document.createTextNode("Working: "));
 		text.append($("<img>").attr({ src: "/shared/images/indicator.gif", alt: "" }).addClass("mr-1"));
-		text.append(document.createTextNode(verb.toLowerCase() + " " + processed.toLocaleString() + " of " + total.toLocaleString() + " rows."));
+		if (processed > 0) {
+			text.append(document.createTextNode(verb.toLowerCase() + " " + processed.toLocaleString() + " of " + total.toLocaleString() + " rows."));
+		} else {
+			// as when reading the file: "0 of n rows" reads as though nothing will happen
+			text.append(document.createTextNode("Starting..."));
+		}
 	} else {
 		text.append(document.createTextNode(verb + " " + processed.toLocaleString() + " of " + total.toLocaleString() + " rows."));
 	}
