@@ -71,11 +71,14 @@ other values for some methods.  busy means another batch for the same user is st
 <cfset variables.TIMED_OUT_LINK_STATUS_CODE = "408">
 <!--- start of the warning for a link a site refused to let the bulkloader check; the page links MEDIA_URI in these rows --->
 <cfset variables.UNCHECKED_LINK_WARNING = "MEDIA_URI could not be checked">
+<!--- start of the warning for an image on this server whose height and width could not be read --->
+<cfset variables.UNREAD_DIMENSIONS_WARNING = "HEIGHT and WIDTH could not be read from the file">
 <cfset variables.HIGH_CHARACTER_EXAMPLE_LIMIT = 6>
 
 <!--- getBulkloadConfig returns the fields of the bulkloader sheet, for the page.
 	@return struct with fieldlist, fieldTypes, requiredfieldlist, NUMBER_OF_LABEL_VALUE_PAIRS, NUMBER_OF_RELATIONSHIP_PAIRS,
-		DEFAULT_MEDIA_LICENSE_ID, DEFAULT_MASK_MEDIA, BATCH_SECONDS, LOAD_ROWS_PER_TRANSACTION and UNCHECKED_LINK_WARNING.
+		DEFAULT_MEDIA_LICENSE_ID, DEFAULT_MASK_MEDIA, BATCH_SECONDS, LOAD_ROWS_PER_TRANSACTION, UNCHECKED_LINK_WARNING
+		and UNREAD_DIMENSIONS_WARNING.
 --->
 <cffunction name="getBulkloadConfig" access="public" returntype="struct">
 	<cfset var config = StructNew()>
@@ -89,6 +92,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset config["BATCH_SECONDS"] = variables.BATCH_SECONDS>
 	<cfset config["LOAD_ROWS_PER_TRANSACTION"] = variables.LOAD_ROWS_PER_TRANSACTION>
 	<cfset config["UNCHECKED_LINK_WARNING"] = variables.UNCHECKED_LINK_WARNING>
+	<cfset config["UNREAD_DIMENSIONS_WARNING"] = variables.UNREAD_DIMENSIONS_WARNING>
 	<cfreturn config>
 </cffunction>
 
@@ -1101,7 +1105,7 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfset height = dimensions.height>
 		<cfset width = dimensions.width>
 		<cfif len(height) EQ 0 OR len(width) EQ 0>
-			<cfset ArrayAppend(check.notes, "HEIGHT and WIDTH could not be read from the file, which may not be an image the server can read. Add height and width labels if they should be recorded.")>
+			<cfset ArrayAppend(check.notes, "#variables.UNREAD_DIMENSIONS_WARNING#, which may not be an image the server can read. Add height and width labels if they should be recorded.")>
 		</cfif>
 	</cfif>
 	<cfif len(height) EQ 0 OR len(width) EQ 0>

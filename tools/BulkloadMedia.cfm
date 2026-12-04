@@ -47,6 +47,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 <cfset BATCH_SECONDS = variables.bulkloadConfig.BATCH_SECONDS>
 <cfset LOAD_ROWS_PER_TRANSACTION = variables.bulkloadConfig.LOAD_ROWS_PER_TRANSACTION>
 <cfset UNCHECKED_LINK_WARNING = variables.bulkloadConfig.UNCHECKED_LINK_WARNING>
+<cfset UNREAD_DIMENSIONS_WARNING = variables.bulkloadConfig.UNREAD_DIMENSIONS_WARNING>
 <!--- At most this many rows are shown in the table of validation results --->
 <cfset VALIDATION_ROWS_SHOWN = 1000>
 <!--- Directories under specimen_images given in url.path must not climb out of it --->
@@ -687,7 +688,9 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 		<h2 class="h4 mb-3">Second step: Data Validation</h2>
 		<cfoutput>
 			<cfquery name="countData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="countData_result">
-				SELECT count(*) AS total, count(status) AS problems, count(warning) AS warnings
+				SELECT count(*) AS total, count(status) AS problems, count(warning) AS warnings,
+					count(CASE WHEN instr(warning, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#UNCHECKED_LINK_WARNING#">) > 0 THEN 1 END) AS unchecked_links,
+					count(CASE WHEN instr(warning, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#UNREAD_DIMENSIONS_WARNING#">) > 0 THEN 1 END) AS unread_dimensions
 				FROM cf_temp_media
 				WHERE username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
 			</cfquery>
@@ -718,9 +721,22 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					<span class="text-success">Validation checks passed</span>. Look over the table below and <a href="/tools/BulkloadMedia.cfm?action=load" class="btn-link font-weight-lessbold">click to continue (load data)</a> if it all looks good. Or, <a href="/tools/BulkloadMedia.cfm" class="text-danger">start again</a>.
 				</cfif>
 			</h3>
-			<!--- warnings (e.g. a link a site refused to let the bulkloader check) do not stop the load --->
+			<!--- warnings do not stop the load; each kind present is named with what to check --->
 			<cfif validationComplete AND countData.warnings GT 0>
-				<p class="alert alert-warning py-1">#countData.warnings# row(s) have a warning (see the WARNING column). Warnings do not stop these rows from loading, but check them first: for example, follow a link the site refused to let the bulkloader check (it opens in a new tab).</p>
+				<div class="alert alert-warning py-1">
+					<p class="mb-1">#countData.warnings# row(s) have a warning (see the WARNING column). Warnings do not stop these rows from loading, but check them first:</p>
+					<ul class="mb-1">
+						<cfif countData.unchecked_links GT 0>
+							<li>#countData.unchecked_links# row(s): the site refused to let the bulkloader check the link. Follow the link in MEDIA_URI (it opens in a new tab) to check that it works.</li>
+						</cfif>
+						<cfif countData.unread_dimensions GT 0>
+							<li>#countData.unread_dimensions# row(s): the height and width could not be read from the file, which may not be an image the server can read. Check the file, and add height and width labels if they should be recorded.</li>
+						</cfif>
+						<cfif countData.warnings GT countData.unchecked_links + countData.unread_dimensions>
+							<li>Other warnings: see the WARNING column.</li>
+						</cfif>
+					</ul>
+				</div>
 			</cfif>
 			<cfif problemData.recordcount LT countData.total>
 				<p>The first #problemData.recordcount# of #countData.total# rows are shown below, rows with problems first, then rows with warnings. <a href="/tools/BulkloadMedia.cfm?action=dumpProblems">Download</a> all rows with their status.</p>
@@ -826,7 +842,7 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 								</cfif>
 							</td>
 							<!--- a link the bulkloader could not check is made followable, for the user to try in a browser --->
-							<cfif Find(UNCHECKED_LINK_WARNING, problemData.warning) EQ 1 AND REFindNoCase("^https?://", problemData.MEDIA_URI) EQ 1>
+							<cfif Find(UNCHECKED_LINK_WARNING, problemData.warning) GT 0 AND REFindNoCase("^https?://", problemData.MEDIA_URI) EQ 1>
 								<td><a href="#encodeForHtmlAttribute(problemData.MEDIA_URI)#" target="_blank" rel="noopener noreferrer">#encodeForHtml(problemData.MEDIA_URI)#</a></td>
 							<cfelse>
 								<td>#encodeForHtml(problemData.MEDIA_URI)#</td>
