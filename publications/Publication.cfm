@@ -133,6 +133,15 @@ limitations under the License.
 	<cfloop query="uses">
 		<cfset useCount = useCount + uses.ct>
 	</cfloop>
+	<!--- media shown in their own section below, counted separately from uses; while any show this publication it can't be deleted --->
+	<cfquery name="getMediaCount" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getMediaCount_result">
+		SELECT count(*) ct
+		FROM media_relations
+			JOIN ctmedia_relationship ON media_relations.media_relationship = ctmedia_relationship.media_relationship
+		WHERE
+			ctmedia_relationship.auto_table = 'publication'
+			AND media_relations.related_primary_key = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#publication_id#">
+	</cfquery>
 	<cfoutput>
 		<main class="container py-3" id="content" >
 			<section class="row border rounded pt-3 pb-2 my-2">
@@ -261,7 +270,7 @@ limitations under the License.
 							<output id="saveResultDiv" class="text-danger">&nbsp;</output>	
 						</div>
 						<div class="col-12 col-md-3">
-							<cfif useCount EQ 0 AND NOT isMCZpub>
+							<cfif useCount EQ 0 AND getMediaCount.ct EQ 0 AND NOT isMCZpub>
 								<input type="button" value="Delete Publication" class="btn btn-danger btn-xs" onclick="editPubForm.action.value='deletePub'; confirmDialog('Delete this Publication?','Confirm Delete Publication', function() { $('##action').val('deletePub'); $('##editPubForm').removeAttr('onsubmit'); $('##editPubForm').submit(); } );" >
 							<cfelse>
 								<input type="button" value="Delete Publication" class="float-right btn btn-danger btn-xs disabled" disabled>
@@ -429,6 +438,19 @@ limitations under the License.
 			</cfif>
 		<cfcatch>
 			<cftransaction action="rollback">
+			<cfset deleteProblem = cfcatch.message>
+			<cfif findNoCase("ORA-02292", cfcatch.message & " " & cfcatch.detail) GT 0>
+				<cfset deleteProblem = "Other records, such as media, are still linked to this publication; remove those links first.">
+			</cfif>
+			<cfoutput>
+				<main class="container py-3" id="content" >
+					<section class="row border rounded my-2 p-2">
+						<h1 class="h2 w-100 px-2 pt-1">Publication Not Deleted</h1>
+						<p class="px-2">#encodeForHtml(deleteProblem)#</p>
+						<p class="px-2"><a href="/publications/Publication.cfm?publication_id=#encodeForUrl(publication_id)#">Return to the publication</a></p>
+					</section>
+				</main>
+			</cfoutput>
 		</cfcatch>
 		</cftry>
 	</cftransaction>
