@@ -713,6 +713,14 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 					<span class="text-success">Validation checks passed</span>. Look over the table below and <a href="/tools/BulkloadMedia.cfm?action=load" class="btn-link font-weight-lessbold">click to continue (load data)</a> if it all looks good. Or, <a href="/tools/BulkloadMedia.cfm" class="text-danger">start again</a>.
 				</cfif>
 			</h3>
+			<!--- links that could not be checked (e.g. a site refusing automated requests) do not stop the load --->
+			<cfset linkNotes = StructNew()>
+			<cfif isDefined("session.bulkloadMedia") AND structKeyExists(session.bulkloadMedia, "linkNotes")>
+				<cfset linkNotes = session.bulkloadMedia.linkNotes>
+			</cfif>
+			<cfif StructCount(linkNotes) GT 0>
+				<p class="alert alert-warning py-1">The links of #StructCount(linkNotes)# row(s) could not be checked, as the sites refused the bulkloader's request; these rows can still be loaded. Check that their links work in a browser (see the notes in the status column).</p>
+			</cfif>
 			<cfif problemData.recordcount LT countData.total>
 				<p>The first #problemData.recordcount# of #countData.total# rows are shown below, rows with problems first. <a href="/tools/BulkloadMedia.cfm?action=dumpProblems">Download</a> all rows with their status.</p>
 			</cfif>
@@ -808,6 +816,9 @@ Reading the uploaded file, checking the rows and loading them are run in short b
 								<cfelse>
 									<!--- status holds the checks' html messages, in which values from the sheet are encoded --->
 									<strong>#problemData.status#</strong>
+								</cfif>
+								<cfif structKeyExists(linkNotes, problemData.key)>
+									<div class="small font-italic">#encodeForHtml(linkNotes[problemData.key])#</div>
 								</cfif>
 							</td>
 							<td>#encodeForHtml(problemData.MEDIA_URI)#</td>

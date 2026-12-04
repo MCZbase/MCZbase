@@ -62,6 +62,9 @@ other values for some methods.  busy means another batch for the same user is st
 <cfset variables.MAX_BYTES_FOR_HASH_IN_MEMORY = 3145728><!--- 3 MB --->
 <cfset variables.MAX_BYTES_FOR_MD5SUM = 314572800><!--- 300 MB --->
 <cfset variables.BAD_LINK_MESSAGE = 'MEDIA_URI is invalid <span class="text-danger">(bad link)</span>'>
+<!--- Responses from sites that refuse automated requests (e.g. bot protection) rather than reporting a missing file:
+	such a link may well work in a browser, so it is noted for the user to check but does not stop the load. --->
+<cfset variables.UNCHECKABLE_LINK_STATUS_CODES = "401,403,405,429">
 <cfset variables.HIGH_CHARACTER_EXAMPLE_LIMIT = 6>
 
 <!--- getBulkloadConfig returns the fields of the bulkloader sheet, for the page.
@@ -225,6 +228,9 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset state.lastValidatedKey = 0>
 	<cfset state.validated = 0>
 	<cfset state.validationComplete = false>
+	<!--- notes that do not stop the load (links that could not be checked), by cf_temp_media key; kept here rather
+		than in status, as any status stops the load --->
+	<cfset state.linkNotes = StructNew()>
 	<cfset state.loaded = 0>
 	<cfreturn state>
 </cffunction>
@@ -593,6 +599,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset state.lastValidatedKey = 0>
 	<cfset state.validated = 0>
 	<cfset state.validationComplete = false>
+	<cfset state.linkNotes = StructNew()>
 
 	<!--- start from no messages, so checking again does not repeat them --->
 	<cfquery name="clearStatus" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="clearStatus_result">
@@ -822,6 +829,15 @@ other values for some methods.  busy means another batch for the same user is st
 			</cfcatch>
 			</cftry>
 			<cfset saveRowCheck(getRows.key, rowCheck)>
+			<cfif NOT structKeyExists(state, "linkNotes")>
+				<!--- a check begun before notes were kept --->
+				<cfset state.linkNotes = StructNew()>
+			</cfif>
+			<cfif structKeyExists(rowCheck, "notes") AND ArrayLen(rowCheck.notes) GT 0>
+				<cfset state.linkNotes[getRows.key] = ArrayToList(rowCheck.notes, " ")>
+			<cfelse>
+				<cfset structDelete(state.linkNotes, getRows.key)>
+			</cfif>
 			<cfset state.lastValidatedKey = getRows.key>
 			<cfset state.validated = state.validated + 1>
 			<cfif getTickCount() - startTick GTE variables.BATCH_SECONDS * 1000>
@@ -999,6 +1015,7 @@ other values for some methods.  busy means another batch for the same user is st
 	<cfset var localPath = localFilePath(mediaUri)>
 	<cfset var localFileFound = false>
 	<cfset var headResult = "">
+	<cfset var statusNumber = "">
 	<cfset var formattedDate = "">
 	<cfset var relationship = "">
 	<cfset var relatedTo = "">
@@ -1018,6 +1035,7 @@ other values for some methods.  busy means another batch for the same user is st
 
 	<cfset check.messages = ArrayNew(1)>
 	<cfset check.updates = ArrayNew(1)>
+	<cfset check.notes = ArrayNew(1)>
 
 	<!--- the media file must exist: a file on this server found on disk saves an http HEAD request for each row,
 		which is what makes checking a large spreadsheet of local media slow --->
@@ -1025,9 +1043,17 @@ other values for some methods.  busy means another batch for the same user is st
 		<cfset localFileFound = true>
 	</cfif>
 	<cfif len(mediaUri) GT 0 AND NOT localFileFound>
-		<cfhttp url="#mediaUri#" method="HEAD" timeout="5" throwonerror="false" result="headResult">
-		<cfif headResult.statusCode NEQ "200 OK">
+		<!--- redirects are followed, and the status of the page they end at is used --->
+		<cfhttp url="#mediaUri#" method="HEAD" timeout="5" throwonerror="false" redirect="yes" result="headResult">
+		<!--- e.g. "200 OK", "403 Forbidden"; not a number when there was no response (host not found, connection
+			failed, timed out) --->
+		<cfset statusNumber = listFirst(trim(headResult.statusCode), " ")>
+		<cfif NOT isNumeric(statusNumber)>
 			<cfset ArrayAppend(check.messages, variables.BAD_LINK_MESSAGE)>
+		<cfelseif ListFind(variables.UNCHECKABLE_LINK_STATUS_CODES, statusNumber) GT 0>
+			<cfset ArrayAppend(check.notes, "MEDIA_URI could not be checked: the site refused the request (#statusNumber#). Check that the link works in a browser.")>
+		<cfelseif statusNumber LT 200 OR statusNumber GE 400>
+			<cfset ArrayAppend(check.messages, 'MEDIA_URI is invalid <span class="text-danger">(bad link, #statusNumber#)</span>')>
 		</cfif>
 	</cfif>
 
