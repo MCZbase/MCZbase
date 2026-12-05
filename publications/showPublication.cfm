@@ -99,13 +99,18 @@ limitations under the License.
 	</cfquery>
 	<cfquery name="getAttributes" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getAttributes_result">
 		SELECT
-			PUBLICATION_ATTRIBUTE_ID ,
-			PUBLICATION_ID ,
-			PUBLICATION_ATTRIBUTE ,
-			PUB_ATT_VALUE
+			publication_attributes.publication_attribute_id,
+			publication_attributes.publication_id,
+			publication_attributes.publication_attribute,
+			publication_attributes.pub_att_value,
+			ctguid_type.guid_type,
+			ctguid_type.resolver_regex,
+			ctguid_type.resolver_replacement
 		FROM publication_attributes
+			JOIN ctpublication_attribute ON publication_attributes.publication_attribute = ctpublication_attribute.publication_attribute
+			LEFT JOIN ctguid_type ON ctpublication_attribute.guid_type = ctguid_type.guid_type
 		WHERE
-			publication_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#url.publication_id#">
+			publication_attributes.publication_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#url.publication_id#">
 	</cfquery>
 	<cfquery name="citedSpecimens" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="citedSpecimens_result">
 		SELECT
@@ -218,7 +223,12 @@ limitations under the License.
 						</cfif>
 						<cfif getAttributes.recordcount GT 0>
 							<cfloop query="getAttributes">
-								<li><strong>#getAttributes.publication_attribute#: </strong> #getAttributes.pub_att_value#</li>
+								<cfif len(getAttributes.guid_type) GT 0>
+									<cfset guidLink = REReplace(getAttributes.pub_att_value, getAttributes.resolver_regex, getAttributes.resolver_replacement)>
+									<li><strong>#encodeForHtml(getAttributes.publication_attribute)#: </strong> <a href="#encodeForHtmlAttribute(guidLink)#" target="_blank">#encodeForHtml(getAttributes.pub_att_value)#</a></li>
+								<cfelse>
+									<li><strong>#encodeForHtml(getAttributes.publication_attribute)#: </strong> #encodeForHtml(getAttributes.pub_att_value)#</li>
+								</cfif>
 							</cfloop>
 						</cfif>
 					</ul>

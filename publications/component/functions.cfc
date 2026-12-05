@@ -1557,10 +1557,15 @@ limitations under the License.
 	<cfset retval = "<input type='text' name='#encodeForHtml(name)#' id='#encodeForHtml(id)#' class='data-entry-input #reqdClr#' #req# value='#encodeForHtml(value)#'>" > <!--- " --->
 	<cftry>
 		<cfquery name="getAttControl" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getAttControl_result">
-			SELECT control
+			SELECT ctpublication_attribute.control, ctguid_type.placeholder
 			FROM ctpublication_attribute
+				LEFT JOIN ctguid_type ON ctpublication_attribute.guid_type = ctguid_type.guid_type
 			WHERE publication_attribute = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#attribute#">
 		</cfquery>
+		<!--- an identifier attribute shows the form its values take --->
+		<cfif len(getAttControl.placeholder) GT 0>
+			<cfset retval = "<input type='text' name='#encodeForHtml(name)#' id='#encodeForHtml(id)#' class='data-entry-input #reqdClr#' #req# value='#encodeForHtml(value)#' placeholder='#encodeForHtmlAttribute(getAttControl.placeholder)#'>" > <!--- " --->
+		</cfif>
 		<!--- is there is a code table specified controlling values for this attribute --->
 		<cfif len(getAttControl.control) gt 0>
 			<!--- handle special cases of autocompletes ---->
@@ -1756,16 +1761,21 @@ limitations under the License.
 			</cfquery>
 			<cfquery name="atts" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="atts_result">
 				SELECT
-					publication_attribute_id,
-					publication_id,
-					publication_attribute,
-					pub_att_value
+					publication_attributes.publication_attribute_id,
+					publication_attributes.publication_id,
+					publication_attributes.publication_attribute,
+					publication_attributes.pub_att_value,
+					ctguid_type.guid_type,
+					ctguid_type.resolver_regex,
+					ctguid_type.resolver_replacement
 				FROM publication_attributes 
+					JOIN ctpublication_attribute ON publication_attributes.publication_attribute = ctpublication_attribute.publication_attribute
+					LEFT JOIN ctguid_type ON ctpublication_attribute.guid_type = ctguid_type.guid_type
 				WHERE 
-					publication_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#publication_id#">
+					publication_attributes.publication_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#publication_id#">
 					<cfif NOT variables.show_all>
 						AND
-						publication_attribute NOT IN (
+						publication_attributes.publication_attribute NOT IN (
 							SELECT publication_attribute
 							FROM cf_pub_type_attribute
 							WHERE
@@ -1780,7 +1790,12 @@ limitations under the License.
 				<ul>
 					<cfloop query="atts">
 						<li>
-							#atts.publication_attribute#: #atts.pub_att_value#
+							<cfif len(atts.guid_type) GT 0>
+								<cfset guidLink = REReplace(atts.pub_att_value, atts.resolver_regex, atts.resolver_replacement)>
+								#encodeForHtml(atts.publication_attribute)#: <a href="#encodeForHtmlAttribute(guidLink)#" target="_blank">#encodeForHtml(atts.pub_att_value)#</a>
+							<cfelse>
+								#encodeForHtml(atts.publication_attribute)#: #encodeForHtml(atts.pub_att_value)#
+							</cfif>
 							<input type="hidden" id="id_#atts.publication_attribute#" value="#atts.publication_attribute_id#">
 							<button class="btn btn-xs btn-secondary" onclick="openEditAttributeDialog('attEditDialog_#atts.publication_attribute_id#','#atts.publication_attribute_id#','#atts.publication_attribute#',reloadAttributes);">Edit</button>
 							<button class="btn btn-xs btn-warning" onclick="deleteAttribute(#atts.publication_attribute_id#,'#atts.publication_attribute#',reloadAllAttributes,null,'id_#atts.publication_attribute#');">Delete</button>
@@ -1853,6 +1868,32 @@ limitations under the License.
 	<cfreturn #serializeJSON(data)#>
 </cffunction>
 
+<!--- checkPubAttributeValue checks a value for a publication attribute that holds an identifier
+  against the pattern of its identifier type, so that a malformed value can be reported to the user
+  rather than surfacing as an error from the database trigger that enforces the same pattern.
+  @param publication_attribute the attribute the value is for.
+  @param pub_att_value the value to check.
+  @return an empty string if the value is acceptable or the attribute is not an identifier,
+    otherwise a message describing the expected form.
+--->
+<cffunction name="checkPubAttributeValue" access="private" returntype="string">
+	<cfargument name="publication_attribute" type="string" required="yes">
+	<cfargument name="pub_att_value" type="string" required="yes">
+
+	<cfset var message = "">
+	<cfset var getGuidType = "">
+	<cfquery name="getGuidType" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getGuidType_result">
+		SELECT ctguid_type.pattern_regex, ctguid_type.placeholder
+		FROM ctpublication_attribute
+			JOIN ctguid_type ON ctpublication_attribute.guid_type = ctguid_type.guid_type
+		WHERE ctpublication_attribute.publication_attribute = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.publication_attribute#">
+	</cfquery>
+	<cfif getGuidType.recordcount EQ 1 AND REFind(getGuidType.pattern_regex, arguments.pub_att_value) EQ 0>
+		<cfset message = "#arguments.publication_attribute# must take the form #getGuidType.placeholder#">
+	</cfif>
+	<cfreturn message>
+</cffunction>
+
 <!--- updateAttribute update a publication_attribute record.
   @param publication_attribute_id the primary key value of the row to update.
   @param publication_id the publication to which the attribute applies (optional,
@@ -1860,7 +1901,8 @@ limitations under the License.
    the publication to which an attribute is applied).
   @param publication_attribute the attribute to update.
   @param pub_att_value the value of the attribute to update.
-  @return a structure with status=updated and id=publication_attribute_id
+  @return a structure with status=updated and id=publication_attribute_id,
+    or status=invalid and a message if the value of an identifier attribute is malformed,
     or if an exception was raised, an http response with http statuscode of 500.
 --->
 <cffunction name="updateAttribute" access="remote" returntype="any" returnformat="json">
@@ -1870,6 +1912,11 @@ limitations under the License.
 	<cfargument name="pub_att_value" type="string" required="yes">
 
 	<cfset data = ArrayNew(1)>
+	<cfset invalidMessage = checkPubAttributeValue(arguments.publication_attribute, arguments.pub_att_value)>
+	<cfif len(invalidMessage) GT 0>
+		<cfset data[1] = { "status" = "invalid", "message" = invalidMessage }>
+		<cfreturn serializeJSON(data)>
+	</cfif>
 	<cftransaction>
 		<cftry>
 			<!--- update the target attribute --->
@@ -1912,7 +1959,8 @@ limitations under the License.
   @param publication_id the publication to which the attribute applies.
   @param publication_attribute the attribute to add.
   @param pub_att_value the value of the attribute to add.
-  @return a structure with status=inserted and id=publication_attribute_id
+  @return a structure with status=inserted and id=publication_attribute_id,
+    or status=invalid and a message if the value of an identifier attribute is malformed,
     or if an exception was raised, an http response with http statuscode of 500.
 --->
 <cffunction name="addAttribute" access="remote" returntype="any" returnformat="json">
@@ -1921,6 +1969,11 @@ limitations under the License.
 	<cfargument name="pub_att_value" type="string" required="yes">
 
 	<cfset data = ArrayNew(1)>
+	<cfset invalidMessage = checkPubAttributeValue(arguments.publication_attribute, arguments.pub_att_value)>
+	<cfif len(invalidMessage) GT 0>
+		<cfset data[1] = { "status" = "invalid", "message" = invalidMessage }>
+		<cfreturn serializeJSON(data)>
+	</cfif>
 	<cftransaction>
 		<cftry>
 			<!--- insert  attribute --->

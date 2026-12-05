@@ -300,6 +300,14 @@ function saveAttribute(publication_attribute_id, publication_id, publication_att
 			pub_att_value: pub_att_value
 		},
 		success: function (result) {
+			// a malformed identifier is reported here, leaving the dialog open to correct it
+			if (result[0].status=='invalid') {
+				$('#'+feedbackdiv).text(result[0].message);
+				$('#'+feedbackdiv).removeClass('text-warning');
+				$('#'+feedbackdiv).removeClass('text-success');
+				$('#'+feedbackdiv).addClass('text-danger');
+				return;
+			}
 			if (jQuery.type(okcallback)==='function') {
 				okcallback();
 			}
@@ -348,6 +356,14 @@ function saveNewAttribute(publication_id, publication_attribute, pub_att_value ,
 			pub_att_value: pub_att_value
 		},
 		success: function (result) {
+			// a malformed identifier is reported here, leaving the dialog open to correct it
+			if (result[0].status=='invalid') {
+				$('#'+feedbackdiv).text(result[0].message);
+				$('#'+feedbackdiv).removeClass('text-warning');
+				$('#'+feedbackdiv).removeClass('text-success');
+				$('#'+feedbackdiv).addClass('text-danger');
+				return;
+			}
 			console.log(result);
 			var status = result[0].status;
 			console.log(status);
