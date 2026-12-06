@@ -3,6 +3,40 @@
 <cfset title="Media">
 <cfset metaDesc="Locate Media, including audio (sound recordings), video (movies), and images (pictures) of specimens, collecting sites, habitat, collectors, and more.">
 <cfinclude template="/includes/_header.cfm">
+<!--- Reached by GET from links across MCZbase (the search API) and by POST from the search forms
+	below; a url value is taken over a posted one, the order ColdFusion's implicit lookup used. --->
+<cfset REQUEST_PARAMETERS = "action,keyword,kwType,label,label_value,media_id,media_type,media_uri,mime_type,number_of_labels,number_of_relations,related_to,relationship,specID,srchType,tag,unlinked">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfif len(url[parameterName]) GT 0>
+		<cfset variables[parameterName] = url[parameterName]>
+	<cfelse>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "nothing">
+</cfif>
+<!---
+	numberedValue the value of one of the numbered search fields (relationship__1, label_value__2 and
+	so on), which the full search form adds rows of, taken from the variables scope, where this page
+	sets some of them, or else the url or the form, the order ColdFusion's implicit lookup used.
+
+	@param name the field name, with its number.
+	@return its value, or an empty string if it was not supplied.
+--->
+<cffunction name="numberedValue" returntype="string" output="false">
+	<cfargument name="name" type="string" required="yes">
+	<cfif structKeyExists(variables, arguments.name)>
+		<cfreturn variables[arguments.name]>
+	<cfelseif structKeyExists(url, arguments.name)>
+		<cfreturn url[arguments.name]>
+	<cfelseif structKeyExists(form, arguments.name)>
+		<cfreturn form[arguments.name]>
+	</cfif>
+	<cfreturn "">
+</cffunction>
 <cfif isdefined("url.collection_object_id")>
      <!---
     	<cflocation url="MediaSearch.cfm?action=search&relationship__1=cataloged_item&related_primary_key__1=#url.collection_object_id#&specID=#url.collection_object_id#" addtoken="false" statusCode="303" >
@@ -19,7 +53,7 @@
 <script type='text/javascript' src='/includes/media.js'></script>
 <cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_media")>
 
-	<cfif isdefined("specID") and len(specID) gt 0>
+	<cfif len(specID) gt 0>
          <cfset createSpecimenMediaShown="true">
 		<cfoutput>
 			<a class="toplinks" href="/media.cfm?action=newMedia&collection_object_id=#specID#">[ Create Specimen media ]</a>
@@ -40,7 +74,7 @@
 </cfif>
 
 <!----------------------------------------------------------------------------------------->
-<cfif #action# is "nothing">
+<cfif action is "nothing">
 	<cfoutput>
     <cfquery name="ctmedia_relationship" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" cachedwithin="#createtimespan(0,0,60,0)#">
 		select media_relationship from ctmedia_relationship 
@@ -218,7 +252,7 @@
     	return findIn;
     }
 </cfscript>
-	<cfif isdefined("srchType") and srchType is "key">
+	<cfif srchType is "key">
 		<cfquery name="findIDs" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" cachedwithin="#createtimespan(0,0,60,0)#">
 			select distinct 
 				media.media_id,media.media_uri,media.mime_type,media.media_type,media.preview_uri, 
@@ -226,19 +260,19 @@
 				MCZBASE.get_media_dcrights(media.media_id) as display, 
 				MCZBASE.is_media_encumbered(media.media_id) hideMedia,
 				MCZBASE.get_media_credit(media.media_id) as credit 
-				<cfif isdefined("keyword") and len(keyword) gt 0>
+				<cfif len(keyword) gt 0>
 					,media_keywords.keywords
 				</cfif>
 			FROM media
 				left join ctmedia_license on media.media_license_id=ctmedia_license.media_license_id
-				<cfif isdefined("keyword") and len(keyword) gt 0>
+				<cfif len(keyword) gt 0>
 					left join media_keywords on media.media_id = media_keywords.media_id
 				</cfif>
 			WHERE
 				media.media_id > 0
 				AND MCZBASE.is_media_encumbered(media.media_id) < 1
-				<cfif isdefined("keyword") and len(keyword) gt 0>
-					<cfif not isdefined("kwType") >
+				<cfif len(keyword) gt 0>
+					<cfif len(kwType) EQ 0>
 						<cfset kwType="all">
 					</cfif>
 					<cfif kwType EQ "phrase">
@@ -262,32 +296,32 @@
 						)
 					</cfif>
 				</cfif>
-				<cfif isdefined("media_uri") and len(media_uri) gt 0>
+				<cfif len(media_uri) gt 0>
 					AND upper(media_uri) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(media_uri)#%">
 				</cfif>
-				<cfif isdefined("tag") and len(tag) gt 0>
+				<cfif len(tag) gt 0>
 					-- tags are not, as would be expected text, but regions of interest on images, implementation appears incomplete.
 					AND media.media_id in (select media_id from tag)
 				</cfif>
-				<cfif isdefined("media_type") and len(media_type) gt 0>
+				<cfif len(media_type) gt 0>
 					AND media_type in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#media_type#" list="yes">)
 				</cfif>
-				<cfif isdefined("media_id") and len(#media_id#) gt 0>
+				<cfif len(media_id) gt 0>
 					AND media.media_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#" list="yes">)
 				</cfif>
-				<cfif isdefined("mime_type") and len(#mime_type#) gt 0>
+				<cfif len(mime_type) gt 0>
 					AND mime_type in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#mime_type#" list="yes">)
 				</cfif>
 				AND rownum <=500
 		</cfquery>
 	<cfelse>
-		<cfif not isdefined("number_of_relations")>
-			<cfif (isdefined("relationship") and len(relationship) gt 0) or (isdefined("related_to") and len(related_to) gt 0)>
+		<cfif len(number_of_relations) EQ 0>
+			<cfif len(relationship) gt 0 or len(related_to) gt 0>
 				<cfset number_of_relations=1>
-				<cfif isdefined("relationship") and len(relationship) gt 0>
+				<cfif len(relationship) gt 0>
 					<cfset relationship__1=relationship>
 				</cfif>
-				<cfif isdefined("related_to") and len(related_to) gt 0>
+				<cfif len(related_to) gt 0>
 					<cfset related_value__1=related_to>
 				</cfif>
 			<cfelse>
@@ -295,17 +329,17 @@
 			</cfif>
 		</cfif>
 	   <cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_media")>
-			<cfif isdefined("unlinked") and unlinked EQ "true">
+			<cfif unlinked EQ "true">
 				<cfset number_of_relations = 0 >
       	</cfif>
       </cfif>
-		<cfif not isdefined("number_of_labels")>
-			<cfif (isdefined("label") and len(label) gt 0) or (isdefined("label__1") and len(label__1) gt 0)>
+		<cfif len(number_of_labels) EQ 0>
+			<cfif len(label) gt 0 or len(numberedValue("label__1")) gt 0>
 				<cfset number_of_labels=1>
-				<cfif isdefined("label") and len(label) gt 0>
+				<cfif len(label) gt 0>
 					<cfset label__1=label>
 				</cfif>
-				<cfif isdefined("label_value") and len(label_value) gt 0>
+				<cfif len(label_value) gt 0>
 					<cfset label_value__1=label_value>
 				</cfif>
 			<cfelse>
@@ -335,19 +369,19 @@
 			WHERE
 				 media.media_id > 0
 				 AND MCZBASE.is_media_encumbered(media.media_id)  < 1 
-				<cfif isdefined("media_uri") and len(media_uri) gt 0>
+				<cfif len(media_uri) gt 0>
 					AND upper(media_uri) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(media_uri)#%">
 				</cfif>
-				<cfif isdefined("media_type") and len(media_type) gt 0>
+				<cfif len(media_type) gt 0>
 					AND upper(media_type) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(media_type)#%">
 				</cfif>
-				<cfif isdefined("mime_type") and len(#mime_type#) gt 0>
+				<cfif len(mime_type) gt 0>
 					AND mime_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#mime_type#">
 				</cfif>
-				<cfif isdefined("tag") and len(tag) gt 0>
+				<cfif len(tag) gt 0>
 					AND media.media_id in (select media_id from tag)
 				</cfif>
-				<cfif isdefined("media_id") and len(media_id) gt 0>
+				<cfif len(media_id) gt 0>
 					AND media.media_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#" list="yes">)
 				</cfif>
 				<cfif number_of_relations EQ 0>
@@ -355,18 +389,9 @@
 					AND media_relations0.media_id is null
 				<cfelseif number_of_relations GT 0>
 					<cfloop from="1" to="#number_of_relations#" index="n">
-						<cftry>
-				        <cfset thisRelationship = #evaluate("relationship__" & n)#>
-						   <cfcatch><cfset thisRelationship = ""></cfcatch>
-		   			</cftry>
-		    			<cftry>
-		        			<cfset thisRelatedItem = #evaluate("related_value__" & n)#>
-			    			<cfcatch><cfset thisRelatedItem = ""></cfcatch>
-		    			</cftry>
-		    			<cftry>
-		         		<cfset thisRelatedKey = #evaluate("related_primary_key__" & n)#>
-			   	 		<cfcatch><cfset thisRelatedKey = ""></cfcatch>
-		    			</cftry>
+						<cfset thisRelationship = numberedValue("relationship__" & n)>
+		    			<cfset thisRelatedItem = numberedValue("related_value__" & n)>
+		    			<cfset thisRelatedKey = numberedValue("related_primary_key__" & n)>
 						<cfif len(#thisRelationship#) gt 0>
 							AND media_relations#n#.media_relationship like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#thisRelationship#%">
 						</cfif>
@@ -379,14 +404,8 @@
 					</cfloop>
 				</cfif>
 				<cfloop from="1" to="#number_of_labels#" index="n">
-					<cftry>
-		   	   	<cfset thisLabel = #evaluate("label__" & n)#>
-			   		<cfcatch><cfset thisLabel = ""></cfcatch>
-	        		</cftry>
-	        		<cftry>
-		        		<cfset thisLabelValue = #evaluate("label_value__" & n)#>
-			    		<cfcatch><cfset thisLabelValue = ""></cfcatch>
-					</cftry>
+					<cfset thisLabel = numberedValue("label__" & n)>
+	        		<cfset thisLabelValue = numberedValue("label_value__" & n)>
 	        		<cfif len(#thisLabel#) gt 0>
 						AND media_labels#n#.media_label = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabel#">
 					</cfif>
@@ -407,7 +426,7 @@
 		</cfif>
 
 		<cfabort>
-	<cfelseif findIDs.recordcount is 1 and not listfindnocase(cgi.REDIRECT_URL,'media',"/") and not  isdefined("specID") >
+	<cfelseif findIDs.recordcount is 1 and not listfindnocase(cgi.REDIRECT_URL,'media',"/") and len(specID) EQ 0>
 		<cfheader statuscode="301" statustext="Moved permanently">
 		<cfheader name="Location" value="/media/#findIDs.media_id#">
 		<cfabort>
@@ -451,7 +470,7 @@
 		<cfset Result_Per_Page=10>
 		<cfset Total_Records=findIDs.recordcount>
 		<cfparam name="URL.offset" default="0">
-		<cfparam name="limit" default="1">
+		<cfparam name="variables.limit" default="1">
 		<cfset limit=URL.offset+Result_Per_Page>
 		<cfset start_result=URL.offset+1>
 
@@ -621,7 +640,7 @@
 							</ul>
 						</cfif>
 						<cfif isdefined("kw.keywords") and len(kw.keywords) gt 0>
-							<cfif isdefined("keyword") and len(keyword) gt 0>
+							<cfif len(keyword) gt 0>
 								<cfset kwds=kw.keywords>
 								<cfloop list="#keyword#" index="k" delimiters=",;: ">
 									<cfset kwds=highlight(kwds,k)>
