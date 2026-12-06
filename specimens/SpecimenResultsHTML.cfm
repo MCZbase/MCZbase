@@ -1,8 +1,16 @@
 <cfset pageTitle="Minimal Specimen Results">
 <cfinclude template="/shared/_header.cfm">
 
+<!--- Reached only by GET: the search form on /SpecimensHTML.cfm and the links built by
+	/specimens/browseSpecimens.cfm. --->
+<cfset REQUEST_PARAMETERS = "any_geography,any_taxa_term,cat_num,collection_cde,collection_id,continent_ocean,country,current_id_only,date_collected,debug,family,island,island_group,islands,part_name,phylum,result_id,spec_locality,type_status">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+
 <cftry>
-	<cfif not isDefined("result_id") OR len(result_id) EQ 0> 
+	<cfif len(result_id) EQ 0> 
 		<!--- new search --->
 		<cfinclude template="/specimens/component/search.cfc" runOnce="true"><!--- constructJsonForField --->
 	
@@ -14,7 +22,7 @@
 
 		<cfset parameters = StructNew()>
 	
-		<cfif isdefined("collection_id") and len(#collection_id#) gt 0>
+		<cfif len(collection_id) gt 0>
 			<cfset StructInsert(parameters,"collection_id",collection_id)>
 			 <!--- lookup collection from collection_id if specified --->
 			<cfquery name="lookupColl" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" timeout="#Application.short_timeout#">
@@ -26,7 +34,7 @@
 				<cfset collection_cde = lookupColl.collection_cde>
 			</cfif>
 		</cfif>
-		<cfif isDefined("collection_cde") AND len(collection_cde) GT 0>
+		<cfif len(collection_cde) GT 0>
 			<cfset StructInsert(parameters,"collection_cde",collection_cde)>
 			<cfset field = '"field": "collection_cde"'>
 			<cfset comparator = '"comparator": "IN"'>
@@ -35,7 +43,7 @@
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("cat_num") AND len(cat_num) GT 0>
+		<cfif len(cat_num) GT 0>
 			<cfset StructInsert(parameters,"cat_num",cat_num)>
 			<cfset openWith = 0>
 			<cfset closeWith = 0>
@@ -44,7 +52,7 @@
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("type_status") AND len(type_status) GT 0>
+		<cfif len(type_status) GT 0>
 			<cfset StructInsert(parameters,"type_status",type_status)>
 			<cfset field = '"field": "citations_type_status"'>
 			<!--- handle special case values, any, any type, any primary --->
@@ -80,9 +88,9 @@
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("any_taxa_term") AND len(any_taxa_term) GT 0>
+		<cfif len(any_taxa_term) GT 0>
 			<cfset StructInsert(parameters,"any_taxa_term",any_taxa_term)>
-			<cfif isDefined("current_id_only") AND current_id_only EQ "current">
+			<cfif current_id_only EQ "current">
 				<cfset field = '"field": "taxa_term"'>
 			<cfelse>
 				<cfset field = '"field": "taxa_term_all"'>
@@ -91,21 +99,21 @@
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("phylum") AND len(phylum) GT 0>
+		<cfif len(phylum) GT 0>
 			<cfset StructInsert(parameters,"phylum",phylum)>
 			<cfset field = '"field": "phylum"'>
 			<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#phylum#",separator="#separator#",nestDepth="#nest#")>
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("family") AND len(family) GT 0>
+		<cfif len(family) GT 0>
 			<cfset StructInsert(parameters,"family",family)>
 			<cfset field = '"field": "family"'>
 			<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#family#",separator="#separator#",nestDepth="#nest#")>
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("any_geography") AND len(any_geography) GT 0>
+		<cfif len(any_geography) GT 0>
 			<cfset StructInsert(parameters,"any_geography",any_geography)>
 			<cfset field = '"field": "any_geography"'>
 			<cfset comparator = '"comparator": ""'>
@@ -131,45 +139,45 @@
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("continent_ocean") AND len(continent_ocean) GT 0>
+		<cfif len(continent_ocean) GT 0>
 			<cfset StructInsert(parameters,"continent_ocean",continent_ocean)>
 			<cfset field = '"field": "continent_ocean"'>
 			<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#continent_ocean#",separator="#separator#",nestDepth="#nest#")>
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("country") AND len(country) GT 0>
+		<cfif len(country) GT 0>
 			<cfset StructInsert(parameters,"country",country)>
 			<cfset field = '"field": "country"'>
 			<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#country#",separator="#separator#",nestDepth="#nest#")>
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("island_group") AND len(island_group) GT 0>
+		<cfif len(island_group) GT 0>
 			<cfset StructInsert(parameters,"island_group",island_group)>
 			<cfset field = '"field": "island_group"'>
 			<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#island_group#",separator="#separator#",nestDepth="#nest#")>
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("islands") AND len(islands) GT 0>
+		<cfif len(islands) GT 0>
 			<cfset island=islands>
 		</cfif>
-		<cfif isDefined("island") AND len(island) GT 0>
+		<cfif len(island) GT 0>
 			<cfset StructInsert(parameters,"island",island)>
 			<cfset field = '"field": "island"'>
 			<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#island#",separator="#separator#",nestDepth="#nest#")>
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("spec_locality") AND len(spec_locality) GT 0>
+		<cfif len(spec_locality) GT 0>
 			<cfset StructInsert(parameters,"spec_locality",spec_locality)>
 			<cfset field = '"field": "spec_locality"'>
 			<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#spec_locality#",separator="#separator#",nestDepth="#nest#")>
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("date_collected") AND len(date_collected) GT 0>
+		<cfif len(date_collected) GT 0>
 			<cfset StructInsert(parameters,"date_collected",date_collected)>
 			<cfset field = '"field": "date_began_date"'>
 			<cfset searchText = reformatDateSearchTerm(searchText="#date_collected#") >
@@ -182,7 +190,7 @@
 			<cfset separator = ",">
 			<cfset join='"join":"and",'>
 		</cfif>
-		<cfif isDefined("part_name") AND len(part_name) GT 0>
+		<cfif len(part_name) GT 0>
 			<cfset StructInsert(parameters,"part_name",part_name)>
 			<cfset field = '"field": "part_name"'>
 			<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#part_name#",separator="#separator#",nestDepth="#nest#")>
@@ -191,7 +199,7 @@
 		</cfif>
 	
 		<cfset search_json = "#search_json#]">
-		<cfif isdefined("debug") AND len(debug) GT 0>
+		<cfif len(debug) GT 0>
 			<cfoutput>
 				<cfdump var="#search_json#">
 				<cfif isdefined("session.roles") and listfindnocase(session.roles,"global_admin")>
