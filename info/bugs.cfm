@@ -18,18 +18,32 @@ limitations under the License.
 --->
 <cfset pageTitle="Report Bug">
 <cfinclude template="/shared/_header.cfm">
-<cfif NOT isDefined("recaptchaWidget")>
+<cfif NOT isDefined("variables.recaptchaWidget")>
 	<cfinclude template="/shared/component/captcha.cfc" runOnce="true">
 </cfif>
-<cfif NOT isDefined("clientAddress")>
+<cfif NOT isDefined("variables.clientAddress")>
 	<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 </cfif>
 
 <cfset FEEDBACK_INSTRUCTIONS="Include DETAILS of the problem plus the text of any error you received, the catalog number of the record causing the issue, or the URL of the non-functioning page.">
 
-<cfif NOT isDefined("action")>
-	<cfset action= "bugReportForm">
+<!--- action arrives by GET (links to the report form, and the redirects back to the list) or by
+	POST from the forms on this page; every other field is posted from those forms. --->
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<cfif len(form.action) GT 0>
+	<cfset variables.action = form.action>
+<cfelse>
+	<cfset variables.action = url.action>
 </cfif>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "bugReportForm">
+</cfif>
+<cfset POSTED_FIELDS = "admin_priority,admin_remarks,admin_solution,bug_id,bugzilla_component,cf_username,complaint,email,form_name,reported_name,resolved,solved_fg,suggested_solution,user_email,user_priority,user_remarks">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
 
 <cfswitch expression="#action#">
 	<cfcase value="bugReportForm">
@@ -154,7 +168,7 @@ limitations under the License.
 									<cfelseif isdefined("session.username") and len(session.username) GT 0>
 										<li class="my-1">Use this form to report problems you have encountered while using the database.</li>
 										<li class="mb-1">You can use this form to report errors with specimen data or you can use the "Report Bad Data" link included on Search Results or Specimen Detail pages.</li>
-										<cfif NOT isDefined("email") OR len(email) EQ 0>
+										<cfif len(email) EQ 0>
 											<li class="mb-1">Include your email address if you wish to be contacted when the issue has been addressed. Your email address will <b>not</b> be released or publicly displayed on our site.</li>
 										</cfif>
 									<cfelse>
@@ -307,7 +321,7 @@ limitations under the License.
 					<cfthrow message="You must be logged in to submit this bug report.">
 				</cfif>
 			</cfif>
-			<cfif isDefined("bugzilla_component") AND bugzilla_component EQ "EnhancementRequest">
+			<cfif bugzilla_component EQ "EnhancementRequest">
 				<cfset bugzilla_component = "Web Interface">
 				<cfset user_priority = "6">
 			</cfif>
@@ -395,7 +409,7 @@ limitations under the License.
 			</cfcatch>
 			</cftry>
 			<cfset sentok="true">
-			<cfif isDefined("bugzilla_component") AND ListContains("Web Interface,Data,Questions,WorkflowSupport",bugzilla_component)>
+			<cfif ListContains("Web Interface,Data,Questions,WorkflowSupport",bugzilla_component)>
 				<cfset bugzilla_component="#bugzilla_component#">
 			<cfelse>
 				<cfset bugzilla_component="Web Interface">
@@ -668,42 +682,42 @@ limitations under the License.
 				where
 					cf_bugs.user_id = cf_users.user_id (+) AND
 					bug_id > 0
-					<cfif isdefined("FORM_NAME") and len(#FORM_NAME#) gt 0>
+					<cfif len(FORM_NAME) gt 0>
 						AND upper(FORM_NAME) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(FORM_NAME))#%">
 					</cfif>
-					<cfif isdefined("reported_name") and len(#reported_name#) gt 0>
+					<cfif len(reported_name) gt 0>
 						AND upper(reported_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(reported_name))#%">
 					</cfif>
-					<cfif isdefined("complaint") and len(#complaint#) gt 0>
+					<cfif len(complaint) gt 0>
 						AND upper(complaint) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(complaint))#%">
 					</cfif>
-					<cfif isdefined("suggested_solution") and len(#suggested_solution#) gt 0>
+					<cfif len(suggested_solution) gt 0>
 						AND upper(suggested_solution) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(suggested_solution))#%">
 					</cfif>
-					<cfif isdefined("admin_solution") and len(#admin_solution#) gt 0>
+					<cfif len(admin_solution) gt 0>
 						AND upper(admin_solution) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(admin_solution))#%">
 					</cfif>
-					<cfif isdefined("user_remarks") and len(#user_remarks#) gt 0>
+					<cfif len(user_remarks) gt 0>
 						AND upper(user_remarks) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(user_remarks))#%">
 					</cfif>
-					<cfif isdefined("user_priority") and len(#user_priority#) gt 0>
+					<cfif len(user_priority) gt 0>
 						AND user_priority = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#user_priority#">
 					</cfif>
-					<cfif isdefined("admin_priority") and len(#admin_priority#) gt 0>
+					<cfif len(admin_priority) gt 0>
 						AND admin_priority = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#admin_priority#">
 					</cfif>
-					<cfif isdefined("cf_username") and len(#cf_username#) gt 0>
+					<cfif len(cf_username) gt 0>
 						AND upper(username) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(cf_username))#%">
 					</cfif>
-					<cfif isdefined("email") and len(#email#) gt 0>
+					<cfif len(email) gt 0>
 						AND upper(email) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(email))#%">
 					</cfif>
-					<cfif isdefined("resolved") and len(#resolved#) gt 0>
+					<cfif len(resolved) gt 0>
 						AND solved_fg =1
 					<cfelse>
 						AND (solved_fg <> 1 OR solved_fg is null)
 					</cfif>
-					<cfif isdefined("bug_id") and len(#bug_id#) gt 0>
+					<cfif len(bug_id) gt 0>
 						AND bug_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#bug_id#">
 					</cfif>
 				order by submission_date DESC
