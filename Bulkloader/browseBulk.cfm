@@ -4,17 +4,22 @@
 <cfset MAX_BULK_ROWS = 450>
 <!--- Entered By lists users with fewer records only when Show all users is ticked. --->
 <cfset ENTEREDBY_MIN_RECORDS = 1>
-<cfif not isdefined("action")>
-	<cfset action="nothing">
+<!--- Reached by GET from the links on this page and elsewhere, and by POST from its own forms,
+	often carrying the same names; a posted value is taken over a url one, as requestValue in
+	bulkEditFilters.cfm does for the filters. --->
+<cfset REQUEST_PARAMETERS = "action,enteredby,accn,colln,returnAction,showOnlyPopulated,c1,c2,c3,op1,op2,op3,v1,v2,v3,uc1,uv1,loaded,column_name,tValue">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	<cfelse>
+		<cfset variables[parameterName] = url[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "nothing">
 </cfif>
-<!--- Declared because the branches below read them unconditionally, so a link that omits one died
-	on an undefined variable.
-	TODO: These are declared without a scope, matching the unscoped reads throughout this file.
-	Giving every reference an explicit url or form scope, as the developer's guide requires, is a
-	separate job from this one. --->
-<cfparam name="enteredby" default="">
-<cfparam name="accn" default="">
-<cfparam name="colln" default="">
 
 <cfinclude template="/Bulkloader/bulkEditFilters.cfm">
 <cfinclude template="/Bulkloader/component/accessionFilter.cfc" runOnce="true">
@@ -54,7 +59,7 @@ table##t th {
 					</cfif>
 				)
 			</cfif>
-			<cfif isdefined("colln") and len(colln) gt 0>
+			<cfif len(colln) gt 0>
 				AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 			</cfif>
 		</cfquery>
@@ -70,7 +75,7 @@ table##t th {
 		<cfset ColNameList = valuelist(cNames.column_name)>
 		<cfset enteredByCleaned = replace(enteredby,"'","","All")>
 		<cfset collnCleaned = replace(colln,"'","","All")>
-		<cfif isDefined("showOnlyPopulated") AND showOnlyPopulated EQ "true">
+		<cfif showOnlyPopulated EQ "true">
 			<!--- optionally, leave unpopulated columns out of download --->
 			<cfloop list="#ColNameList#" index="aColumnName">
 				<cfquery name="checkForData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -90,7 +95,7 @@ table##t th {
 								</cfif>
 							)
 						</cfif>
-						<cfif isdefined("colln") and len(colln) gt 0>
+						<cfif len(colln) gt 0>
 							AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 						</cfif>
 				</cfquery>
@@ -114,7 +119,7 @@ table##t th {
 						</cfif>
 					)
 				</cfif>
-				<cfif isdefined("colln") and len(colln) gt 0>
+				<cfif len(colln) gt 0>
 					AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 				</cfif>
 		</cfquery>
@@ -149,7 +154,7 @@ table##t th {
 		<a href="/download/#fname#">Click here if your file does not automatically download.</a>
 	</cfoutput>
 </cfif>
-<cfif isDefined("action") AND action is "listUniqueProblems">
+<cfif action is "listUniqueProblems">
 	<cfset enteredByCleaned = replace(enteredby,"'","","All")>
 	<cfset collnCleaned = replace(colln,"'","","All")>
 	<cfquery name="countData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -168,7 +173,7 @@ table##t th {
 				</cfif>
 			)
 		</cfif>
-		<cfif isdefined("colln") and len(colln) gt 0>
+		<cfif len(colln) gt 0>
 			AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 		</cfif>
 	</cfquery>
@@ -202,7 +207,7 @@ table##t th {
 				</cfif>
 			)
 		</cfif>
-		<cfif isdefined("colln") and len(colln) gt 0>
+		<cfif len(colln) gt 0>
 			AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 		</cfif>
 		ORDER BY loaded
@@ -233,7 +238,7 @@ table##t th {
 					<cfif len(accn) gt 0>
 						#encodeForHtml(describeAccessions(accn))#
 					</cfif>
-					<cfif isdefined("colln") and len(colln) gt 0>
+					<cfif len(colln) gt 0>
 						in collection(s) #encodeForHtml(colln)#
 					</cfif>
 				</p>
@@ -260,10 +265,10 @@ table##t th {
 					</thead>
 					<tbody>
 						<cfset baseDoBulk = "?action=sqlTab&enteredby=#enteredby#">
-						<cfif isdefined("accn") and len(accn) gt 0>
+						<cfif len(accn) gt 0>
 							<cfset baseDoBulk = "#baseDoBulk#&accn=#accn#">
 						</cfif>
-						<cfif isdefined("colln") and len(colln) gt 0>
+						<cfif len(colln) gt 0>
 							<cfset baseDoBulk = "#baseDoBulk#&colln=#colln#">
 						</cfif>
 						<cfloop index="i" from="1" to="#ArrayLen(loadedArray)#">
@@ -284,7 +289,7 @@ table##t th {
 											</cfif>
 										)
 									</cfif>
-									<cfif isdefined("colln") and len(colln) gt 0>
+									<cfif len(colln) gt 0>
 										AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 									</cfif>
 							</cfquery>
@@ -329,7 +334,7 @@ table##t th {
 												</cfif>
 											)
 										</cfif>
-										<cfif isdefined("colln") and len(colln) gt 0>
+										<cfif len(colln) gt 0>
 											AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 										</cfif>
 								</cfquery>
@@ -352,7 +357,7 @@ table##t th {
 													</cfif>
 												)
 											</cfif>
-											<cfif isdefined("colln") and len(colln) gt 0>
+											<cfif len(colln) gt 0>
 												AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 											</cfif>
 									</cfquery>
@@ -413,7 +418,7 @@ table##t th {
 				</cfif>
 			)
 		</cfif>
-		<cfif isdefined("colln") and len(colln) gt 0>
+		<cfif len(colln) gt 0>
 			AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 		</cfif>
 	</cfquery>
@@ -432,7 +437,7 @@ table##t th {
 				<cfif len(accn) gt 0>
 					#encodeForHtml(describeAccessions(accn))#
 				</cfif>
-				<cfif isdefined("colln") and len(colln) gt 0>
+				<cfif len(colln) gt 0>
 					in collection(s) #encodeForHtml(colln)#
 				</cfif>
 				.</p>
@@ -458,7 +463,7 @@ table##t th {
 				</cfquery>
 				<cfset ColNameList = valuelist(cNames.column_name)>
 				<cfset ColNameList = replace(ColNameList,"COLLECTION_OBJECT_ID","","all")>
-				<cfif isDefined("showOnlyPopulated") AND showOnlyPopulated EQ "true">
+				<cfif showOnlyPopulated EQ "true">
 					<!--- optionally, leave unpopulated columns out of grid --->
 					<cfloop list="#ColNameList#" index="aColumnName">
 						<cfquery name="checkForData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -478,7 +483,7 @@ table##t th {
 									</cfif>
 								)
 							</cfif>
-							<cfif isdefined("colln") and len(colln) gt 0>
+							<cfif len(colln) gt 0>
 								AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 							</cfif>
 						</cfquery>
@@ -504,7 +509,7 @@ table##t th {
 				<a class="px-1 h4" href="browseBulk.cfm?action=download&enteredby=#enteredby#&accn=#accn#&colln=#colln#&showOnlyPopulated=true">Download CSV (data only)</a>
 				<span class="h4">&nbsp;~&nbsp;</span> 
 				<a class="px-1 h4" href="browseBulk.cfm?action=download&enteredby=#enteredby#&accn=#accn#&colln=#colln#">Download CSV (all columns)</a>
-				<cfif isDefined("showOnlyPopulated") AND showOnlyPopulated EQ "true">
+				<cfif showOnlyPopulated EQ "true">
 					<span class="h4">&nbsp;~&nbsp;</span> 
 					<!--- change state --->
 					<a class="px-1 h4" href="browseBulk.cfm?action=ajaxGrid&enteredby=#enteredby#&accn=#accn#&colln=#colln#">Show All Columns</a>
@@ -780,7 +785,7 @@ table##t th {
 <!----------------------------------------------------------->
 <cfif action is "runSQLUp">
 	<cfoutput>
-		<cfif not isdefined("uc1") or not isdefined("uv1") or len(uc1) is 0 or len(uv1) is 0>
+		<cfif len(uc1) is 0 or len(uv1) is 0>
 			Not enough information. <cfabort>
 		</cfif>
 		<cfif NOT structKeyExists(BULKLOADERCOLUMNS, ucase(trim(uc1)))>
@@ -830,22 +835,22 @@ table##t th {
 				</cfloop>
 		</cfquery>
 		<cfset rUrl="browseBulk.cfm?action=sqlTab&enteredby=#enteredby#">
-		<cfif isdefined("accn") and len(accn) gt 0>
+		<cfif len(accn) gt 0>
 			<cfset rUrl="#rUrl#&accn=#accn#">
 		</cfif>		
-		<cfif isdefined("colln") and len(colln) gt 0>
+		<cfif len(colln) gt 0>
 			<cfset rUrl = "#rUrl#&colln=#colln#">
 		</cfif>
-		<cfif isdefined("c1") and len(c1) gt 0 and isdefined("op1") and len(op1) gt 0 and isdefined("v1") and len(v1) gt 0>
+		<cfif len(c1) gt 0 and len(op1) gt 0 and len(v1) gt 0>
 			<cfset rUrl="#rUrl#&c1=#encodeForUrl(c1)#&op1=#encodeForUrl(op1)#&v1=#encodeForUrl(v1)#"> 
 		</cfif>
-		<cfif isdefined("c2") and len(c2) gt 0 and isdefined("op2") and len(op2) gt 0 and isdefined("v2") and len(v2) gt 0>
+		<cfif len(c2) gt 0 and len(op2) gt 0 and len(v2) gt 0>
 			<cfset rUrl="#rUrl#&c2=#encodeForUrl(c2)#&op2=#encodeForUrl(op2)#&v2=#encodeForUrl(v2)#"> 
 		</cfif>
-		<cfif isdefined("c3") and len(c3) gt 0 and isdefined("op3") and len(op3) gt 0 and isdefined("v3") and len(v3) gt 0>
+		<cfif len(c3) gt 0 and len(op3) gt 0 and len(v3) gt 0>
 			<cfset rUrl="#rUrl#&c3=#encodeForUrl(c3)#&op3=#encodeForUrl(op3)#&v3=#encodeForUrl(v3)#"> 
 		</cfif>
-		<cfif isdefined("showOnlyPopulated") and len(showOnlyPopulated) gt 0>
+		<cfif len(showOnlyPopulated) gt 0>
 			<cfset rUrl="#rUrl#&showOnlyPopulated=#showOnlyPopulated#"> 
 		</cfif>
 		<cflocation url="#rUrl#" addtoken="false">
@@ -854,12 +859,6 @@ table##t th {
 <!----------------------------------------------------------->
 <cfif action is "sqlTab">
 	<cfoutput>
-		<cfif NOT isdefined("accn")>
-			<cfset accn = "">
-		</cfif>
-		<cfif NOT isdefined("colln")>
-			<cfset colln = "">
-		</cfif>
 		<cfset enteredByCleaned = replace(enteredby,"'","","All")>
 		<cfset collnCleaned = replace(colln,"'","","All")>
 		<cfquery name="countData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -878,7 +877,7 @@ table##t th {
 					</cfif>
 				)
 			</cfif>
-			<cfif isdefined("colln") and len(colln) gt 0>
+			<cfif len(colln) gt 0>
 				AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 			</cfif>
 		</cfquery>
@@ -935,7 +934,7 @@ table##t th {
 				order by BULKLOADER_FIELD_ORDER.sort_order, user_tab_cols.internal_column_id
 		</cfquery>
 		<cfset sortableLimit = 50>
-		<cfif isDefined("showOnlyPopulated") AND showOnlyPopulated EQ "true">
+		<cfif showOnlyPopulated EQ "true">
 			<cfset sortableLimit = MAX_BULK_ROWS>
 		</cfif>
 		<div class="container-fluid">
@@ -958,7 +957,7 @@ table##t th {
 							<cfif len(accn) gt 0>
 								#encodeForHtml(describeAccessions(accn))#
 							</cfif>
-							<cfif isdefined("colln") and len(colln) gt 0>
+							<cfif len(colln) gt 0>
 								in collection(s) #encodeForHtml(colln)#
 							</cfif>
 							<cfif countData.ct GT MAX_BULK_ROWS>
@@ -966,7 +965,7 @@ table##t th {
 							</cfif>.
 						</h2>
 						<h4>
-							<cfif isDefined("showOnlyPopulated") AND showOnlyPopulated EQ "true">
+							<cfif showOnlyPopulated EQ "true">
 								<cfset showPop = "&showOnlyPopulated=true">
 								<cfset showPopLabel = "(data only)">
 								<cfset showToggleLabel = "all columns">
@@ -992,10 +991,10 @@ table##t th {
 						<form name="filter" method="post" action="browseBulk.cfm"  class="col-auto float-left px-0">
 							<input type="hidden" name="action" value="sqlTab">
 							<input type="hidden" name="enteredby" value="#enteredby#">
-							<cfif isdefined("accn") and len(accn) gt 0>
+							<cfif len(accn) gt 0>
 								<input type="hidden" name="accn" value="#accn#">
 							</cfif>
-							<cfif isdefined("colln") and len(colln) gt 0>
+							<cfif len(colln) gt 0>
 								<input type="hidden" name="colln" value="#colln#">
 							</cfif>
 							<h2 class="h3">
@@ -1020,20 +1019,20 @@ table##t th {
 												<option value=""></option>
 												<cfloop query="cNames">
 													<option 
-														<cfif isdefined("c1") and c1 is column_name> selected="selected" </cfif>value="#column_name#">#column_name#</option>
+														<cfif c1 is column_name> selected="selected" </cfif>value="#column_name#">#column_name#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td>
 											<select name="op1" size="1">
-												<option <cfif isdefined("op1") and op1 is "="> selected="selected" </cfif>value="=">=</option>
-												<option <cfif isdefined("op1") and op1 is "like"> selected="selected" </cfif>value="like">like</option>
-												<option <cfif isdefined("op1") and op1 is "in"> selected="selected" </cfif>value="in">in</option>
-												<option <cfif isdefined("op1") and op1 is "between"> selected="selected" </cfif>value="between">between</option>
+												<option <cfif op1 is "="> selected="selected" </cfif>value="=">=</option>
+												<option <cfif op1 is "like"> selected="selected" </cfif>value="like">like</option>
+												<option <cfif op1 is "in"> selected="selected" </cfif>value="in">in</option>
+												<option <cfif op1 is "between"> selected="selected" </cfif>value="between">between</option>
 											</select>
 										</td>
 										<td>
-											<input type="text" name="v1" <cfif isdefined("v1")> value="#v1#"</cfif> size="50">
+											<input type="text" name="v1"  value="#v1#" size="50">
 										</td>
 									</tr>
 									<tr>
@@ -1042,20 +1041,20 @@ table##t th {
 												<option value=""></option>
 												<cfloop query="cNames">
 													<option 
-														<cfif isdefined("c2") and #c2# is #column_name#> selected="selected" </cfif>value="#column_name#">#column_name#</option>
+														<cfif #c2# is #column_name#> selected="selected" </cfif>value="#column_name#">#column_name#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td>
 											<select name="op2" size="1">
-												<option <cfif isdefined("op2") and op2 is "="> selected="selected" </cfif>value="=">=</option>
-												<option <cfif isdefined("op2") and op2 is "like"> selected="selected" </cfif>value="like">like</option>
-												<option <cfif isdefined("op2") and op2 is "in"> selected="selected" </cfif>value="in">in</option>
-												<option <cfif isdefined("op2") and op2 is "between"> selected="selected" </cfif>value="between">between</option>
+												<option <cfif op2 is "="> selected="selected" </cfif>value="=">=</option>
+												<option <cfif op2 is "like"> selected="selected" </cfif>value="like">like</option>
+												<option <cfif op2 is "in"> selected="selected" </cfif>value="in">in</option>
+												<option <cfif op2 is "between"> selected="selected" </cfif>value="between">between</option>
 											</select>
 										</td>
 										<td>
-											<input type="text" name="v2" <cfif isdefined("v2")> value="#v2#"</cfif> size="50">
+											<input type="text" name="v2"  value="#v2#" size="50">
 										</td>
 									</tr>
 									<tr>
@@ -1064,20 +1063,20 @@ table##t th {
 												<option value=""></option>
 												<cfloop query="cNames">
 													<option 
-														<cfif isdefined("c3") and #c3# is #column_name#> selected="selected" </cfif>value="#column_name#">#column_name#</option>
+														<cfif #c3# is #column_name#> selected="selected" </cfif>value="#column_name#">#column_name#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td>
 											<select name="op3" size="1">
-												<option <cfif isdefined("op3") and op3 is "="> selected="selected" </cfif>value="=">=</option>
-												<option <cfif isdefined("op3") and op3 is "like"> selected="selected" </cfif>value="like">like</option>
-												<option <cfif isdefined("op3") and op3 is "in"> selected="selected" </cfif>value="in">in</option>
-												<option <cfif isdefined("op3") and op3 is "between"> selected="selected" </cfif>value="between">between</option>
+												<option <cfif op3 is "="> selected="selected" </cfif>value="=">=</option>
+												<option <cfif op3 is "like"> selected="selected" </cfif>value="like">like</option>
+												<option <cfif op3 is "in"> selected="selected" </cfif>value="in">in</option>
+												<option <cfif op3 is "between"> selected="selected" </cfif>value="between">between</option>
 											</select>
 										</td>
 										<td>
-											<input type="text" name="v3" <cfif isdefined("v3")> value="#v3#"</cfif> size="50">
+											<input type="text" name="v3"  value="#v3#" size="50">
 										</td>
 									</tr>
 									<tr>
@@ -1086,7 +1085,7 @@ table##t th {
 										</td>
 										<td colspan="3">
 											<select name="showOnlyPopulated" id="showOnlyPopulated">
-												<cfif isDefined("showOnlyPopulated") and showOnlyPopulated EQ "true">
+												<cfif showOnlyPopulated EQ "true">
 													<cfset selectedAll = "">
 													<cfset selectedOnly = "selected">
 												<cfelse>
@@ -1125,26 +1124,26 @@ table##t th {
 						<form name="up" method="post" action="browseBulk.cfm" class="col-auto float-left px-0">
 							<input type="hidden" name="action" value="runSQLUp">
 							<input type="hidden" name="enteredby" value="#enteredby#">
-							<cfif isDefined("showOnlyPopulated")>
+							<cfif len(showOnlyPopulated) GT 0>
 								<input type="hidden" name="showOnlyPopulated" value="#showOnlyPopulated#">
 							</cfif>
-							<cfif isdefined("accn") and len(accn) gt 0>
+							<cfif len(accn) gt 0>
 								<input type="hidden" name="accn" value="#accn#">
 							</cfif>
-							<cfif isdefined("colln") and len(colln) gt 0>
+							<cfif len(colln) gt 0>
 								<input type="hidden" name="colln" value="#colln#">
 							</cfif>
-							<cfif isdefined("c1") and len(#c1#) gt 0 and isdefined("op1") and len(#op1#) gt 0 and isdefined("v1") and len(#v1#) gt 0>
+							<cfif len(c1) gt 0 and len(op1) gt 0 and len(v1) gt 0>
 								<input type="hidden" name="c1" value="#c1#">
 								<input type="hidden" name="op1" value="#op1#">
 								<input type="hidden" name="v1" value="#v1#">			
 							</cfif>
-							<cfif isdefined("c2") and len(#c2#) gt 0 and isdefined("op2") and len(#op2#) gt 0 and isdefined("v2") and len(#v2#) gt 0>
+							<cfif len(c2) gt 0 and len(op2) gt 0 and len(v2) gt 0>
 								<input type="hidden" name="c2" value="#c2#">
 								<input type="hidden" name="op2" value="#op2#">
 								<input type="hidden" name="v2" value="#v2#">			
 							</cfif>
-							<cfif isdefined("c3") and len(#c3#) gt 0 and isdefined("op3") and len(#op3#) gt 0 and isdefined("v3") and len(#v3#) gt 0>
+							<cfif len(c3) gt 0 and len(op3) gt 0 and len(v3) gt 0>
 								<input type="hidden" name="c3" value="#c3#">
 								<input type="hidden" name="op3" value="#op3#">
 								<input type="hidden" name="v3" value="#v3#">			
@@ -1188,7 +1187,7 @@ table##t th {
 						To empty a column, select the column, click "NULL" for the value, and then update. To sort, click on a column header and wait. The length of delay is proportional to the number of rows in the table.	Use your browser Find functionality ("control" + "F") to locate a column header or value.</p>
 					</div>
 					<cfset ColNameList = valuelist(cNames.column_name)>
-					<cfif isDefined("showOnlyPopulated") AND showOnlyPopulated EQ "true">
+					<cfif showOnlyPopulated EQ "true">
 						<!--- optionally, leave unpopulated columns out of table --->
 						<cfloop query="cNames">
 							<cfset aColumnName=cNames.column_name>
@@ -1209,7 +1208,7 @@ table##t th {
 										</cfif>
 									)
 								</cfif>
-								<cfif isdefined("colln") and len(colln) gt 0>
+								<cfif len(colln) gt 0>
 									AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 								</cfif>
 							</cfquery>
@@ -1364,7 +1363,7 @@ table##t th {
 						</cfif>
 					)
 				</cfif>
-				<cfif isdefined("colln") and len(colln) gt 0>
+				<cfif len(colln) gt 0>
 					AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 				</cfif>
 		</cfquery>
@@ -1397,7 +1396,7 @@ table##t th {
 					</cfif>
 				)
 			</cfif>
-			<cfif isdefined("colln") and len(colln) gt 0>
+			<cfif len(colln) gt 0>
 				AND institution_acronym || ':' || collection_cde IN (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCleaned#" list="yes">)
 			</cfif>
 		</cfquery>
@@ -1471,7 +1470,7 @@ table##t th {
 					</cfloop>
 
 					<cfinput type="submit" name="save" value="Save Changes In Grid">
-					<cfif isDefined("showOnlyPopulated") AND showOnlyPopulated EQ "true">
+					<cfif showOnlyPopulated EQ "true">
 						<cfset showPop = "&showOnlyPopulated=true">
 						<cfset showPopLabel = "(data only)">
 					<cfelse>
