@@ -1,10 +1,25 @@
+<!--- action and transaction_id arrive by GET from links (new, edit) or by POST from the forms on the page (makeBorrow, getFile, and deleBorrow); the other fields are only posted, by the new borrow form or, for FiletoUpload, the item upload form. --->
+<cfset REQUEST_PARAMETERS = "action,transaction_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfset POSTED_FIELDS = "additional_out_contact_agent_id,auth_agent_id,borrow_number,borrow_status,collection_id,date_entered,description_of_borrow,due_date,FiletoUpload,for_use_by_agent_id,inhouse_contact_agent_id,lender_loan_type,lenders_instructions,lenders_invoice_returned_fg,lenders_loan_date,lenders_trans_num_cde,lending_institution_agent_id,nature_of_material,no_of_specimens,outside_contact_agent_id,over_agent_id,received_agent_id,received_date,received_from_agent_id,return_acknowledged_date,trans_date,trans_remarks">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
 <cfset pageTitle = "Manage Borrow">
-<cfif isdefined("action") AND action EQ 'new'>
+<cfif action EQ 'new'>
 	<cfset pageTitle = "Create Borrow">
 </cfif>
-<cfif isdefined("action") AND action EQ 'edit'>
+<cfif action EQ 'edit'>
 	<cfset pageTitle = "Edit Borrow">
-	<cfif isdefined("transaction_id") >
+	<cfif len(transaction_id) GT 0>
 		<cfquery name="borrowNumber" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select
 				borrow_number
@@ -38,7 +53,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 -->
-<cfif not isdefined('action') OR action is "nothing">
+<cfif len(action) EQ 0 OR action is "nothing">
 	<!--- redirect to borrow search page --->
 	<cflocation url="/Transactions.cfm?action=findBorrows" addtoken="false">
 </cfif>
@@ -548,7 +563,7 @@ limitations under the License.
 	<cfinclude template="/transactions/component/functions.cfc" runOnce="true">
 	<cfinclude template="/transactions/component/borrowFunctions.cfc" runOnce="true">
 	
-	<cfif not isdefined("transaction_id") or len(transaction_id) EQ 0>
+	<cfif len(transaction_id) EQ 0>
 		<cfthrow message="Edit Borrow called without a transaction_id for the borrow to be edited">
 	</cfif>
 	<cfoutput>
@@ -1475,24 +1490,11 @@ limitations under the License.
 <!-------------------------------------------------------------------------------------------------->
 <cfif action is "makeBorrow">
 	<cfoutput>
-		<cfif not isDefined("date_entered") OR len(date_entered) is 0 >
+		<cfif len(date_entered) is 0 >
 			<cfset date_entered = dateformat(now(),"yyyy-mm-dd") >
 		</cfif>
 		<cfif
-			( 
-				not isDefined("collection_id") OR 
-				not isDefined("borrow_number") OR
-				not isDefined("borrow_status") OR
-				not isDefined("trans_date") OR
-				not isDefined("no_of_specimens") OR
-				not isDefined("nature_of_material") OR
-				not isDefined("description_of_borrow") OR
-				not isDefined("inhouse_contact_agent_id") OR
-				not isDefined("received_agent_id") OR
-				not isDefined("received_from_agent_id") OR
-				not isDefined("over_agent_id") OR
-				not isDefined("lending_institution_agent_id")
-			) OR (
+			(
 				len(collection_id) is 0 OR 
 				len(borrow_number) is 0 OR
 				len(borrow_status) is 0 OR
@@ -1572,7 +1574,7 @@ limitations under the License.
 					<cfif len(#lenders_loan_date#) gt 0>
 						,lenders_loan_date
 					</cfif>
-					<cfif isdefined('return_acknowledged_date') AND len(#return_acknowledged_date#) gt 0>
+					<cfif len(return_acknowledged_date) gt 0>
 						,return_acknowledged_date
 					</cfif>
 				) VALUES (
@@ -1602,7 +1604,7 @@ limitations under the License.
 					<cfif len(#lenders_loan_date#) gt 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#lenders_loan_date#">
 					</cfif>
-					<cfif isdefined('return_acknowledged_date') AND len(#return_acknowledged_date#) gt 0>
+					<cfif len(return_acknowledged_date) gt 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#return_acknowledged_date#">
 					</cfif>
 				)
@@ -1657,7 +1659,7 @@ limitations under the License.
 					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#inhouse_contact_agent_id#">,
 					'in-house contact')
 			</cfquery>
-			<cfif isdefined("auth_agent_id") and len(auth_agent_id) gt 0>
+			<cfif len(auth_agent_id) gt 0>
 				<cfquery name="q_outauthAgent" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1669,7 +1671,7 @@ limitations under the License.
 						'outside authorized by')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("for_use_by_agent_id") and len(for_use_by_agent_id) gt 0>
+			<cfif len(for_use_by_agent_id) gt 0>
 				<cfquery name="q_forUseBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1681,7 +1683,7 @@ limitations under the License.
 						'for use by')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("outside_contact_agent_id") and len(outside_contact_agent_id) gt 0>
+			<cfif len(outside_contact_agent_id) gt 0>
 				<cfquery name="q_addinhousecontact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1693,7 +1695,7 @@ limitations under the License.
 						'outside contact')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("additional_out_contact_agent_id") and len(additional_out_contact_agent_id) gt 0>
+			<cfif len(additional_out_contact_agent_id) gt 0>
 				<cfquery name="q_addoutsidecontact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
