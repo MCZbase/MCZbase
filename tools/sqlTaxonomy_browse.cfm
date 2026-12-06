@@ -73,63 +73,69 @@
 			<input type="submit" value="show in table below">
 			</form>
 
-<cfif #Action# is "findem">
+<!--- Loaded by the frame in tools/sqlTaxonomy.cfm without parameters; the search form above posts back here. --->
+<cfset REQUEST_PARAMETERS = "action,TAXON_NAME_ID,PHYLCLASS,PHYLORDER,SUBORDER,FAMILY,SUBFAMILY,GENUS,SPECIES,SUBGENUS,SUBSPECIES,SOURCE_AUTHORITY,AUTHOR_TEXT,INFRASPECIFIC_RANK,PHYLUM,TRIBE,VALID_CATALOG_TERM_FG,FULL_TAXON_NAME,nomenclatural_code">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
+<cfif variables.action is "findem">
 	<cfoutput>
 		<cfquery name="getData" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select * from taxonomy where
 			1=1
-			<cfif isdefined("TAXON_NAME_ID") and len(#TAXON_NAME_ID#) gt 0>
+			<cfif len(TAXON_NAME_ID) gt 0>
 				and TAXON_NAME_ID IN ( <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#replace(TAXON_NAME_ID, ' ', '', 'all')#" list="yes"> )
 			</cfif>
-			<cfif isdefined("PHYLCLASS") and len(#PHYLCLASS#) gt 0>
+			<cfif len(PHYLCLASS) gt 0>
 				and upper(PHYLCLASS) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(PHYLCLASS)#%">
 			</cfif>
-			<cfif isdefined("PHYLORDER") and len(#PHYLORDER#) gt 0>
+			<cfif len(PHYLORDER) gt 0>
 				and upper(PHYLORDER) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(PHYLORDER)#%">
 			</cfif>
-			<cfif isdefined("SUBORDER") and len(#SUBORDER#) gt 0>
+			<cfif len(SUBORDER) gt 0>
 				and upper(SUBORDER) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(SUBORDER)#%">
 			</cfif>
-			<cfif isdefined("FAMILY") and len(#FAMILY#) gt 0>
+			<cfif len(FAMILY) gt 0>
 				and upper(FAMILY) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(FAMILY)#%">
 			</cfif>
-			<cfif isdefined("SUBFAMILY") and len(#SUBFAMILY#) gt 0>
+			<cfif len(SUBFAMILY) gt 0>
 				and upper(SUBFAMILY) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(SUBFAMILY)#%">
 			</cfif>
-			<cfif isdefined("GENUS") and len(#GENUS#) gt 0>
+			<cfif len(GENUS) gt 0>
 				and upper(GENUS) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(GENUS)#%">
 			</cfif>
-			<cfif isdefined("SPECIES") and len(#SPECIES#) gt 0>
+			<cfif len(SPECIES) gt 0>
 				and upper(SPECIES) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(SPECIES)#%">
 			</cfif>
-			<cfif isdefined("SUBGENUS") and len(#SUBGENUS#) gt 0>
+			<cfif len(SUBGENUS) gt 0>
 				and upper(SUBGENUS) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(SUBGENUS)#%">
 			</cfif>
-			<cfif isdefined("SUBSPECIES") and len(#SUBSPECIES#) gt 0>
+			<cfif len(SUBSPECIES) gt 0>
 				and upper(SUBSPECIES) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(SUBSPECIES)#%">
 			</cfif>
-			<cfif isdefined("SOURCE_AUTHORITY") and len(#SOURCE_AUTHORITY#) gt 0>
+			<cfif len(SOURCE_AUTHORITY) gt 0>
 				and upper(SOURCE_AUTHORITY) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(SOURCE_AUTHORITY)#%">
 			</cfif>
-			<cfif isdefined("AUTHOR_TEXT") and len(#AUTHOR_TEXT#) gt 0>
+			<cfif len(AUTHOR_TEXT) gt 0>
 				and upper(AUTHOR_TEXT) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(AUTHOR_TEXT)#%">
 			</cfif>
-			<cfif isdefined("INFRASPECIFIC_RANK") and len(#INFRASPECIFIC_RANK#) gt 0>
+			<cfif len(INFRASPECIFIC_RANK) gt 0>
 				and upper(INFRASPECIFIC_RANK) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(INFRASPECIFIC_RANK)#%">
 			</cfif>
-			<cfif isdefined("PHYLUM") and len(#PHYLUM#) gt 0>
+			<cfif len(PHYLUM) gt 0>
 				and upper(PHYLUM) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(PHYLUM)#%">
 			</cfif>
-			<cfif isdefined("TRIBE") and len(#TRIBE#) gt 0>
+			<cfif len(TRIBE) gt 0>
 				and upper(TRIBE) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(TRIBE)#%">
 			</cfif>
-			<cfif isdefined("VALID_CATALOG_TERM_FG") and len(#VALID_CATALOG_TERM_FG#) gt 0>
+			<cfif len(VALID_CATALOG_TERM_FG) gt 0>
 				and VALID_CATALOG_TERM_FG = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#VALID_CATALOG_TERM_FG#">
 			</cfif>
-			<cfif isdefined("FULL_TAXON_NAME") and len(#FULL_TAXON_NAME#) gt 0>
+			<cfif len(FULL_TAXON_NAME) gt 0>
 				and upper(FULL_TAXON_NAME) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(FULL_TAXON_NAME)#%">
 			</cfif>
-			<cfif isdefined("nomenclatural_code") and len(#nomenclatural_code#) gt 0>
+			<cfif len(nomenclatural_code) gt 0>
 				and upper(nomenclatural_code) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(nomenclatural_code)#%">
 			</cfif>
 			
