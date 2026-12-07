@@ -63,14 +63,29 @@ limitations under the License.
 	group by kingdom, phylorder
 	order by phylorder
 </cfquery>
+<!--- by taxon rather than by the current identification's scientific name, which is built from a formula
+	(e.g. A sp.) and so need not match a taxon's name, so the links can search on taxon_name_id --->
 <cfquery name="notkingdoms" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" cachedwithin="#CreateTimeSpan(0,24,0,0)#" timeout="#Application.query_timeout#" >
-	select count(*) ct, scientific_name
-	from 
-		<cfif ucase(session.flatTableName) EQ "FLAT"> flat <cfelse> filtered_flat </cfif>
-	where kingdom is null and phylum is null and phylorder is null
-	group by scientific_name
-	order by scientific_name
-</cfquery> 
+	SELECT
+		count(DISTINCT flatTable.collection_object_id) ct,
+		taxonomy.taxon_name_id,
+		taxonomy.scientific_name
+	FROM
+		<cfif ucase(session.flatTableName) EQ "FLAT"> flat <cfelse> filtered_flat </cfif> flatTable
+		JOIN identification ON flatTable.collection_object_id = identification.collection_object_id
+			AND identification.accepted_id_fg = 1
+		JOIN identification_taxonomy ON identification.identification_id = identification_taxonomy.identification_id
+		JOIN taxonomy ON identification_taxonomy.taxon_name_id = taxonomy.taxon_name_id
+	WHERE
+		flatTable.kingdom IS NULL
+		AND flatTable.phylum IS NULL
+		AND flatTable.phylorder IS NULL
+	GROUP BY
+		taxonomy.taxon_name_id,
+		taxonomy.scientific_name
+	ORDER BY
+		taxonomy.scientific_name
+</cfquery>
 
 <cfset specimenSearch="/Specimens.cfm?execute=true&action=fixedSearch">
 <!--- the two searches name the special type status value for all primary types differently --->
@@ -831,7 +846,7 @@ limitations under the License.
 												<ol class="#notkValues# pt-2 px-0 px-md-2 mx-1">
 												<cfloop query="notkingdoms">
 													<li class="border-white">
-														<a class="" href="#specimenSearch#&phylum=NULL&kingdom=NULL&phylorder=NULL&scientific_name=#scientific_name#" target="_blank">#scientific_name# </a> (#ct#)
+														<a class="" href="#specimenSearch#&current_id_only=current&taxon_name_id=#encodeForUrl(notkingdoms.taxon_name_id)#" target="_blank">#encodeForHtml(notkingdoms.scientific_name)# </a> (#notkingdoms.ct#)
 													</li>
 												</cfloop>
 												</ol>
