@@ -259,7 +259,8 @@
 				MCZBASE.get_media_dctermsrights(media.media_id) as uri, 
 				MCZBASE.get_media_dcrights(media.media_id) as display, 
 				MCZBASE.is_media_encumbered(media.media_id) hideMedia,
-				MCZBASE.get_media_credit(media.media_id) as credit 
+				MCZBASE.get_media_credit(media.media_id) as credit,
+				MCZBASE.get_media_owner(media.media_id) as owner 
 				<cfif len(keyword) gt 0>
 					,media_keywords.keywords
 				</cfif>
