@@ -525,7 +525,7 @@
 			media_labels
 			left join preferred_agent_name on media_labels.assigned_by_agent_id=preferred_agent_name.agent_id
 		where
-			media_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+			media_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#findIDs.media_id#">
          and media_label <> 'credit'  -- obtained in the findIDs query.
          and media_label <> 'owner'  -- obtained in the findIDs query.
 		   <cfif oneOfUs EQ 0>
@@ -546,39 +546,39 @@
 		<cfquery name="kw" dbtype="query">
 			select keywords 
 			from findIDs 
-			where media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+			where media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#findIDs.media_id#">
 		</cfquery>
 	</cfif>
-	<cfset alt="#media_uri#">
+	<cfset alt="#findIDs.media_uri#">
 	<cfquery name="alt" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		select mczbase.get_media_descriptor(media_id) media_descriptor from media 
-		where media_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL"value="#media_id#"> 
+		where media_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL"value="#findIDs.media_id#"> 
 	</cfquery> 
 	<cfset altText = alt.media_descriptor>
 	<cfif desc.recordcount is 1>
 		<cfif findIDs.recordcount is 1>
 			<cfset title = desc.label_value>
-			<cfset metaDesc = "#desc.label_value# for #media_type# (#mime_type#)">
+			<cfset metaDesc = "#desc.label_value# for #findIDs.media_type# (#findIDs.mime_type#)">
 		</cfif>
 		<cfset alt=desc.label_value>
 	</cfif>
 	<tr #iif(rownum MOD 2,DE("class='evenRow'"),DE("class='oddRow'"))#>
 		<td>
-			<cfset mp=getMediaPreview(preview_uri,media_type)>
+			<cfset mp=getMediaPreview(findIDs.preview_uri,findIDs.media_type)>
             <table>
 				<tr>
 					<td align="middle" style="padding-right:20px;width:300px;">
-						<a href="#media_uri#" target="_blank"><img src="#mp#" alt="#altText#" style="max-width:250px;max-height:250px;"></a>
-						<br><span style='font-size:small'>#media_type#&nbsp;(#mime_type#)</span>
-						<cfif len(display) gt 0>
-							<br><span style='font-size:small'>License: <a href="#uri#" target="_blank" class="external">#display#</a></span>
+						<a href="#findIDs.media_uri#" target="_blank"><img src="#mp#" alt="#altText#" style="max-width:250px;max-height:250px;"></a>
+						<br><span style='font-size:small'>#findIDs.media_type#&nbsp;(#findIDs.mime_type#)</span>
+						<cfif len(findIDs.display) gt 0>
+							<br><span style='font-size:small'>License: <a href="#findIDs.uri#" target="_blank" class="external">#findIDs.display#</a></span>
 						<cfelse>
 							<br><span style='font-size:small'>unlicensed</span>
 						</cfif>
-						<cfif #media_type# eq "image">
-							<br><span style='font-size:small'><a href="/media/RelatedMedia.cfm?media_id=#media_id#">Related media</a></span>
+						<cfif #findIDs.media_type# eq "image">
+							<br><span style='font-size:small'><a href="/media/RelatedMedia.cfm?media_id=#findIDs.media_id#">Related media</a></span>
 						</cfif>
-						<cfif #media_type# eq "audio">
+						<cfif #findIDs.media_type# eq "audio">
 							<!--- check for a transcript, link if present --->
 							<cfquery name="checkForTranscript" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 								SELECT
@@ -588,7 +588,7 @@
 									media_relations
 									left join media transcript on media_relations.related_primary_key = transcript.media_id
 								WHERE
-									media_relations.media_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL"value="#media_id#"> 
+									media_relations.media_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL"value="#findIDs.media_id#"> 
 									and media_relationship = 'transcript for audio media'
 									and MCZBASE.is_media_encumbered(transcript.media_id) < 1
 							</cfquery>
@@ -610,18 +610,18 @@
 										#media_label#: #label_value#
 									</li>
 								</cfloop>
-								<cfif len(credit) gt 0>
-								    <li>credit: #credit#</li>
+								<cfif len(findIDs.credit) gt 0>
+								    <li>credit: #findIDs.credit#</li>
 								</cfif>
-								<cfif len(owner) gt 0>
-								    <li>Copyright: #owner#</li>
+								<cfif len(findIDs.owner) gt 0>
+								    <li>Copyright: #findIDs.owner#</li>
 								</cfif>
-								<cfif len(display) gt 0>
-									<li>License: <a href="#uri#" target="_blank" class="external">#display#</a></li>
+								<cfif len(findIDs.display) gt 0>
+									<li>License: <a href="#findIDs.uri#" target="_blank" class="external">#findIDs.display#</a></li>
 								</cfif>
 							</ul>
 						</cfif>
-						<cfset mrel=getMediaRelations(#media_id#)>
+						<cfset mrel=getMediaRelations(#findIDs.media_id#)>
 						<cfif mrel.recordcount gt 0>
 							<ul>
 							<cfloop query="mrel">
@@ -659,18 +659,18 @@
 			<cfquery name="tag" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				select count(*) n 
 				from tag 
-				where media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+				where media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#findIDs.media_id#">
 			</cfquery>
 			<br>
-			<cfif media_type is "multi-page document">
-				<a href="/document.cfm?media_id=#media_id#">[ view as document ]</a>
+			<cfif findIDs.media_type is "multi-page document">
+				<a href="/document.cfm?media_id=#findIDs.media_id#">[ view as document ]</a>
 			</cfif>
 			<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_media")>
-		        <div class="mediaEdit"><a href="/media.cfm?action=edit&media_id=#media_id#">[ edit ]</a>
-                    <a href="/TAG.cfm?media_id=#media_id#">[ add or edit TAGs ]</a></div>
+		        <div class="mediaEdit"><a href="/media.cfm?action=edit&media_id=#findIDs.media_id#">[ edit ]</a>
+                    <a href="/TAG.cfm?media_id=#findIDs.media_id#">[ add or edit TAGs ]</a></div>
 		    </cfif>
 		    <cfif tag.n gt 0>
-                <div class="mediaEdit"><a href="/showTAG.cfm?media_id=#media_id#">[ View #tag.n# TAGs ]</a></div>
+                <div class="mediaEdit"><a href="/showTAG.cfm?media_id=#findIDs.media_id#">[ View #tag.n# TAGs ]</a></div>
 			</cfif>
 			<cfquery name="relM" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				select
@@ -685,8 +685,8 @@
 				where
 					media.media_id=media_relations.related_primary_key and
 					media_relationship like '% media'
-					and media_relations.media_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
-					and media.media_id != <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+					and media_relations.media_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#findIDs.media_id#">
+					and media.media_id != <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#findIDs.media_id#">
 				UNION
 				select media.media_id, media.media_type,
 					media.mime_type, media.preview_uri, media.media_uri
@@ -694,15 +694,15 @@
 				where
 					media.media_id=media_relations.media_id and
 					media_relationship like '% media' and
-					media_relations.related_primary_key=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
-					 and media.media_id != <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+					media_relations.related_primary_key=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#findIDs.media_id#">
+					 and media.media_id != <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#findIDs.media_id#">
 			</cfquery>
 			<cfif relM.recordcount gt 0>
 				<br>Related Media
 				<div class="thumbs">
 					<div class="thumb_spcr">&nbsp;</div>
 					<cfloop query="relM">
-						<cfset puri=getMediaPreview(preview_uri,media_type)>
+						<cfset puri=getMediaPreview(relM.preview_uri,relM.media_type)>
 		            	<cfquery name="labels"  datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 								select
 									media_label,
@@ -710,7 +710,7 @@
 								from
 									media_labels
 								where
-									media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+									media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#relM.media_id#">
 							</cfquery>
 						<cfquery name="desc" dbtype="query">
 							select label_value from labels where media_label='description'
@@ -720,10 +720,10 @@
 							<cfset alt=desc.label_value>
 						</cfif>
 		               <div class="one_thumb">
-			               <a href="#media_uri#" target="_blank"><img src="#getMediaPreview(preview_uri,media_type)#" alt="#altText#" class="theThumb"></a>
+			               <a href="#relM.media_uri#" target="_blank"><img src="#getMediaPreview(relM.preview_uri,relM.media_type)#" alt="#altText#" class="theThumb"></a>
 		                   	<p>
-								#media_type# (#mime_type#)
-			                   	<br><a href="/media/#media_id#">Media Details</a>
+								#relM.media_type# (#relM.mime_type#)
+			                   	<br><a href="/media/#relM.media_id#">Media Details</a>
 								<br>#alt#
 							</p>
 						</div>
