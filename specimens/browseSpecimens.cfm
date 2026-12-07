@@ -72,19 +72,13 @@ limitations under the License.
 	order by scientific_name
 </cfquery> 
 
-<!--- temporary code for testing production/redesign links on redesign branch --->
-<cfif not isDefined("links_for")>
-	<cfset links_for = "redesign">
-</cfif>
-<!--- end temporary code, but also remove links_for clause in next line.--->
-<cfif links_for EQ "redesign" AND findNoCase('redesign',Session.gitBranch) GT 0>
-	<cfset specimenSearch="/Specimens.cfm?execute=true&action=fixedSearch">
-<cfelse>
-	<cfset specimenSearch="/SpecimenResults.cfm?ShowObservations=true">
-</cfif>
+<cfset specimenSearch="/Specimens.cfm?execute=true&action=fixedSearch">
+<!--- the two searches name the special type status value for all primary types differently --->
+<cfset ANY_PRIMARY_TYPE = "any%20primary%20type">
 <cfif target EQ "noscript">
 	<!--- setup for delivery of links and page for users without javascript --->
 	<cfset specimenSearch="/specimens/SpecimenResultsHTML.cfm?">
+	<cfset ANY_PRIMARY_TYPE = "any%20primary">
 </cfif>
 
 <cfif target NEQ "noscript">
@@ -167,7 +161,7 @@ limitations under the License.
 								<cfloop query="primaryTypes">
 									<cfif NOT lastCollection EQ primaryTypes.collection>
 										<li class="list-group-item bg-white rounded border-bottom float-left px-2 pb-2 w-100 font-weight-bold">
-											<a href="#specimenSearch#&collection_id=#primaryTypes.collection_id#&type_Status=any%20primary"> #primaryTypes.collection# </a> 
+											<a href="#specimenSearch#&collection_id=#primaryTypes.collection_id#&type_status=#ANY_PRIMARY_TYPE#"> #primaryTypes.collection# </a> 
 										</li>
 									</cfif>
 									<li class="list-group-item col-12 col-md-6 col-xl-3 float-left px-2 py-2 mb-2">
@@ -545,7 +539,7 @@ limitations under the License.
 											<cfloop query="primaryTypes">
 												<cfif NOT lastCollection EQ primaryTypes.collection>
 													<li class="list-group-item bg-white rounded border-bottom float-left px-2 pb-2 w-100 font-weight-bold">
-														<a href="#specimenSearch#&collection_id=#primaryTypes.collection_id#&type_Status=any%20primary"> #primaryTypes.collection# </a> 
+														<a href="#specimenSearch#&collection_id=#primaryTypes.collection_id#&type_status=#ANY_PRIMARY_TYPE#"> #primaryTypes.collection# </a> 
 													</li>
 												</cfif>
 												<li class="list-group-item col-12 col-md-6 col-xl-3 float-left px-2 py-2 mb-2">
