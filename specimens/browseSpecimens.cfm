@@ -88,6 +88,17 @@ limitations under the License.
 </cfquery>
 
 <cfset specimenSearch="/Specimens.cfm?execute=true&action=fixedSearch">
+<!--- The fixed search has no kingdom field, so records with no phylum are linked to the search builder,
+	with field ids (table:alias) as cf_spec_search_cols defines them.  A value of NULL searches for an empty field. --->
+<cfquery name="rankSearchFields" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="rankSearchFields_result">
+	SELECT table_name, column_alias
+	FROM cf_spec_search_cols
+	WHERE column_alias IN ('ACCEPTED_ID_FG','KINGDOM','PHYLUM','PHYLORDER')
+</cfquery>
+<cfset builderField = structNew()>
+<cfloop query="rankSearchFields">
+	<cfset builderField[rankSearchFields.column_alias] = encodeForUrl("#rankSearchFields.table_name#:#rankSearchFields.column_alias#")>
+</cfloop>
 <!--- the two searches name the special type status value for all primary types differently --->
 <cfset ANY_PRIMARY_TYPE = "any%20primary%20type">
 <cfif target EQ "noscript">
@@ -816,7 +827,9 @@ limitations under the License.
 												<ol class="#taxaValues# pt-2 px-0 px-md-2 mx-1">
 													<cfloop query="notphyla">
 														<li class="border-white">
-															<a href="#specimenSearch#&phylum=NULL&kingdom=#kingdom#&phylorder=#phylorder#" target="_blank">#kingdom#:#phylorder#</a>  (#ct#)
+															<cfif len(notphyla.kingdom) GT 0><cfset kingdomTerm = "=#notphyla.kingdom#"><cfelse><cfset kingdomTerm = "NULL"></cfif>
+															<cfif len(notphyla.phylorder) GT 0><cfset phylorderTerm = "=#notphyla.phylorder#"><cfelse><cfset phylorderTerm = "NULL"></cfif>
+															<a href="/Specimens.cfm?execute=true&action=builderSearch&builderMaxRows=4&openParens1=0&field1=#builderField.ACCEPTED_ID_FG#&searchText1=%3D1&closeParens1=0&JoinOperator2=and&openParens2=0&field2=#builderField.PHYLUM#&searchText2=NULL&closeParens2=0&JoinOperator3=and&openParens3=0&field3=#builderField.KINGDOM#&searchText3=#encodeForUrl(kingdomTerm)#&closeParens3=0&JoinOperator4=and&openParens4=0&field4=#builderField.PHYLORDER#&searchText4=#encodeForUrl(phylorderTerm)#&closeParens4=0" target="_blank">#encodeForHtml(notphyla.kingdom)#:#encodeForHtml(notphyla.phylorder)#</a>  (#notphyla.ct#)
 														</li>
 													</cfloop>
 												</ol>
