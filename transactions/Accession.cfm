@@ -78,10 +78,6 @@ limitations under the License.
 <!-------------------------------------------------------------------------------------------------->
 <cfinclude template = "/shared/_header.cfm">
 
-<cfif not isdefined("project_id")>
-	<cfset project_id = -1>
-</cfif>
-
 <!--- Accession controlled vocabularies --->
 <cfquery name="ctAccnStatus" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 	SELECT accn_status 

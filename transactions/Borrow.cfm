@@ -60,10 +60,6 @@ limitations under the License.
 <!-------------------------------------------------------------------------------------------------->
 <cfinclude template = "/shared/_header.cfm">
 
-<cfif not isdefined("project_id")>
-	<cfset project_id = -1>
-</cfif>
-
 <!--- Borrow controlled vocabularies --->
 <cfquery name="ctBorrowStatus" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 	select borrow_status from ctborrow_status order by borrow_status
