@@ -1311,7 +1311,7 @@ limitations under the License.
 													<input type="hidden" name="agentguid" value="#agentguid#">
 												</cfif>
 												<cfif len(agentguid_guid_type) GT 0>
-													<input type="hidden" name="agentguid_guid_typoe" value="#agentguid_guid_type#">
+													<input type="hidden" name="agentguid_guid_type" value="#agentguid_guid_type#">
 												</cfif>
 												<input type="hidden" name="ignoreDupCheck" value="true">
 												<input type="submit" class="btn btn-xs btn-warning" value="Create Agent" id="createAnywayButton">
@@ -1413,7 +1413,7 @@ limitations under the License.
 													<input type="hidden" name="agentguid" value="#agentguid#">
 												</cfif>
 												<cfif len(agentguid_guid_type) GT 0>
-													<input type="hidden" name="agentguid_guid_typoe" value="#agentguid_guid_type#">
+													<input type="hidden" name="agentguid_guid_type" value="#agentguid_guid_type#">
 												</cfif>
 												<input type="hidden" name="ignoreDupCheck" value="true">
 												<input type="submit" class="btn btn-xs btn-warning" value="Create Agent" id="createAnywayButton">
