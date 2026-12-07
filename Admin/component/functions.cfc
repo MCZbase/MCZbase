@@ -21,6 +21,7 @@ limitations under the License.
 <cf_rolecheck>
 <cfinclude template="/shared/component/error_handler.cfc" runOnce="true">
 <cfinclude template="/shared/component/fileUtilities.cfc" runOnce="true">
+<cfinclude template="/shared/component/bugzilla.cfc" runOnce="true">
 
 <!---
 	setFormPermission grant or remove one role's requirement for a page or component in
@@ -980,6 +981,118 @@ limitations under the License.
 						</cfloop>
 					</ul>
 				</details>
+			</cfif>
+		</cfoutput>
+	</cfsavecontent>
+	<cfreturn html>
+</cffunction>
+
+<!---
+	bugSummaryKey reduce a bug summary to a form that can be compared: info/bugs.cfm files the first
+	60 characters of a report's complaint as the summary, escaping its quotes with backslashes, and
+	Bugzilla collapses its whitespace.
+
+	@param text a summary, or the start of a complaint.
+	@return the text in lower case, without backslashes, with runs of whitespace as one space, trimmed.
+--->
+<cffunction name="bugSummaryKey" access="private" returntype="string" output="false">
+	<cfargument name="text" type="string" required="yes">
+	<cfreturn trim(REReplace(replace(lcase(arguments.text), "\", "", "all"), "\s+", " ", "all"))>
+</cffunction>
+
+<!---
+	getBugReportsHtml the Admin Panel widget listing the bug reports recorded in cf_bugs in the last
+	week, checking each against the bugs filed in Bugzilla since then, matched on the summary
+	info/bugs.cfm files (the start of the complaint), and showing the text of any not found there so
+	it can be filed by hand.
+
+	@return HTML for the widget body.
+--->
+<cffunction name="getBugReportsHtml" access="remote" returntype="string" returnformat="plain">
+	<cfset var html = "">
+	<cfset var getBugReports = "">
+	<cfset var getBugReports_result = "">
+	<cfset var search = "">
+	<cfset var filedBugs = structNew()>
+	<cfset var filedBug = "">
+	<cfset var key = "">
+	<cfset var since = "">
+	<cfset var notFiled = 0>
+	<cfset var reportText = "">
+	<cfset var DAYS = 7>
+	<cfset requireGlobalAdmin()>
+	<cfquery name="getBugReports" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getBugReports_result">
+		SELECT
+			cf_bugs.bug_id,
+			cf_bugs.reported_name,
+			cf_bugs.complaint,
+			cf_bugs.user_priority,
+			cf_bugs.user_email,
+			cf_bugs.submission_date,
+			cf_users.username
+		FROM cf_bugs
+			LEFT JOIN cf_users ON cf_bugs.user_id = cf_users.user_id
+		WHERE
+			cf_bugs.submission_date >= TRUNC(SYSDATE) - <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#DAYS#">
+		ORDER BY
+			cf_bugs.submission_date DESC,
+			cf_bugs.bug_id DESC
+	</cfquery>
+	<cfif getBugReports.recordcount GT 0>
+		<!--- submission_date holds only the day, and Bugzilla times are UTC, so look back a day further --->
+		<cfset since = dateAdd("d", -1 * (DAYS + 1), now())>
+		<cfset search = bugzillaCall("Bug.search", {
+			"product": variables.BUGZILLA_PRODUCT,
+			"creation_time": dateFormat(since, "yyyy-mm-dd") & "T00:00:00Z",
+			"include_fields": [ "id", "summary", "creation_time", "status" ]
+		})>
+		<cfif search.ok AND structKeyExists(search.data, "bugs")>
+			<cfloop array="#search.data.bugs#" index="filedBug">
+				<cfset key = bugSummaryKey(filedBug.summary)>
+				<cfif NOT structKeyExists(filedBugs, key)>
+					<cfset filedBugs[key] = filedBug>
+				</cfif>
+			</cfloop>
+		</cfif>
+	</cfif>
+	<cfsavecontent variable="html">
+		<cfoutput>
+			<cfif getBugReports.recordcount EQ 0>
+				<p class="mb-0">No bug reports were recorded in the last #DAYS# days.</p>
+			<cfelse>
+				<cfif NOT search.ok>
+					<p class="text-danger">Bugzilla could not be checked: #encodeForHtml(search.message)#</p>
+				</cfif>
+				<ul class="list-unstyled mb-0">
+					<cfloop query="getBugReports">
+						<cfset key = bugSummaryKey(left(getBugReports.complaint, 60))>
+						<li class="border-bottom py-1">
+							#dateFormat(getBugReports.submission_date, "yyyy-mm-dd")#
+							#encodeForHtml(getBugReports.reported_name)#
+							<cfif len(getBugReports.username) GT 0>(#encodeForHtml(getBugReports.username)#)</cfif>:
+							#encodeForHtml(left(getBugReports.complaint, 60))#
+							<cfif search.ok AND structKeyExists(filedBugs, key)>
+								<span class="badge badge-success">Filed</span>
+								<a href="https://#encodeForHtmlAttribute(Application.bugzilla_api_url)##variables.BUGZILLA_PATH#/show_bug.cgi?id=#encodeForUrl(filedBugs[key].id)#" target="_blank">Bug #encodeForHtml(filedBugs[key].id)#</a>
+								#encodeForHtml(filedBugs[key].status)#
+							<cfelse>
+								<cfif search.ok>
+									<cfset notFiled = notFiled + 1>
+									<span class="badge badge-danger">Not found in Bugzilla</span>
+								</cfif>
+								<!--- as info/bugs.cfm writes the description it files --->
+								<cfset reportText = "Bug report by: #getBugReports.reported_name# (Username: #getBugReports.username#) Email: #getBugReports.user_email##chr(10)#Submitted: #dateFormat(getBugReports.submission_date, 'yyyy-mm-dd')#  Priority: #getBugReports.user_priority#  cf_bugs.bug_id: #getBugReports.bug_id##chr(10)#Complaint: #getBugReports.complaint#">
+								<details>
+									<summary class="small">Text of the report</summary>
+									<pre class="small mb-1 text-wrap">#encodeForHtml(reportText)#</pre>
+								</details>
+							</cfif>
+						</li>
+					</cfloop>
+				</ul>
+				<cfif search.ok>
+					<p class="mt-2 mb-0">#getBugReports.recordcount# reports in the last #DAYS# days, #notFiled# not found in Bugzilla.</p>
+				</cfif>
 			</cfif>
 		</cfoutput>
 	</cfsavecontent>
