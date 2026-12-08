@@ -8,6 +8,9 @@
 		<cfset variables[parameterName] = form[parameterName]>
 	</cfif>
 </cfloop>
+<cfif len(variables.action) EQ 0 AND len(variables.taxon_name_id) GT 0>
+	<cfset variables.action = "edit">
+</cfif>
 <cfset pageTitle = "Taxon Management">
 <cfif variables.action EQ 'newTaxon'>
 	<cfset pageTitle = "Create New Taxon">
