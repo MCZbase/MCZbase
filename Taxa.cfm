@@ -81,64 +81,18 @@ limitations under the License.
 	FROM taxonomy 
 	WHERE taxon_name_id not in (select taxon_name_id from taxon_habitat)
 </cfquery>
-<!--- set default search field values if not passed in --->
-<cfif NOT isDefined("valid_catalog_term_fg")><cfset valid_catalog_term_fg=""></cfif>
-<cfif NOT isDefined("we_have_some")><cfset we_have_some=""></cfif>
-<cfif NOT isDefined("scientific_name")><cfset scientific_name=""></cfif>
-<cfif NOT isDefined("full_taxon_name")><cfset full_taxon_name=""></cfif>
-<cfif NOT isDefined("common_name")><cfset common_name=""></cfif>
-<cfif NOT isDefined("kingdom")><cfset kingdom=""></cfif>
-<cfif NOT isDefined("phylum")><cfset phylum=""></cfif>
-<cfif NOT isDefined("subphylum")><cfset subphylum=""></cfif>
-<cfif NOT isDefined("superclass")><cfset superclass=""></cfif>
-<cfif NOT isDefined("phylclass")><cfset phylclass=""></cfif>
-<cfif NOT isDefined("subclass")><cfset subclass=""></cfif>
-<cfif NOT isDefined("infraclass")><cfset infraclass=""></cfif>
-<cfif NOT isDefined("superorder")><cfset superorder=""></cfif>
-<cfif NOT isDefined("phylorder")><cfset phylorder=""></cfif>
-<cfif NOT isDefined("suborder")><cfset suborder=""></cfif>
-<cfif NOT isDefined("infraorder")><cfset infraorder=""></cfif>
-<cfif NOT isDefined("superfamily")><cfset superfamily=""></cfif>
-<cfif NOT isDefined("family")><cfset family=""></cfif>
-<cfif NOT isDefined("subfamily")><cfset subfamily=""></cfif>
-<cfif NOT isDefined("tribe")><cfset tribe=""></cfif>
-<cfif NOT isDefined("genus")><cfset genus=""></cfif>
-<cfif NOT isDefined("subgenus")><cfset subgenus=""></cfif>
-<cfif NOT isDefined("species")><cfset species=""></cfif>
-<cfif NOT isDefined("subspecies")><cfset subspecies=""></cfif>
-<cfif NOT isDefined("author_text")><cfset author_text=""></cfif>
-<cfif NOT isDefined("infraspecific_author")><cfset infraspecific_author=""></cfif>
-<cfif NOT isDefined("taxon_remarks")><cfset taxon_remarks=""></cfif>
-<cfif NOT isDefined("taxon_category")>
-	<cfset in_taxon_category="">
-<cfelse>
-	<cfset in_taxon_category="#taxon_category#">
-</cfif>
-<cfif NOT isDefined("nomenclatural_code")>
-	<cfset in_nomenclatural_code="">
-<cfelse>
-	<cfset in_nomenclatural_code="#nomenclatural_code#">
-</cfif>
-<cfif NOT isDefined("taxon_habitat")>
-	<cfset in_taxon_habitat="">
-<cfelse>
-	<cfset in_taxon_habitat="#taxon_habitat#">
-</cfif>
-<cfif NOT isDefined("source_authority")>
-	<cfset in_source_authority="">
-<cfelse>
-	<cfset in_source_authority="#source_authority#">
-</cfif>
-<cfif NOT isDefined("taxon_status")>
-	<cfset in_taxon_status="">
-<cfelse>
-	<cfset in_taxon_status="#taxon_status#">
-</cfif>
-<cfif NOT isDefined("relationship")>
-	<cfset in_relationship="">
-<cfelse>
-	<cfset in_relationship="#relationship#">
-</cfif>
+<!--- search terms arrive only as GET parameters (the search form is serialized into the url) --->
+<cfset REQUEST_PARAMETERS = "author_text,collection_cde,common_name,execute,family,full_taxon_name,genus,infraclass,infraorder,infraspecific_author,kingdom,nomenclatural_code,phylclass,phylorder,phylum,relationship,scientific_name,source_authority,species,subclass,subfamily,subgenus,suborder,subphylum,subspecies,superclass,superfamily,superorder,taxon_category,taxon_habitat,taxon_remarks,taxon_status,tribe,valid_catalog_term_fg,we_have_some">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+<cfset in_taxon_category = variables.taxon_category>
+<cfset in_nomenclatural_code = variables.nomenclatural_code>
+<cfset in_taxon_habitat = variables.taxon_habitat>
+<cfset in_source_authority = variables.source_authority>
+<cfset in_taxon_status = variables.taxon_status>
+<cfset in_relationship = variables.relationship>
 
 <cfoutput>
 	<script type="text/javascript" language="javascript">
@@ -496,9 +450,9 @@ limitations under the License.
 														select collection, collection_cde, collection_id from collection order by collection
 													</cfquery>
 													<cfset selectedCollection = ''>
-													<cfif isdefined("collection_cde") and len(collection_cde) gt 0>
+													<cfif len(variables.collection_cde) gt 0>
 														<cfquery name="lookupCollection" dbtype="query">
-															select collection from ctcollection where collection_cde = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection_cde#">
+															select collection from ctcollection where collection_cde = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.collection_cde#">
 														</cfquery>
 														<cfset selectedCollection = lookupCollection.collection >
 													</cfif>
@@ -1024,7 +978,7 @@ limitations under the License.
 				/* End Setup jqxgrid for number series Search ******************************/
 
 				// If requested in uri, execute search immediately.
-				<cfif isdefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					$('##searchForm').submit();
 				</cfif>
 			}); /* End document.ready */
@@ -1052,7 +1006,7 @@ limitations under the License.
 			</cfif>
 	
 			function gridLoaded(gridId, searchType) { 
-				<cfif isDefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 					setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 				</cfif>
