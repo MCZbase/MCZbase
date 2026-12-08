@@ -1,5 +1,15 @@
-<cfif not isdefined("action")>
-	<cfset action="nothing">
+<!--- search, new, edit, view and permitUseReport arrive by GET; create and delete are posted --->
+<cfset REQUEST_PARAMETERS = "action,execute,headless,permit_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action="nothing">
 </cfif>
 <cfif action EQ 'editPermit'>
 	<cfset action = 'edit'><!--- support old API --->
@@ -77,41 +87,25 @@ limitations under the License.
 	<cfcase value="search">
 		<div id="overlaycontainer" style="position: relative;">
 			<main id="content">
-				<cfif isdefined("permit_id") and len(permit_id) GT 0>
+				<!--- search terms arrive as GET parameters (the search form is serialized into the url) --->
+				<cfset SEARCH_PARAMETERS = "benefits_provided,benefits_summary,contact_agent_id,ContactAgent,exp_date,exp_until_date,internal_benefits_summary,issued_by_agent_id,issued_date,issued_to_agent_id,issued_until_date,IssuedByAgent,IssuedToAgent,permit_num,permit_remarks,permit_title,permit_type,renewed_date,renewed_until_date,restriction_summary,specific_type">
+				<cfloop list="#SEARCH_PARAMETERS#" index="parameterName">
+					<cfparam name="url.#parameterName#" default="">
+					<cfset variables[parameterName] = url[parameterName]>
+				</cfloop>
+				<cfif len(permit_id) GT 0>
 					<cfquery name="lookupPermit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupPermit_result">
-						SELECT permit_title, permit_number, permit_type, specific_type
+						SELECT permit_title, permit_num, permit_type, specific_type
 						FROM permit
-						WHERE permit_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="permit_id">
+						WHERE permit_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#permit_id#">
 					</cfquery>
 					<cfloop query="lookupPermit">
 						<cfset permit_title=lookupPermit.permit_title>
-						<cfset permit_number=lookupPermit.permit_number>
+						<cfset permit_num=lookupPermit.permit_num>
 						<cfset permit_type=lookupPermit.permit_type>
 						<cfset specific_type=lookupPermit.specific_type>
 					</cfloop>
 				</cfif>
-				<!--- ensure fields have empty values present if not defined. --->
-				<cfif not isdefined("permit_title")><cfset permit_title=""></cfif>
-				<cfif not isdefined("permit_num")><cfset permit_num=""></cfif>
-				<cfif not isdefined("IssuedByAgent")><cfset IssuedByAgent=""></cfif>
-				<cfif not isdefined("IssuedToAgent")><cfset IssuedToAgent=""></cfif>
-				<cfif not isdefined("ContactAgent")><cfset ContactAgent=""></cfif>
-				<cfif not isdefined("issued_by_agent_id")><cfset issued_by_agent_id=""></cfif>
-				<cfif not isdefined("issued_to_agent_id")><cfset issued_to_agent_id=""></cfif>
-				<cfif not isdefined("contact_agent_id")><cfset contact_agent_id=""></cfif>
-				<cfif not isdefined("issued_date")><cfset issued_date=""></cfif>
-				<cfif not isdefined("issued_until_date")><cfset issued_until_date=""></cfif>
-				<cfif not isdefined("renewed_date")><cfset renewed_date=""></cfif>
-				<cfif not isdefined("renewed_until_date")><cfset renewed_until_date=""></cfif>
-				<cfif not isdefined("exp_date")><cfset exp_date=""></cfif>
-				<cfif not isdefined("exp_until_date")><cfset exp_until_date=""></cfif>
-				<cfif not isdefined("permit_type")><cfset permit_type=""></cfif>
-				<cfif not isdefined("specific_type")><cfset specific_type=""></cfif>
-				<cfif not isdefined("permit_remarks")><cfset permit_remarks=""></cfif>
-				<cfif not isdefined("benefits_provided")><cfset benefits_provided=""></cfif>
-				<cfif not isdefined("benefits_summary")><cfset benefits_summary=""></cfif>
-				<cfif not isdefined("internal_benefits_summary")><cfset internal_benefits_summary=""></cfif>
-				<cfif not isdefined("restriction_summary")><cfset restriction_summary=""></cfif>
 				<!--- Search Form --->
 				<cfoutput>
 					<section class="container-fluid" role="search" aria-labelledby="formheading">
@@ -129,11 +123,11 @@ limitations under the License.
 										<div class="form-row mb-2">
 											<div class="col-md-6">
 												<label for="permit_title" class="data-entry-label" id="permit_title_label">Document Title</label>
-												<input type="text" id="permit_title" name="permit_title" class="data-entry-input" value="#permit_title#" aria-labelledby="permit_title_label" >
+												<input type="text" id="permit_title" name="permit_title" class="data-entry-input" value="#encodeForHtml(permit_title)#" aria-labelledby="permit_title_label" >
 											</div>
 											<div class="col-md-6">
 												<label for="permit_num" class="data-entry-label" id="permit_num_label">Permit Number</label>
-												<input type="text" id="permit_num" name="permit_num" class="data-entry-input" value="#permit_num#" aria-labelledby="permit_num_label" >					
+												<input type="text" id="permit_num" name="permit_num" class="data-entry-input" value="#encodeForHtml(permit_num)#" aria-labelledby="permit_num_label" >					
 											</div>
 										</div>
 										<script>
@@ -145,18 +139,18 @@ limitations under the License.
 										<div class="form-row mb-2">
 											<div class="col-md-4">
 												<label for="IssuedByAgent" class="data-entry-label" id="IssuedByAgent_label">Issued By</label>
-												<input type="text" id="IssuedByAgent" name="IssuedByAgent" class="data-entry-input" value="#IssuedByAgent#" aria-labelledby="IssuedByAgent_label" >
-												<input type="hidden" id="issued_by_agent_id" name="issued_by_agent_id" value="#issued_by_agent_id#">
+												<input type="text" id="IssuedByAgent" name="IssuedByAgent" class="data-entry-input" value="#encodeForHtml(IssuedByAgent)#" aria-labelledby="IssuedByAgent_label" >
+												<input type="hidden" id="issued_by_agent_id" name="issued_by_agent_id" value="#encodeForHtml(issued_by_agent_id)#">
 											</div>
 											<div class="col-md-4">
 												<label for="IssuedToAgent" class="data-entry-label" id="IssuedToAgent_label">Issued To</label>
-												<input type="text" id="IssuedToAgent" name="IssuedToAgent" class="data-entry-input" value="#IssuedToAgent#" aria-labelledby="IssuedToAgent_label" >
-												<input type="hidden" id="issued_to_agent_id" name="issued_to_agent_id" value="#issued_to_agent_id#">
+												<input type="text" id="IssuedToAgent" name="IssuedToAgent" class="data-entry-input" value="#encodeForHtml(IssuedToAgent)#" aria-labelledby="IssuedToAgent_label" >
+												<input type="hidden" id="issued_to_agent_id" name="issued_to_agent_id" value="#encodeForHtml(issued_to_agent_id)#">
 											</div>
 											<div class="col-md-4">
 												<label for="ContactAgent" class="data-entry-label" id="ContactAgent_label">Contact</label>
-												<input type="text" id="ContactAgent" name="ContactAgent" class="data-entry-input" value="#ContactAgent#" aria-labelledby="ContactAgent_label" >
-												<input type="hidden" id="contact_agent_id" name="contact_agent_id" value="#contact_agent_id#">
+												<input type="text" id="ContactAgent" name="ContactAgent" class="data-entry-input" value="#encodeForHtml(ContactAgent)#" aria-labelledby="ContactAgent_label" >
+												<input type="hidden" id="contact_agent_id" name="contact_agent_id" value="#encodeForHtml(contact_agent_id)#">
 											</div>
 											<script>
 												$(document).ready(function() {
@@ -170,28 +164,28 @@ limitations under the License.
 											<div class="col-12 col-md-4">
 												<div class="date form-row border bg-light pb-2 pt-1 rounded mx-0 justify-content-center">
 													<label class="data-entry-label mb-0 px-4 mx-1" for="issued_date">Issued Date:</label>
-													<input name="issued_date" id="issued_date" type="text" class="datetimeinput data-entry-input col-4" placeholder="start yyyy-mm-dd" value="#issued_date#" aria-label="start of range for closed date">
+													<input name="issued_date" id="issued_date" type="text" class="datetimeinput data-entry-input col-4" placeholder="start yyyy-mm-dd" value="#encodeForHtml(issued_date)#" aria-label="start of range for closed date">
 													<div class="col-1 col-xl-2 text-center px-0"><small> to</small></div>
 													<label class="data-entry-label sr-only" for="issued_until_date">end of range for issued date </label>
-													<input type='text' name='issued_until_date' id="issued_until_date" value="#issued_until_date#" placeholder="end yyyy-mm-dd" class="datetimeinput data-entry-input col-4">
+													<input type='text' name='issued_until_date' id="issued_until_date" value="#encodeForHtml(issued_until_date)#" placeholder="end yyyy-mm-dd" class="datetimeinput data-entry-input col-4">
 												</div>
 											</div>
 											<div class="col-12 col-md-4">
 												<div class="date form-row border bg-light pb-2 pt-1 rounded mx-0 justify-content-center">
 													<label class="data-entry-label mb-0 px-4 mx-1" for="renewed_date">Renewed Date:</label>
-													<input name="renewed_date" id="renewed_date" type="text" class="datetimeinput data-entry-input col-4" placeholder="start yyyy-mm-dd" value="#renewed_date#" aria-label="start of range for closed date">
+													<input name="renewed_date" id="renewed_date" type="text" class="datetimeinput data-entry-input col-4" placeholder="start yyyy-mm-dd" value="#encodeForHtml(renewed_date)#" aria-label="start of range for closed date">
 													<div class="col-1 col-xl-2 text-center px-0"><small> to</small></div>
 													<label class="data-entry-label sr-only" for="renewed_until_date">end of range for renewed date </label>
-													<input type='text' name='renewed_until_date' id="renewed_until_date" value="#renewed_until_date#" placeholder="end yyyy-mm-dd" class="datetimeinput data-entry-input col-4">
+													<input type='text' name='renewed_until_date' id="renewed_until_date" value="#encodeForHtml(renewed_until_date)#" placeholder="end yyyy-mm-dd" class="datetimeinput data-entry-input col-4">
 												</div>
 											</div>
 											<div class="col-12 col-md-4">
 												<div class="date form-row border bg-light pb-2 pt-1 rounded mx-0 justify-content-center">
 													<label class="data-entry-label mb-0 px-4 mx-1" for="exp_date">Expiration Date:</label>
-													<input name="exp_date" id="exp_date" type="text" class="datetimeinput data-entry-input col-4" placeholder="start yyyy-mm-dd" value="#exp_date#" aria-label="start of range for closed date">
+													<input name="exp_date" id="exp_date" type="text" class="datetimeinput data-entry-input col-4" placeholder="start yyyy-mm-dd" value="#encodeForHtml(exp_date)#" aria-label="start of range for closed date">
 													<div class="col-1 col-xl-2 text-center px-0"><small> to</small></div>
 													<label class="data-entry-label sr-only" for="exp_until_date">end of range for expiration date </label>
-													<input type='text' name='exp_until_date' id="exp_until_date" value="#exp_until_date#" placeholder="end yyyy-mm-dd" class="datetimeinput data-entry-input col-4">
+													<input type='text' name='exp_until_date' id="exp_until_date" value="#encodeForHtml(exp_until_date)#" placeholder="end yyyy-mm-dd" class="datetimeinput data-entry-input col-4">
 												</div>
 											</div>
 											<script>
@@ -241,7 +235,7 @@ limitations under the License.
 											</div>
 											<div class="col-md-4">
 												<label for="permit_remarks" class="data-entry-label" id="permit_remarks_label">Remarks:</label>
-												<input type="text" id="permit_remarks" name="permit_remarks" class="data-entry-input" value="#permit_remarks#" aria-labelledby="permit_remarks_label" >					
+												<input type="text" id="permit_remarks" name="permit_remarks" class="data-entry-input" value="#encodeForHtml(permit_remarks)#" aria-labelledby="permit_remarks_label" >					
 											</div>
 											<div class="col-md-4">
 												<label for="restriction_summary" class="data-entry-label" id="restriction_summary_label">
@@ -252,7 +246,7 @@ limitations under the License.
 													<a href="javascript:void(0)" tabindex="-1" aria-hidden="true" class="btn-link" onclick="$('##restriction_summary').val('NOT NULL'); return false;" >NOT NULL<span class="sr-only">use NOT NULL to find permissions and rights documents with any restrictions on use</span></a>
 													)</span>
 												</label>
-												<input type="text" id="restriction_summary" name="restriction_summary" class="data-entry-input" value="#restriction_summary#" aria-labelledby="restriction_summary_label" >					
+												<input type="text" id="restriction_summary" name="restriction_summary" class="data-entry-input" value="#encodeForHtml(restriction_summary)#" aria-labelledby="restriction_summary_label" >					
 											</div>
 											<div class="col-md-4">
 												<label for="benefits_summary" class="data-entry-label" id="benefits_summary_label">
@@ -263,7 +257,7 @@ limitations under the License.
 													<a href="javascript:void(0)" tabindex="-1" aria-hidden="true" class="btn-link" onclick="$('##benefits_summary').val('NOT NULL'); return false;" >NOT NULL<span class="sr-only">use NOT NULL to find permissions and rights documents with any agreed benefits</span></a>
 													)</span>
 												</label>
-												<input type="text" id="benefits_summary" name="benefits_summary" class="data-entry-input" value="#benefits_summary#" aria-labelledby="benefits_summary_label" >					
+												<input type="text" id="benefits_summary" name="benefits_summary" class="data-entry-input" value="#encodeForHtml(benefits_summary)#" aria-labelledby="benefits_summary_label" >					
 											</div>
 											<div class="col-md-4">
 												<label for="internal_benefits_summary" class="data-entry-label" id="internal_benefits_summary_label">
@@ -274,7 +268,7 @@ limitations under the License.
 													<a href="javascript:void(0)" tabindex="-1" aria-hidden="true" class="btn-link" onclick="$('##internal_benefits_summary').val('NOT NULL'); return false;" >NOT NULL<span class="sr-only">use NOT NULL to find permissions and rights documents with any agreed benefits</span></a>
 													)</span>
 												</label>
-												<input type="text" id="internal_benefits_summary" name="internal_benefits_summary" class="data-entry-input" value="#internal_benefits_summary#" aria-labelledby="internal_benefits_summary_label" >					
+												<input type="text" id="internal_benefits_summary" name="internal_benefits_summary" class="data-entry-input" value="#encodeForHtml(internal_benefits_summary)#" aria-labelledby="internal_benefits_summary_label" >					
 											</div>
 											<div class="col-md-4">
 												<label for="benefits_provided" class="data-entry-label" id="benefits_provided_label">
@@ -285,7 +279,7 @@ limitations under the License.
 													<a href="javascript:void(0)" tabindex="-1" aria-hidden="true" class="btn-link" onclick="$('##benefits_provided').val('NOT NULL'); return false;" >NOT NULL<span class="sr-only">use NOT NULL to find permissions and rights documents with any benefits provided</span></a>
 													)</span>
 												</label>
-												<input type="text" id="benefits_provided" name="benefits_provided" class="data-entry-input" value="#benefits_provided#" aria-labelledby="benefits_provided_label" >					
+												<input type="text" id="benefits_provided" name="benefits_provided" class="data-entry-input" value="#encodeForHtml(benefits_provided)#" aria-labelledby="benefits_provided_label" >					
 											</div>
 										</div>
 										<div class="form-row my-2 mx-0">
@@ -516,7 +510,7 @@ limitations under the License.
 						/* End Setup jqxgrid for number series Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif len(execute) GT 0>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
@@ -705,7 +699,7 @@ limitations under the License.
 				<section class="col-12 border rounded mb-5 bg-white pt-3" id="newPermitFormSection" class="row" aria-labeledby="newPermitFormSectionLabel" >
 					<form name="newPermitForm" id="newPermitForm" action="/transactions/Permit.cfm" method="post" onSubmit="return noenter();">
 						<input type="hidden" name="action" value="create">
-								<cfif isdefined("headless") and headless EQ 'true'>
+								<cfif headless EQ 'true'>
 									<input type="hidden" name="headless" value="true">
 								</cfif>
 						<div class="form-row mb-2">
@@ -864,7 +858,7 @@ limitations under the License.
 	<cfcase value="delete">
 		<cfoutput>
 			<cftry>
-				<cfif NOT isdefined("permit_id") or len(permit_id) EQ 0 >
+				<cfif len(permit_id) EQ 0 >
 					<cfthrow message="No permit_id provided to delete">
 				</cfif>
 				<!--- FK constraints will prevent deletion of a permit if a parent permit has children or a permit is in a permit_trans or permit_shipment relationship --->
@@ -898,7 +892,7 @@ limitations under the License.
 	</cfcase>
 	<!--------------------------------------------------------------------------------------------------->
 	<cfcase value="edit">
-		<cfif not isdefined("permit_id") OR len(#permit_id#) is 0>
+		<cfif len(permit_id) is 0>
 			<cfthrow message="Error: Unable to edit a permissions and rights document without a permit_id">
 		</cfif>
 		<cfquery name="permitInfo" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -949,7 +943,7 @@ limitations under the License.
 						<input type="hidden" name="permit_id" id="permit_id" value="#permit_id#">
 						<!--- make permit number available as a element with a distinct id to grab with jquery --->
 						<input type="hidden" name="permit_number_passon" id="permit_number_passon" value="#permit_num#">
-						<cfif isdefined("headless") and headless EQ 'true'>
+						<cfif headless EQ 'true'>
 							<input type="hidden" name="headless" value="true">
 						</cfif>
 						<div class="form-row my-2 pt-2">
@@ -1137,7 +1131,7 @@ limitations under the License.
 								</script>
 								<output id="saveResultDiv" class="text-danger">&nbsp;</output>	
 								<!--- TODO: Refactor/fix/remove Headless use --->
-								<cfif isdefined("headless") and headless EQ 'true' >
+								<cfif headless EQ 'true'>
 									<strong>Permit Added.  Click OK when done.</strong>
 								</cfif>
 								<script>
@@ -1336,7 +1330,7 @@ limitations under the License.
 	</cfcase>
 	<!--------------------------------------------------------------------------------------------------->
 	<cfcase value="view">
-		<cfif not isdefined("permit_id") OR len(#permit_id#) is 0>
+		<cfif len(permit_id) is 0>
 			<cfthrow message="Error: Unable to view a permissions and rights document without a permit_id">
 		</cfif>
 		<cfquery name="permitInfo" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -1634,17 +1628,22 @@ limitations under the License.
 	</cfcase>
 	<!--------------------------------------------------------------------------------------------------->
 	<cfcase value="create">
+		<cfset POSTED_FIELDS = "benefits_provided,benefits_summary,contact_agent_id,exp_date,internal_benefits_summary,issued_by_agent_id,issued_date,issued_to_agent_id,permit_num,permit_remarks,permit_title,renewed_date,restriction_summary,specific_type">
+		<cfloop list="#POSTED_FIELDS#" index="parameterName">
+			<cfparam name="form.#parameterName#" default="">
+			<cfset variables[parameterName] = form[parameterName]>
+		</cfloop>
 		<cfoutput>
 			<cfset hasError = 0 >
-			<cfif not isdefined("specific_type") OR len(#specific_type#) is 0>
+			<cfif len(specific_type) is 0>
 				Error: You didn't select a document type. 
 				<cfset hasError = 1 >
 			</cfif>
-			<cfif not isdefined("issued_by_agent_id") OR len(#issued_by_agent_id#) is 0>
+			<cfif len(issued_by_agent_id) is 0>
 				Error: You didn't select an issued by agent. 
 				<cfset hasError = 1 >
 			</cfif>
-			<cfif not isdefined("issued_to_agent_id") OR len(#issued_to_agent_id#) is 0>
+			<cfif len(issued_to_agent_id) is 0>
 				Error: You didn't select an issued to agent. 
 				<cfset hasError = 1 >
 			</cfif>
@@ -1657,7 +1656,7 @@ limitations under the License.
 			<cfquery name="nextPermit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				select sq_permit_id.nextval nextPermit from dual
 			</cfquery>
-			<cfif isdefined("specific_type") and len(#specific_type#) is 0 and ( not isdefined("permit_type") OR len(#permit_type#) is 0 )>
+			<cfif len(specific_type) is 0 and len(permit_type) is 0>
 				Error: There was an error selecting the permit type for the specific document type.  Please file a bug report.
 				<cfset hasError = 1 >
 			</cfif>
@@ -1744,16 +1743,16 @@ limitations under the License.
 						, <cfqueryparam CFSQLTYPE="CF_SQL_DECIMAL" value="#contact_agent_id#">
 					</cfif>)
 			</cfquery>
-			<cfif isdefined("headless") and headless EQ 'true'>
-				<cflocation url="Permit.cfm?Action=edit&headless=true&permit_id=#nextPermit.nextPermit#">
+			<cfif headless EQ 'true'>
+				<cflocation url="Permit.cfm?Action=edit&headless=true&permit_id=#nextPermit.nextPermit#" addtoken="false">
 			<cfelse>
-				<cflocation url="/transactions/Permit.cfm?Action=edit&permit_id=#nextPermit.nextPermit#">
+				<cflocation url="/transactions/Permit.cfm?Action=edit&permit_id=#nextPermit.nextPermit#" addtoken="false">
 			</cfif>
 		</cfoutput>
 	</cfcase>
 	<!--------------------------------------------------------------------------------------------------->
 	<cfcase value="permitUseReport">
-		<cfif not isdefined("permit_id") OR len(#permit_id#) is 0>
+		<cfif len(permit_id) is 0>
 			<cfthrow message="Error: permit use report invoked without a permit_id. Go back and try again">
  		</cfif>
 	 	<cfoutput>
@@ -2137,7 +2136,7 @@ limitations under the License.
 						/* End Setup jqxgrid for number series Search ******************************/
 
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif len(execute) GT 0>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */

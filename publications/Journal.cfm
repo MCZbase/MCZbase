@@ -19,11 +19,21 @@ limitations under the License.
 
 --->
 
-<cfif not isdefined("action")>
-	<cfif isDefined("journal_name") AND len(journal_name) GT 0>
-		<cfset action="edit">
+<!--- new and edit arrive by GET links; saveNew and delete are posted --->
+<cfset REQUEST_PARAMETERS = "action,journal_name">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfif len(variables.journal_name) GT 0>
+		<cfset variables.action="edit">
 	<cfelse>
-		<cfset action="new">
+		<cflocation url="/publications/Journals.cfm" addtoken="false">
 	</cfif>
 </cfif>
 <cfswitch expression="#action#">
@@ -131,43 +141,48 @@ limitations under the License.
 	</cfcase>
 	<!---------------------------------------------------------------------------------->
 	<cfcase value="saveNew">
+		<cfset POSTED_FIELDS = "end_year,issn,remarks,short_name,start_year">
+		<cfloop list="#POSTED_FIELDS#" index="parameterName">
+			<cfparam name="form.#parameterName#" default="">
+			<cfset variables[parameterName] = form[parameterName]>
+		</cfloop>
 		<cftry>
-			<cfif not isdefined("journal_name") OR len(trim(#journal_name#)) EQ 0 >
+			<cfif len(trim(journal_name)) EQ 0 >
 				<cfthrow type="Application" message="Error: No value provided for required value journal_name">
 			</cfif>
 			<cfquery name="save" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="insertResult">
 				insert into ctjournal_name (
 					journal_name
-					<cfif isdefined("remarks")>
+					<cfif len(remarks) GT 0>
 						,remarks
 					</cfif>
-					<cfif isdefined("short_name")>
+					<cfif len(short_name) GT 0>
 						,short_name
 					</cfif>
-					<cfif isdefined("issn")>
+					<cfif len(issn) GT 0>
 						,issn
 					</cfif>
-					<cfif isdefined("start_year") and len(start_year) GT 0 >
+					<cfif len(start_year) GT 0 >
 						,start_year
 					</cfif>
-					<cfif isdefined("end_year") and len(end_year) GT 0 >
+					<cfif len(end_year) GT 0 >
 						,end_year
 					</cfif>
 				) values (
 					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#journal_name#">
-					<cfif isdefined("remarks")>
+					<cfif len(remarks) GT 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#remarks#">
 					</cfif>
-					<cfif isdefined("short_name")>
+					<cfif len(short_name) GT 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#short_name#">
 					</cfif>
-					<cfif isdefined("issn")>
+					<cfif len(issn) GT 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#issn#">
 					</cfif>
-					<cfif isdefined("start_year") and len(start_year) GT 0 >
+					<cfif len(start_year) GT 0 >
 						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#start_year#">
 					</cfif>
-					<cfif isdefined("end_year") and len(end_year) GT 0 >
+					<cfif len(end_year) GT 0 >
 						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#end_year#">
 					</cfif>
 				)
@@ -180,9 +195,6 @@ limitations under the License.
 	</cfcase>
 	<!---------------------------------------------------------------------------------->
 	<cfcase value="edit">
-		<cfif not isDefined("journal_name")>
-			<cfset journal_name = "">
-		</cfif>
 		<cfif len(journal_name) EQ 0>
 			<cfthrow type="Application" message="Error: No value provided for journal_name">
 		<cfelse>
@@ -331,7 +343,7 @@ limitations under the License.
 	<!---------------------------------------------------------------------------------->
 	<cfcase value="delete">
 		<cftry>
-			<cfif not isdefined("journal_name") OR len(trim(#journal_name#)) EQ 0 >
+			<cfif len(trim(journal_name)) EQ 0 >
 				<cfthrow type="Application" message="Error: No value provided for required value journal_name">
 			</cfif>
 			<cfquery name="confirmOne" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="confirmOne_result">

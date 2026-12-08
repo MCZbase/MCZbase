@@ -156,7 +156,7 @@ sho err
 					</cfquery>
 				</cfif>
 			</cfloop>
-			<cflocation url="BulkPartSample.cfm?action=validate">
+			<cflocation url="BulkPartSample.cfm?action=validate" addtoken="false">
 		</cfcase>
 		<!------------------------------------------------------->
 		<cfcase value="validate">
@@ -293,7 +293,7 @@ sho err
 				<br>
 				<cfdump var=#d#>
 			<cfelse>
-				<cflocation url="BulkPartSample.cfm?action=loadToDb">
+				<cflocation url="BulkPartSample.cfm?action=loadToDb" addtoken="false">
 			</cfif>
 		</cfcase>
 		<!-------------------------------------------------------------------------------------------->

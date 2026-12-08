@@ -227,7 +227,7 @@ do not agree</font>.</a>
 	<!--- if they agree to the terms, send them to their download --->
 	<cfif #agree# is "yes">
 		<!--- TODO: Harden --->
-		<cflocation url="#downloadFile#">
+		<cflocation url="#downloadFile#" addtoken="false">
 	</cfif>
 	<cfif #agree# is "no">
 		You must agree to the terms of usage to download these data.

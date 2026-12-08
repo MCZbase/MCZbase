@@ -1322,7 +1322,7 @@ table##t th {
 		WHERE collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#thisCollObjId#">
 	</cfquery>
 </cfloop>
-<cflocation url="browseBulk.cfm?action=#returnAction#&enteredby=#enteredby#&accn=#accn#&colln=#colln#">
+<cflocation url="browseBulk.cfm?action=#returnAction#&enteredby=#enteredby#&accn=#accn#&colln=#colln#" addtoken="false">
 </cfoutput>
 </cfif>
 			
@@ -1369,7 +1369,7 @@ table##t th {
 		</cfquery>
 	</cfif>
 
-<cflocation url="browseBulk.cfm?action=viewTable&enteredby=#enteredby#&accn=#accn#&colln=#colln#">
+<cflocation url="browseBulk.cfm?action=viewTable&enteredby=#enteredby#&accn=#accn#&colln=#colln#" addtoken="false">
 		
 </cfoutput>
 </cfif>

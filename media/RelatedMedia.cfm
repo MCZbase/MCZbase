@@ -20,7 +20,7 @@ limitations under the License.
 --->
 <cfif not isdefined('media_id') OR  len(media_id) EQ 0>
 	<!--- redirect to media search page --->
-	<cflocation url="/media/findMedia.cfm">
+	<cflocation url="/media/findMedia.cfm" addtoken="false">
 </cfif>
 
 <cfset pageTitle="Related Media">

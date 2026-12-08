@@ -113,7 +113,7 @@ limitations under the License.
 							upper(report_name)=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(report)#">
 					</cfquery>
 					<cfif id.recordcount is 1 and id.report_id gt 0>
-						<cflocation url='report_printer.cfm?action=print&report_id=#id.report_id#&collection_object_id=#collection_object_id#&container_id=#container_id#&transaction_id=#transaction_id#&sort=#sort#'>
+						<cflocation url='report_printer.cfm?action=print&report_id=#id.report_id#&collection_object_id=#collection_object_id#&container_id=#container_id#&transaction_id=#transaction_id#&sort=#sort#' addtoken="false">
 					<cfelse>
 						<div class="error">
 							You tried to call this page with a report name, but no such report was found.

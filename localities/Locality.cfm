@@ -20,11 +20,21 @@ limitations under the License.
 
 --->
 
-<cfif not isdefined("action")>
-	<cfif not isdefined("locality_id")>
-		<cfset action="new">
+<!--- edit, new and delete arrive by GET links; makenewLocality is posted from the new locality form --->
+<cfset REQUEST_PARAMETERS = "action,clone_from_locality_id,geog_auth_rec_id,locality_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfif len(variables.locality_id) EQ 0>
+		<cflocation url="/localities/Localities.cfm" addtoken="false">
 	<cfelse>
-		<cfset action="edit">
+		<cfset variables.action="edit">
 	</cfif>
 </cfif>
 <cfswitch expression="#action#">
@@ -50,7 +60,7 @@ limitations under the License.
 
 <cfswitch expression="#action#">
 	<cfcase value="edit">
-		<cfif not isDefined("locality_id") OR len(locality_id) EQ 0>
+		<cfif len(locality_id) EQ 0>
 			<cfthrow message="Error: unable to edit locality, no locality_id specified.">
 		<cfelse>
 			<cfquery name="localityExists" datasource="uam_god">
@@ -241,7 +251,7 @@ limitations under the License.
 		<cfinclude template="/localities/component/functions.cfc" runOnce="true">
 		<cfoutput>
 			<cfset extra = "">
-			<cfif isDefined("geog_auth_rec_id") AND len(geog_auth_rec_id) GT 0 AND NOT (isDefined("clone_from_locality_id") and len(clone_from_locality_id) GT 0)>
+			<cfif len(geog_auth_rec_id) GT 0 AND len(clone_from_locality_id) EQ 0>
 				<cfquery name="lookupHigherGeog" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					SELECT higher_geog
 					FROM geog_auth_rec
@@ -252,7 +262,7 @@ limitations under the License.
 					<cfset extra = " within #lookupHigherGeog.higher_geog#">
 				</cfloop>
 				<cfset blockform = getCreateLocalityHtml(geog_auth_rec_id = "#geog_auth_rec_id#")>
-			<cfelseif isDefined("clone_from_locality_id") and len(clone_from_locality_id) GT 0>
+			<cfelseif len(clone_from_locality_id) GT 0>
 				<cfset extra = " cloned from #encodeForHtml(clone_from_locality_id)#">
 				<cfset blockform = getCreateLocalityHtml(clone_from_locality_id = "#clone_from_locality_id#")>
 			<cfelse>
@@ -280,7 +290,12 @@ limitations under the License.
 		</cfoutput>
 	</cfcase>
 	<cfcase value="makenewLocality">
-		<cfif NOT isdefined("cloneCoords") OR cloneCoords NEQ "yes">
+		<cfset POSTED_FIELDS = "cloneCoords,curated_fg,depth_units,georef_by,georef_updated_date,locality_remarks,max_depth,maximum_elevation,min_depth,minimum_elevation,nogeorefbecause,orig_elev_units,range,range_direction,section,section_part,sovereign_nation,spec_locality,township,township_direction">
+		<cfloop list="#POSTED_FIELDS#" index="parameterName">
+			<cfparam name="form.#parameterName#" default="">
+			<cfset variables[parameterName] = form[parameterName]>
+		</cfloop>
+		<cfif cloneCoords NEQ "yes">
 			<cfset cloneCoords = "no">
 		</cfif>
 		<cftransaction>
@@ -389,17 +404,17 @@ limitations under the License.
 					<cfelse>
 						NULL,
 					</cfif>
-					<cfif isDefined("nogeorefbecause") AND len(#nogeorefbecause#) gt 0>
+					<cfif len(nogeorefbecause) gt 0>
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#nogeorefbecause#">,
 					<cfelse>
 						NULL,
 					</cfif>
-					<cfif isDefined("georef_updated_date") AND len(#georef_updated_date#) gt 0>
+					<cfif len(georef_updated_date) gt 0>
 						<cfqueryparam cfsqltype="CF_SQL_DATE" value="#georef_updated_date#">,
 					<cfelse>
 						NULL,
 					</cfif>
-					<cfif isDefined("georef_by") AND len(#georef_by#) gt 0>
+					<cfif len(georef_by) gt 0>
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#georef_by#">,
 					<cfelse>
 						NULL,

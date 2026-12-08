@@ -7,7 +7,7 @@
 		DELETE FROM cf_report_sql
 		WHERE report_id= <CFQUERYPARAM VALUE="#report_id#" CFSQLTYPE="CF_SQL_DECIMAL">
 	</cfquery>
-	<cflocation url="/Reports/reporter.cfm">
+	<cflocation url="/Reports/reporter.cfm" addtoken="false">
 </cfif>
 <!-------------------------------------------------------------->
 <cfif #action# is "saveEdit">
@@ -30,7 +30,7 @@
 			report_format = <CFQUERYPARAM VALUE="#report_format#" CFSQLTYPE="CF_SQL_VARCHAR">
 		WHERE report_id = <CFQUERYPARAM VALUE="#report_id#" CFSQLTYPE="CF_SQL_DECIMAL">
 	</cfquery>
-	<cflocation url="/Reports/reporter.cfm?action=edit&report_id=#report_id#">
+	<cflocation url="/Reports/reporter.cfm?action=edit&report_id=#report_id#" addtoken="false">
 </cfif>
 <!--------------------------------------------------------------------------------------->
 <cfif #action# is "edit">
@@ -42,7 +42,7 @@
 			FROM cf_report_sql 
 			WHERE report_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#report_name#">
 		</cfquery>
-		<cflocation url="/Reports/reporter.cfm?action=edit&report_id=#e.report_id#">
+		<cflocation url="/Reports/reporter.cfm?action=edit&report_id=#e.report_id#" addtoken="false">
 	</cfif>
 
 	<cfquery name="e" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -144,7 +144,7 @@
 			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="select 1 from dual">
 		)
 	</cfquery>
-	<cflocation url="/Reports/reporter.cfm?action=edit&report_name=New_Report_#tc#">
+	<cflocation url="/Reports/reporter.cfm?action=edit&report_name=New_Report_#tc#" addtoken="false">
 </cfif>
 <!-------------------------------------------------------------->
 <cfif #action# is "clone">
@@ -164,7 +164,7 @@
             <CFQUERYPARAM VALUE="#e.description#" CFSQLTYPE="CF_SQL_CLOB">,
             <CFQUERYPARAM VALUE="#e.sql_text#" CFSQLTYPE="CF_SQL_CLOB"> )
     </cfquery>
-    <cflocation url="reporter.cfm">
+    <cflocation url="reporter.cfm" addtoken="false">
 </cfif>
 <!-------------------------------------------------------------->
 <cfif #action# is "testSQL">

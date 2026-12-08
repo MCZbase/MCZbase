@@ -21,7 +21,7 @@ limitations under the License.
 	(isdefined("session.force_password_change") and
 	session.force_password_change is "yes" and
 	cgi.script_name is not "/users/changePassword.cfm")>
-	<cflocation url="/users/changePassword.cfm">
+	<cflocation url="/users/changePassword.cfm" addtoken="false">
 </cfif>
 <cfset filePath = replace('#cgi.script_name#','//','/') >
 <!--- Application.cfc refuseRequest includes /errors/forbidden.cfm into a refused request, so check the page shown;

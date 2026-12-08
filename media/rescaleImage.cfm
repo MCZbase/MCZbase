@@ -56,11 +56,17 @@ API
 @param debug, if true, will dump exceptions as html instead of returning an error image.
 
 ---->
+<!--- requested as an img src, so parameters arrive only by GET --->
+<cfset REQUEST_PARAMETERS = "background_color,debug,height,media_id,use_thumb,width">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
 <!--- Setup default conditions --->
 <cfset fitHeight = "">
-<cfif isdefined("width") AND len(width) GT 0 and IsNumeric(width)>
+<cfif len(width) GT 0 and IsNumeric(width)>
 	<cfset fitWidth = width>
-	<cfif isdefined("height") AND len(height) GT 0 and IsNumeric(height)>
+	<cfif len(height) GT 0 and IsNumeric(height)>
 		<cfset fitHeight = height>
 	<cfelse>
 		<cfset fitHeight = "">
@@ -69,21 +75,21 @@ API
 	<cfset fitWidth = 500>
 </cfif>
 <cfset mimeType = "image/png">
-<cfif NOT isdefined("use_thumb") OR len(use_thumb) EQ 0>
+<cfif len(use_thumb) EQ 0>
 	<cfset use_thumb = "false">
 </cfif>
-<cfif NOT isdefined("background_color") OR len(background_color) EQ 0>
+<cfif len(background_color) EQ 0>
 	<cfset background_color = "grey">
 </cfif>
 
 
-<cfif NOT isdefined("media_id") OR len(media_id) EQ 0>
+<cfif len(media_id) EQ 0>
 	<!---
 		Bad request to rescaleImage.cfm, media_id is required, but rather than throwing an exception, as rescaleImage.cfm is 
       expected to be invoked from within an img tag as the src, fail gracefully by returning an image.
 	--->
 	<cfset imageSrc = "/shared/images/broken_image_icon_211476.png">
-	<cflocation URL="#Application.serverRootUrl##imageSrc#">
+	<cflocation URL="#Application.serverRootUrl##imageSrc#" addtoken="false">
 	<cfabort>
 <cfelse>
 	<cfquery name="media" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="media_result" timeout="#Application.short_timeout#">
@@ -101,7 +107,7 @@ API
 			<cfif mime_type EQ 'image/jpeg' OR mime_type EQ 'image/png'>
 				<cfif len(media.width) GT 0 and media.width GT 0 AND fitWidth GT media.width AND len(fitHeight) EQ 0 >
 					<!--- just deliver the image --->
-					<cflocation URL="#media.media_uri#">
+					<cflocation URL="#media.media_uri#" addtoken="false">
 					<cfabort>
 				<cfelse>
 					<cfif use_thumb EQ "true">
@@ -116,7 +122,7 @@ API
 			<cfelse>
 				<cfif media_type EQ 'image' AND len(media.width) GT 0 AND media.width GT 0 AND fitWidth GT media.width>
 					<!--- just deliver the image --->
-					<cflocation URL="#media.media_uri#">
+					<cflocation URL="#media.media_uri#" addtoken="false">
 					<cfabort>
 				<cfelse>
 					<!--- not an image file --->
@@ -193,7 +199,7 @@ API
 					</cftry>
 				<cfcatch>
 					<!--- unable to retrieve and use --->
-					<cfif isDefined("debug") AND len(debug) GT 0>
+					<cfif len(debug) GT 0>
 						<cfdump var="#cfcatch#">
 						<cfabort>
 					</cfif>
@@ -297,7 +303,7 @@ API
 		<cfabort>
 	</cfif>
 <cfcatch>
-	<cfif isDefined("debug") AND len(debug) GT 0>
+	<cfif len(debug) GT 0>
 		<cfdump var="#cfcatch#">
 		<cfif isDefined("source")>
 			<cfdump var="#source#">
@@ -306,7 +312,7 @@ API
 		<cfabort>
 	</cfif>
 	<cfset imageSrc = "/shared/images/broken_image_icon_211476.png">
-	<cflocation URL="#Application.serverRootUrl##imageSrc#">
+	<cflocation URL="#Application.serverRootUrl##imageSrc#" addtoken="false">
 </cfcatch>
 </cftry>
 

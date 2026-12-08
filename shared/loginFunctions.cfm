@@ -225,7 +225,7 @@ limitations under the License.
 			<cfset session.username = "">
 			<cfset session.epw = "">
 			<cfset noteLoginFailure(username)>
-			<cflocation url="/login.cfm?badPW=true&username=#encodeForURL(username)##returnParam#">
+			<cflocation url="/login.cfm?badPW=true&username=#encodeForURL(username)##returnParam#" addtoken="false">
 		</cfif>
 		<cfquery name="getPrefs" datasource="cf_dbuser">
 			select * 
@@ -238,7 +238,7 @@ limitations under the License.
 			<cfset session.username = "">
 			<cfset session.epw = "">
 			<cfset noteLoginFailure(username)>
-			<cflocation url="/login.cfm?badPW=true&username=#encodeForURL(username)##returnParam#">
+			<cflocation url="/login.cfm?badPW=true&username=#encodeForURL(username)##returnParam#" addtoken="false">
 		</cfif>
 		<!--- The password is checked against cf_users, not the database, so a locked database account must be
 			refused here, or its user could still log in and use the pages that do not query as the user. --->
@@ -251,7 +251,7 @@ limitations under the License.
 			<cfset session.username = "">
 			<cfset session.epw = "">
 			<cfset noteLoginFailure(username)>
-			<cflocation url="/login.cfm?locked=true&username=#encodeForURL(username)##returnParam#">
+			<cflocation url="/login.cfm?locked=true&username=#encodeForURL(username)##returnParam#" addtoken="false">
 		</cfif>
 		<!--- A new session id once the password is accepted, so an id planted in the browser before login
 			(session fixation, CWE-384) is useless afterwards.  The session's data moves to the new id.
@@ -358,7 +358,7 @@ limitations under the License.
 		<cfset pwage = Application.max_pw_age - pwtime>
 		<cfif pwage lte 0>
 			<cfset session.force_password_change = "yes">
-			<cflocation url="/users/changePassword.cfm">
+			<cflocation url="/users/changePassword.cfm" addtoken="false">
 		</cfif>
 		<!--- An expired database password stops the user's database pages working; setting a new password
 			on changePassword.cfm clears the expiry, and cf_rolecheck sends the user there until they do. --->

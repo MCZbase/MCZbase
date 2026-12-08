@@ -323,7 +323,7 @@
 			</cfif>
 			)
 			</cfquery>
-			<cflocation url="Citation.cfm?publication_id=#publication_id#">
+			<cflocation url="Citation.cfm?publication_id=#publication_id#" addtoken="false">
 	</cfoutput>
 
 </cfif>
@@ -365,7 +365,7 @@
 			collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#"> AND
 			cited_taxon_name_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#current_cited_taxon_name_id#">
 		</cfquery>
-		<cflocation url="Citation.cfm?publication_id=#publication_id#">
+		<cflocation url="Citation.cfm?publication_id=#publication_id#" addtoken="false">
 	</cfoutput>
 </cfif>
 <!------------------------------------------------------------------------------->
@@ -497,7 +497,7 @@
 		and publication_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#publication_id#">
 		and cited_taxon_name_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#cited_taxon_name_id#">
 	</cfquery>
-	<cflocation url="Citation.cfm?publication_id=#publication_id#">
+	<cflocation url="Citation.cfm?publication_id=#publication_id#" addtoken="false">
 </cfoutput>
 </cfif>
 <!------------------------------------------------------------------------------->
