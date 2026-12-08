@@ -32,7 +32,7 @@ limitations under the License.
 </cfloop>
 <cfif len(variables.action) EQ 0>
 	<cfif len(variables.locality_id) EQ 0>
-		<cfset variables.action="new">
+		<cflocation url="/localities/Localities.cfm" addtoken="false">
 	<cfelse>
 		<cfset variables.action="edit">
 	</cfif>
