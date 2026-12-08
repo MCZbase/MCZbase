@@ -35,12 +35,27 @@ limitations under the License.
 <!--- The page to return to after logging in: passed by GET to the login form, and posted from the login forms. --->
 <cfparam name="url.gotopage" default="">
 <cfparam name="form.gotopage" default="">
-<cfif isdefined("session.username") and len(#session.username#) gt 0 and (NOT isDefined("action") OR #action# neq "signOut")>
+<!--- action, mode and username arrive in links and redirects (GET) or from the login form (POST) --->
+<cfset REQUEST_PARAMETERS = "action,mode,username">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<!--- set only by the redirects back to this page after a failed login --->
+<cfparam name="url.badPW" default="">
+<cfparam name="url.err" default="">
+<cfset variables.badPW = url.badPW>
+<cfset variables.err = url.err>
+<cfif isdefined("session.username") and len(#session.username#) gt 0 and variables.action NEQ "signOut">
 	<!--- user is logged in already, redirect to user profile page --->
 	<cflocation url="/users/UserProfile.cfm" addtoken="false">
 </cfif>
-<cfif NOT isDefined("action") or len(action) EQ 0>
-	<cfset action="loginForm">
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action="loginForm">
 </cfif>
 <cfswitch expression="#action#">
 	<!------------------------------------------------------------>
@@ -51,9 +66,6 @@ limitations under the License.
 	</cfcase>
 	<!------------------------------------------------------------>
 	<cfcase value="loginForm">
-		<cfif NOT isDefined("mode") or len(mode) EQ 0>
-			<cfset mode="">
-		</cfif>
 		<script type="text/javascript" src="/shared/js/login_scripts.js"></script> 
 		<script>
 			function validateAndRegister() {
@@ -77,7 +89,6 @@ limitations under the License.
 			}
 		</script>
 		<cfoutput>
-			<cfif NOT isDefined("username") or len(username) EQ 0 ><cfset username=""></cfif>
 			<!--- a page passed in, or else the MCZbase page that linked here --->
 			<cfset variables.gotopage = localReturnPath(url.gotopage)>
 			<cfif len(variables.gotopage) EQ 0>
@@ -97,7 +108,7 @@ limitations under the License.
 						<form name="loginform" id="loginform" method="post" action="/login.cfm">
 							<input name="action" id="formAction" value="signIn" type="hidden">
 							<input name="gotopage" value="#encodeForHtmlAttribute(variables.gotopage)#" type="hidden">
-							<input name="mode" value="#mode#" type="hidden">
+							<input name="mode" value="#encodeForHtml(mode)#" type="hidden">
 							<div class="form-row mx-0">
 								<h1 class="h2 px-2">#headingText#</h1>
 								<p class="px-2">Logging in enables you to download data, turn on, turn off, or otherwise customize many features of
@@ -119,8 +130,8 @@ limitations under the License.
 									<cfelseif isdefined("url.throttled") and url.throttled is true>
 										<h2 class="data-entry-label sr-only mb-0">Error</h2>
 										<div class="data-entry-input bg-danger py-1 text-white mt-3">Too many failed attempts. Please try again in #loginThrottleSettings().lockMinutes# minutes, or <a class="text-white" href="/users/changePassword.cfm"><u>reset your password</u></a>.</div>
-									<cfelseif isdefined("badPW") and badPW is true>
-										<cfif not isdefined("err") or len(err) is 0>
+									<cfelseif variables.badPW EQ "true">
+										<cfif len(err) is 0>
 											<cfset err="Your username or password was not recognized. Please try again.">
 										</cfif>
 										<h2 class="data-entry-label sr-only mb-0">Error</h2>
@@ -257,6 +268,9 @@ limitations under the License.
 	</cfcase>
 	<!------------------------------------------------------------>
 	<cfcase value="signIn">
+		<cfparam name="form.password" default="">
+		<cfset variables.username = form.username>
+		<cfset variables.password = form.password>
 		<cfoutput>
 			<!--- only a page on this site: the posted page, or else the page the login was posted from --->
 			<cfset variables.gotopage = localReturnPath(form.gotopage)>
