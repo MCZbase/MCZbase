@@ -89,7 +89,7 @@ API
       expected to be invoked from within an img tag as the src, fail gracefully by returning an image.
 	--->
 	<cfset imageSrc = "/shared/images/broken_image_icon_211476.png">
-	<cflocation URL="#Application.serverRootUrl##imageSrc#">
+	<cflocation URL="#Application.serverRootUrl##imageSrc#" addtoken="false">
 	<cfabort>
 <cfelse>
 	<cfquery name="media" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="media_result" timeout="#Application.short_timeout#">
@@ -107,7 +107,7 @@ API
 			<cfif mime_type EQ 'image/jpeg' OR mime_type EQ 'image/png'>
 				<cfif len(media.width) GT 0 and media.width GT 0 AND fitWidth GT media.width AND len(fitHeight) EQ 0 >
 					<!--- just deliver the image --->
-					<cflocation URL="#media.media_uri#">
+					<cflocation URL="#media.media_uri#" addtoken="false">
 					<cfabort>
 				<cfelse>
 					<cfif use_thumb EQ "true">
@@ -122,7 +122,7 @@ API
 			<cfelse>
 				<cfif media_type EQ 'image' AND len(media.width) GT 0 AND media.width GT 0 AND fitWidth GT media.width>
 					<!--- just deliver the image --->
-					<cflocation URL="#media.media_uri#">
+					<cflocation URL="#media.media_uri#" addtoken="false">
 					<cfabort>
 				<cfelse>
 					<!--- not an image file --->
@@ -312,7 +312,7 @@ API
 		<cfabort>
 	</cfif>
 	<cfset imageSrc = "/shared/images/broken_image_icon_211476.png">
-	<cflocation URL="#Application.serverRootUrl##imageSrc#">
+	<cflocation URL="#Application.serverRootUrl##imageSrc#" addtoken="false">
 </cfcatch>
 </cftry>
 
