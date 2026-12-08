@@ -1744,9 +1744,9 @@ limitations under the License.
 					</cfif>)
 			</cfquery>
 			<cfif headless EQ 'true'>
-				<cflocation url="Permit.cfm?Action=edit&headless=true&permit_id=#nextPermit.nextPermit#">
+				<cflocation url="Permit.cfm?Action=edit&headless=true&permit_id=#nextPermit.nextPermit#" addtoken="false">
 			<cfelse>
-				<cflocation url="/transactions/Permit.cfm?Action=edit&permit_id=#nextPermit.nextPermit#">
+				<cflocation url="/transactions/Permit.cfm?Action=edit&permit_id=#nextPermit.nextPermit#" addtoken="false">
 			</cfif>
 		</cfoutput>
 	</cfcase>
