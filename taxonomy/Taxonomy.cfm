@@ -97,6 +97,7 @@ limitations under the License.
 	WHERE upper(APPLIES_TO) LIKE '%TAXONOMY.SCIENTIFICNAMEID%'
 </CFQUERY>
 <cfset title="Edit Taxon">
+<cfset subgenus_message = "">
 
 <cfoutput> 
 	<script>
@@ -1952,7 +1953,6 @@ limitations under the License.
 		<cfparam name="form.#parameterName#" default="">
 		<cfset variables[parameterName] = form[parameterName]>
 	</cfloop>
-	<cfset subgenus_message ="">
 	<cfif len(subgenus) gt 0 and REFind("^\(.*\)$",subgenus) gt 0>
 		<cfset subgenus_message = "Do Not include parethesies">
 		<cfset subgenus = replace(replace(subgenus,")",""),"(","") >
