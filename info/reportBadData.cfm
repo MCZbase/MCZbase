@@ -2,17 +2,30 @@
 	Illegal use of form.
 	<cfabort>
 </cfif>
+<!--- opened by a GET link from specimen results with collection_object_id; save is posted from the report form --->
+<cfset REQUEST_PARAMETERS = "action,collection_object_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "entryPoint">
+</cfif>
 <cfinclude template="/includes/_header.cfm">
-<cfif NOT isDefined("recaptchaWidget")>
+<cfif NOT structKeyExists(variables,"recaptchaWidget")>
 	<cfinclude template="/shared/component/captcha.cfc" runOnce="true">
 </cfif>
-<cfif NOT isDefined("clientAddress")>
+<cfif NOT structKeyExists(variables,"clientAddress")>
 	<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 </cfif>
 <!--- TODO: Bugzilla no longer accepts bugs by email, so this page no longer files a bug.  Replace its links from SpecimenResults.cfm and SpecimenResultsHTML.cfm with /info/bugs.cfm and remove this page; SpecimenResults.cfm is linked from the loan reminder emails, assess that use first. --->
 <!--- Reports email curators and file Bugzilla bugs, so visitors who aren't logged in answer a CAPTCHA. --->
 <cfset variables.needsCaptcha = NOT (isDefined("session.username") AND len(session.username) GT 0)>
-<cfif #Action# is "nothing">
+<cfif variables.action is "entryPoint">
 <cfset title="Report Data Problems">
 <h2>Report Data Errors</h2>
 <table>
@@ -25,7 +38,7 @@
 	</td>
 </tr>
 
-<cfif isdefined("collection_object_id")>
+<cfif len(collection_object_id) GT 0>
 	<!--- get summary data ---->
 	<cfquery name="data" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		select 
@@ -55,7 +68,7 @@
 <cfoutput>
 	<form name="bug" method="post" action="reportBadData.cfm">
 		<input type="hidden" name="action" value="save">
-		<input type="hidden" name="collection_object_id" value="#collection_object_id#">
+		<input type="hidden" name="collection_object_id" value="#encodeForHtml(collection_object_id)#">
 		<tr>
 			<td valign="top">
 				<strong>Name:</strong>&nbsp;<input type="text" name="reported_name" size="20">
@@ -92,7 +105,7 @@
 		<tr>
 			<td>
 			The following records will be reported. Uncheck any which you do not wish to include:<br>
-			<a href="#Application.ServerRootUrl#/SpecimenResults.cfm?collection_object_id=#collection_object_id#">
+			<a href="#Application.ServerRootUrl#/SpecimenResults.cfm?collection_object_id=#encodeForUrl(collection_object_id)#">
 			View All Specimens</a>
 			
 				<table border>
@@ -128,15 +141,20 @@
 </cfif>
 <!------------------------------------------------------------>
 <cfif action is "save">
+	<cfset POSTED_FIELDS = "counter,reported_name,suggested_solution,user_email,user_remarks">
+	<cfloop list="#POSTED_FIELDS#" index="parameterName">
+		<cfparam name="form.#parameterName#" default="">
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfloop>
 	<cfif variables.needsCaptcha AND NOT isRecaptchaCorrect("info/reportBadData.cfm")>
 		The "I'm not a robot" check was not completed. Please go back, reload the page, and try again.
 		<cfabort>
 	</cfif>
-    <cfif isdefined("counter") and counter gt 0>
+    <cfif isNumeric(counter) and counter gt 0>
          <cfset collection_object_id = "">
          <cfset separator = "">
          <cfloop from="1" to="#counter#" index="i">
-             <cfif isdefined("newCollObjId#i#")>
+             <cfif structKeyExists(form,"newCollObjId#i#")>
                 <cfset col_obj_id = Form["newCollObjId" & i] >
                 <cfset collection_object_id = "#collection_object_id##separator##col_obj_id#" >
                 <cfset separator = ",">
@@ -197,7 +215,7 @@
 			<cfabort>
 		</cfif>
 	</cfloop>
-	<cfset specIRI = '#Application.ServerRootUrl#/SpecimenResults.cfm?collection_object_id=#collection_object_id#'>
+	<cfset specIRI = '#Application.ServerRootUrl#/SpecimenResults.cfm?collection_object_id=#encodeForUrl(collection_object_id)#'>
 	<cfquery name="newBug" datasource="cf_dbuser">
 		INSERT INTO cf_bugs (
 			bug_id,
@@ -258,9 +276,7 @@
 	</cfmail>
 
      <!--- create a bugzilla bug from the bad data report --->
-    <cfif NOT isdefined('complaint')>
-       <cfset complaint="#suggested_solution# #user_remarks#">
-    </cfif>
+    <cfset complaint="#suggested_solution# #user_remarks#">
     <cfset summary=left(#complaint#,60)><!--- obtain the begining of the complaint as a bug summary --->
         <cfset bugzilla_mail="#Application.bugzillaToEmail#"><!--- address to access email_in.pl script --->
         <!--cfset bugzilla_user="#Application.bugzillaToEmail#"--><!--- bugs submitted by email can only come from a registered bugzilla user --->
@@ -289,7 +305,7 @@ SpecimenRecords: #guids#
 	<div align="center">Your report has been successfully submitted.</div>
 	<P align="center">Thank you for helping to improve the quality of our data.</p>
 	<p align="center">
-		<a href="/SpecimenResults.cfm?collection_object_id=#collection_object_id#">Return</a>to these records.
+		<a href="/SpecimenResults.cfm?collection_object_id=#encodeForUrl(collection_object_id)#">Return</a>to these records.
 	</p>
 	<p align="center">
 		<a href="/SpecimenSearch.cfm">New Specimen search</a>.
