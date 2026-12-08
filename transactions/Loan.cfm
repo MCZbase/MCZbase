@@ -1388,7 +1388,7 @@ limitations under the License.
 		where transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#transaction_id#">
 				AND permit_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#permit_id#">
 	</cfquery>
-	<cflocation url="/transactions/Loan.cfm?Action=editLoan&transaction_id=#transaction_id#">
+	<cflocation url="/transactions/Loan.cfm?Action=editLoan&transaction_id=#transaction_id#" addtoken="false">
 </cfif>
 <!-------------------------------------------------------------------------------------------------->
 <cfif action is "makeLoan">
