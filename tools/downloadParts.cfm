@@ -305,7 +305,7 @@ limitations under the License.
 							</div>
 							<div class="col-12 col-md-4 col-xl-2">
 								<label class="data-entry-label mt-1 mt-md-0" for="filterPreserveMethod">Preserve Method:</label>
-								<select name="filterPreserveMethod" id="filterPreserveMehtod" class="data-entry-select">
+								<select name="filterPreserveMethod" id="filterPreserveMethod" class="data-entry-select">
 									<option></option>
 									<cfloop query="preservemethods">
 										<cfset selected = "">
@@ -327,7 +327,7 @@ limitations under the License.
 							</div>
 							<div class="col-12 col-md-4 col-xl-2">
 								<label class="data-entry-label mt-1 mt-md-0" for="searchRemarks">Search Remarks (substring):</label>
-								<input type="text" id="searchremarks" name="searchremarks" class="data-entry-input" value="#encodeForHtml(searchremarks)#">
+								<input type="text" id="searchRemarks" name="searchRemarks" class="data-entry-input" value="#encodeForHtml(variables.searchRemarks)#">
 							</div>
 							<div class="col-12 col-md-4 col-xl-2">
 								<label class="data-entry-label mt-1 mt-md-0" for="filterBarcode">Part Container:</label>

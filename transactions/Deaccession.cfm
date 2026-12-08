@@ -1,13 +1,28 @@
+<!--- action and transaction_id arrive by GET from links (new, newDeacc, edit) or by POST from the forms on the page (makeDeaccession, deleDeaccession); the other fields are only posted by the new deaccession form. --->
+<cfset REQUEST_PARAMETERS = "action,transaction_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfset POSTED_FIELDS = "additional_incontact_agent_id,additional_outcontact_agent_id,auth_agent_id,collection_id,deacc_number,deacc_reason,deacc_status,deacc_type,inhouse_contact_agent_id,method,nature_of_material,rec_agent_id,recipient_institution_agent_id,trans_date,trans_remarks,value">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
 <cfset pageTitle = "Manage Deaccession">
-<cfif isdefined("action") AND action EQ 'newDeacc'>
+<cfif action EQ 'newDeacc'>
 	<cfset action = "new">
 </cfif>
-<cfif isdefined("action") AND action EQ 'new'>
+<cfif action EQ 'new'>
 	<cfset pageTitle = "Create Deaccession">
 </cfif>
-<cfif isdefined("action") AND action EQ 'edit'>
+<cfif action EQ 'edit'>
 	<cfset pageTitle = "Edit Deaccession">
-	<cfif isdefined("transaction_id") >
+	<cfif len(transaction_id) GT 0>
 		<cfquery name="deaccessionNumber" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select
 				deacc_number
@@ -45,16 +60,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfif not isdefined('action') OR action is "nothing">
+<cfif len(action) EQ 0 OR action is "nothing">
 	<!--- redirect to deaccession search page --->
 	<cflocation url="/Transactions.cfm?action=findDeaccessions" addtoken="false">
 </cfif>
 <!-------------------------------------------------------------------------------------------------->
 <cfinclude template = "/shared/_header.cfm">
-
-<cfif not isdefined("project_id")>
-	<cfset project_id = -1>
-</cfif>
 
 <!--- Deaccession controlled vocabularies --->
 <cfquery name="ctDeaccessionStatus" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -248,20 +259,20 @@ limitations under the License.
 							</div>
 							<div class="col-12 col-md-6">
 								<span>
-									<label for="additional_outcontact_agent_name" class="data-entry-label">
-										Additional Outside Contact:
-										<span id="additional_outcontact_agent_view">&nbsp;&nbsp;&nbsp;&nbsp;</span> 
+									<label for="additional_incontact_agent_name" class="data-entry-label">
+										Additional In-House Contact:
+										<span id="additional_incontact_agent_view">&nbsp;&nbsp;&nbsp;&nbsp;</span> 
 									</label>
 								</span>
 								<div class="input-group">
 									<div class="input-group-prepend">
-										<span class="input-group-text smaller bg-lightgreen" id="additional_outcontact_agent_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
+										<span class="input-group-text smaller bg-lightgreen" id="additional_incontact_agent_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
 									</div>
-									<input type="text" name="additional_outcontact_agent_name" id="additional_outcontact_agent_name" class="form-control form-control-sm data-entry-input" >
+									<input type="text" name="additional_incontact_agent_name" id="additional_incontact_agent_name" class="form-control form-control-sm data-entry-input" >
 								</div>
-								<input type="hidden" name="additional_outcontact_agent_id" id="additional_outcontact_agent_id" >
+								<input type="hidden" name="additional_incontact_agent_id" id="additional_incontact_agent_id" >
 								<script>
-									$(makeRichTransAgentPicker('additional_outcontact_agent_name','additional_outcontact_agent_id','additional_outcontact_agent_icon','additional_outcontact_agent_view',null));
+									$(makeRichTransAgentPicker('additional_incontact_agent_name','additional_incontact_agent_id','additional_incontact_agent_icon','additional_incontact_agent_view',null));
 								</script> 
 							</div>
 						</div>
@@ -286,20 +297,20 @@ limitations under the License.
 							</div>
 							<div class="col-12 col-md-6">
 								<span>
-									<label for="foruseby_agent_name" class="data-entry-label">
-										For Use By:
-										<span id="foruseby_agent_view">&nbsp;&nbsp;&nbsp;&nbsp;</span> 
+									<label for="additional_outcontact_agent_name" class="data-entry-label">
+										Additional Outside Contact:
+										<span id="additional_outcontact_agent_view">&nbsp;&nbsp;&nbsp;&nbsp;</span> 
 									</label>
 								</span>
 								<div class="input-group">
 									<div class="input-group-prepend">
-										<span class="input-group-text smaller bg-lightgreen" id="foruseby_agent_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
+										<span class="input-group-text smaller bg-lightgreen" id="additional_outcontact_agent_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
 									</div>
-									<input type="text" name="foruseby_agent_name" id="foruseby_agent_name" class="form-control form-control-sm data-entry-input" >
+									<input type="text" name="additional_outcontact_agent_name" id="additional_outcontact_agent_name" class="form-control form-control-sm data-entry-input" >
 								</div>
-								<input type="hidden" name="foruseby_agent_id" id="foruseby_agent_id" >
+								<input type="hidden" name="additional_outcontact_agent_id" id="additional_outcontact_agent_id" >
 								<script>
-									$(makeRichTransAgentPicker('foruseby_agent_name','foruseby_agent_id','foruseby_agent_icon','foruseby_agent_view',null));
+									$(makeRichTransAgentPicker('additional_outcontact_agent_name','additional_outcontact_agent_id','additional_outcontact_agent_icon','additional_outcontact_agent_view',null));
 								</script> 
 							</div>
 						</div>
@@ -430,7 +441,7 @@ limitations under the License.
 <cfif action is "edit">
 	<cfset title="Edit Deaccession">
 	
-	<cfif not isdefined("transaction_id") or len(transaction_id) EQ 0>
+	<cfif len(transaction_id) EQ 0>
 		<cfthrow message="Edit Deaccession called without a transaction_id for the deaccession to edit">
 	</cfif>
 	<cfoutput>
@@ -1135,23 +1146,11 @@ limitations under the License.
 <!-------------------------------------------------------------------------------------------------->
 <cfif action is "makeDeaccession">
 	<cfoutput>
-		<cfif not isDefined("trans_date") OR len(trans_date) is 0 >
+		<cfif len(trans_date) is 0 >
 			<cfset trans_date = dateformat(now(),"yyyy-mm-dd") >
 		</cfif>
 		<cfif
-			( 
-				not isDefined("collection_id") OR 
-				not isDefined("deacc_number") OR
-				not isDefined("deacc_status") OR
-				not isDefined("deacc_type") OR
-				not isDefined("trans_date") OR
-				not isDefined("nature_of_material")  OR
-				not isDefined("deacc_reason")  OR
-				not isDefined("auth_agent_id") OR
-				not isDefined("rec_agent_id") OR
-				not isDefined("inhouse_contact_agent_id") OR
-				not isDefined("recipient_institution_agent_id") 
-			) OR (
+			(
 				len(collection_id) is 0 OR 
 				len(deacc_number) is 0 OR
 				len(deacc_status) is 0 OR
@@ -1229,18 +1228,6 @@ limitations under the License.
 					</cfif>
 				)
 			</cfquery>
-			<cfif isdefined("for_use_by") and len(for_use_by) gt 0>
-				<cfquery name="q_forUseBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-					INSERT INTO trans_agent (
-						transaction_id,
-						agent_id,
-						trans_agent_role
-					) values (
-						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#new_transaction_id#">,
-						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#for_use_by#">,
-						'for use by')
-				</cfquery>
-			</cfif>
 			<cfquery name="q_authAgent" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				INSERT INTO trans_agent (
 					transaction_id,
@@ -1261,7 +1248,7 @@ limitations under the License.
 					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#recipient_institution_agent_id#">,
 					'recipient institution')
 			</cfquery>
-			<cfif isdefined("rec_agent_id") and len(rec_agent_id) gt 0>
+			<cfif len(rec_agent_id) gt 0>
 				<cfquery name="q_recievedby" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1273,7 +1260,7 @@ limitations under the License.
 						'received by')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("inhouse_contact_agent_id") and len(inhouse_contact_agent_id) gt 0>
+			<cfif len(inhouse_contact_agent_id) gt 0>
 				<cfquery name="q_inhousecontact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1285,7 +1272,7 @@ limitations under the License.
 						'in-house contact')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("additional_incontact_agent_id") and len(additional_incontact_agent_id) gt 0>
+			<cfif len(additional_incontact_agent_id) gt 0>
 				<cfquery name="q_addinhousecontact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1297,7 +1284,7 @@ limitations under the License.
 						'additional in-house contact')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("additional_outcontact_agent_id") and len(additional_outcontact_agent_id) gt 0>
+			<cfif len(additional_outcontact_agent_id) gt 0>
 				<cfquery name="q_addoutsidecontact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,

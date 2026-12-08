@@ -546,11 +546,6 @@ limitations under the License.
 													<a class="dropdown-item bg-warning" href="">Pending Relationships</a>
 												</cfif>
 												<cfif targetMenu EQ "production">
-													<a class="dropdown-item" href="/tools/sqlTaxonomy.cfm">SQL Taxonomy</a>
-												<cfelse>
-													<a class="dropdown-item bg-warning" href="">SQL Taxonomy</a>
-												</cfif>
-												<cfif targetMenu EQ "production">
 													<a class="dropdown-item" href="/tools/BulkloadTaxonomy.cfm">Bulk Taxonomy</a>
 												<cfelse>
 													<a class="dropdown-item bg-warning" href="">Bulk Taxonomy</a>

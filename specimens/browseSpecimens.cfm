@@ -63,28 +63,48 @@ limitations under the License.
 	group by kingdom, phylorder
 	order by phylorder
 </cfquery>
+<!--- by taxon rather than by the current identification's scientific name, which is built from a formula
+	(e.g. A sp.) and so need not match a taxon's name, so the links can search on taxon_name_id --->
 <cfquery name="notkingdoms" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" cachedwithin="#CreateTimeSpan(0,24,0,0)#" timeout="#Application.query_timeout#" >
-	select count(*) ct, scientific_name
-	from 
-		<cfif ucase(session.flatTableName) EQ "FLAT"> flat <cfelse> filtered_flat </cfif>
-	where kingdom is null and phylum is null and phylorder is null
-	group by scientific_name
-	order by scientific_name
-</cfquery> 
+	SELECT
+		count(DISTINCT flatTable.collection_object_id) ct,
+		taxonomy.taxon_name_id,
+		taxonomy.scientific_name
+	FROM
+		<cfif ucase(session.flatTableName) EQ "FLAT"> flat <cfelse> filtered_flat </cfif> flatTable
+		JOIN identification ON flatTable.collection_object_id = identification.collection_object_id
+			AND identification.accepted_id_fg = 1
+		JOIN identification_taxonomy ON identification.identification_id = identification_taxonomy.identification_id
+		JOIN taxonomy ON identification_taxonomy.taxon_name_id = taxonomy.taxon_name_id
+	WHERE
+		flatTable.kingdom IS NULL
+		AND flatTable.phylum IS NULL
+		AND flatTable.phylorder IS NULL
+	GROUP BY
+		taxonomy.taxon_name_id,
+		taxonomy.scientific_name
+	ORDER BY
+		taxonomy.scientific_name
+</cfquery>
 
-<!--- temporary code for testing production/redesign links on redesign branch --->
-<cfif not isDefined("links_for")>
-	<cfset links_for = "redesign">
-</cfif>
-<!--- end temporary code, but also remove links_for clause in next line.--->
-<cfif links_for EQ "redesign" AND findNoCase('redesign',Session.gitBranch) GT 0>
-	<cfset specimenSearch="/Specimens.cfm?execute=true&action=fixedSearch">
-<cfelse>
-	<cfset specimenSearch="/SpecimenResults.cfm?ShowObservations=true">
-</cfif>
+<cfset specimenSearch="/Specimens.cfm?execute=true&action=fixedSearch">
+<!--- The fixed search has no kingdom field, so records with no phylum are linked to the search builder,
+	with field ids (table:alias) as cf_spec_search_cols defines them.  A value of NULL searches for an empty field. --->
+<cfquery name="rankSearchFields" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="rankSearchFields_result">
+	SELECT table_name, column_alias
+	FROM cf_spec_search_cols
+	WHERE column_alias IN ('ACCEPTED_ID_FG','KINGDOM','PHYLUM','PHYLORDER')
+</cfquery>
+<cfset builderField = structNew()>
+<cfloop query="rankSearchFields">
+	<cfset builderField[rankSearchFields.column_alias] = encodeForUrl("#rankSearchFields.table_name#:#rankSearchFields.column_alias#")>
+</cfloop>
+<!--- the two searches name the special type status value for all primary types differently --->
+<cfset ANY_PRIMARY_TYPE = "any%20primary%20type">
 <cfif target EQ "noscript">
 	<!--- setup for delivery of links and page for users without javascript --->
 	<cfset specimenSearch="/specimens/SpecimenResultsHTML.cfm?">
+	<cfset ANY_PRIMARY_TYPE = "any%20primary">
 </cfif>
 
 <cfif target NEQ "noscript">
@@ -167,7 +187,7 @@ limitations under the License.
 								<cfloop query="primaryTypes">
 									<cfif NOT lastCollection EQ primaryTypes.collection>
 										<li class="list-group-item bg-white rounded border-bottom float-left px-2 pb-2 w-100 font-weight-bold">
-											<a href="#specimenSearch#&collection_id=#primaryTypes.collection_id#&type_Status=any%20primary"> #primaryTypes.collection# </a> 
+											<a href="#specimenSearch#&collection_id=#primaryTypes.collection_id#&type_status=#ANY_PRIMARY_TYPE#"> #primaryTypes.collection# </a> 
 										</li>
 									</cfif>
 									<li class="list-group-item col-12 col-md-6 col-xl-3 float-left px-2 py-2 mb-2">
@@ -545,7 +565,7 @@ limitations under the License.
 											<cfloop query="primaryTypes">
 												<cfif NOT lastCollection EQ primaryTypes.collection>
 													<li class="list-group-item bg-white rounded border-bottom float-left px-2 pb-2 w-100 font-weight-bold">
-														<a href="#specimenSearch#&collection_id=#primaryTypes.collection_id#&type_Status=any%20primary"> #primaryTypes.collection# </a> 
+														<a href="#specimenSearch#&collection_id=#primaryTypes.collection_id#&type_status=#ANY_PRIMARY_TYPE#"> #primaryTypes.collection# </a> 
 													</li>
 												</cfif>
 												<li class="list-group-item col-12 col-md-6 col-xl-3 float-left px-2 py-2 mb-2">
@@ -807,7 +827,9 @@ limitations under the License.
 												<ol class="#taxaValues# pt-2 px-0 px-md-2 mx-1">
 													<cfloop query="notphyla">
 														<li class="border-white">
-															<a href="#specimenSearch#&phylum=NULL&kingdom=#kingdom#&phylorder=#phylorder#" target="_blank">#kingdom#:#phylorder#</a>  (#ct#)
+															<cfif len(notphyla.kingdom) GT 0><cfset kingdomTerm = "=#notphyla.kingdom#"><cfelse><cfset kingdomTerm = "NULL"></cfif>
+															<cfif len(notphyla.phylorder) GT 0><cfset phylorderTerm = "=#notphyla.phylorder#"><cfelse><cfset phylorderTerm = "NULL"></cfif>
+															<a href="/Specimens.cfm?execute=true&action=builderSearch&builderMaxRows=4&openParens1=0&field1=#builderField.ACCEPTED_ID_FG#&searchText1=%3D1&closeParens1=0&JoinOperator2=and&openParens2=0&field2=#builderField.PHYLUM#&searchText2=NULL&closeParens2=0&JoinOperator3=and&openParens3=0&field3=#builderField.KINGDOM#&searchText3=#encodeForUrl(kingdomTerm)#&closeParens3=0&JoinOperator4=and&openParens4=0&field4=#builderField.PHYLORDER#&searchText4=#encodeForUrl(phylorderTerm)#&closeParens4=0" target="_blank">#encodeForHtml(notphyla.kingdom)#:#encodeForHtml(notphyla.phylorder)#</a>  (#notphyla.ct#)
 														</li>
 													</cfloop>
 												</ol>
@@ -837,7 +859,7 @@ limitations under the License.
 												<ol class="#notkValues# pt-2 px-0 px-md-2 mx-1">
 												<cfloop query="notkingdoms">
 													<li class="border-white">
-														<a class="" href="#specimenSearch#&phylum=NULL&kingdom=NULL&phylorder=NULL&scientific_name=#scientific_name#" target="_blank">#scientific_name# </a> (#ct#)
+														<a class="" href="#specimenSearch#&current_id_only=current&taxon_name_id=#encodeForUrl(notkingdoms.taxon_name_id)#" target="_blank">#encodeForHtml(notkingdoms.scientific_name)# </a> (#notkingdoms.ct#)
 													</li>
 												</cfloop>
 												</ol>

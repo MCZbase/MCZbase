@@ -1306,6 +1306,13 @@ What still requires file edits:
 		<cfquery name="allCTs" datasource="uam_god">
 			select distinct(table_name) as tablename from sys.user_tables where table_name like 'CT%' order by table_name
 		</cfquery>
+		<!--- an attribute holding an identifier names its type, whose pattern the values must match --->
+		<cfquery name="publicationGuidTypes" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="publicationGuidTypes_result">
+			SELECT guid_type
+			FROM ctguid_type
+			WHERE upper(applies_to) LIKE '%PUBLICATION_ATTRIBUTES.PUB_ATT_VALUE%'
+			ORDER BY guid_type
+		</cfquery>
 		<h3 class="h5 mt-3 mb-2 text-success">Add Publication Attribute</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
@@ -1330,6 +1337,22 @@ What still requires file edits:
 						</select>
 					</div>
 					<div class="col">
+						<label class="form-label" for="add_mcz_publication_fg">MCZ Publication</label>
+						<select id="add_mcz_publication_fg" class="data-entry-select" name="mcz_publication_fg">
+							<option value="0" selected>No</option>
+							<option value="1">Yes</option>
+						</select>
+					</div>
+					<div class="col">
+						<label class="form-label" for="add_guid_type">Guid Type</label>
+						<select id="add_guid_type" class="data-entry-select" name="guid_type">
+							<option value=""></option>
+							<cfloop query="publicationGuidTypes">
+								<option value="#encodeForHtmlAttribute(publicationGuidTypes.guid_type)#">#encodeForHtml(publicationGuidTypes.guid_type)#</option>
+							</cfloop>
+						</select>
+					</div>
+					<div class="col">
 						<input type="submit" 
 							value="Insert" 
 							class="btn btn-xs btn-secondary mt-4">
@@ -1346,6 +1369,7 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Description</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Control</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">MCZ Publication</div>
+				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Guid Type</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
 			<cfloop query="q">
@@ -1378,6 +1402,18 @@ What still requires file edits:
 							<select class="data-entry-select" name="mcz_publication_fg">
 								<option value="1" #pubselected#>Yes</option>
 								<option value="0" #nopubselected#>No</option>
+							</select>
+						</div>
+						<div class="d-table-cell py-1 pr-3 align-middle">
+							<select class="data-entry-select" name="guid_type" aria-label="Guid Type for #encodeForHtmlAttribute(q.publication_attribute)#">
+								<option value=""></option>
+								<cfloop query="publicationGuidTypes">
+									<cfset guidTypeSelected = "">
+									<cfif q.guid_type EQ publicationGuidTypes.guid_type>
+										<cfset guidTypeSelected = "selected">
+									</cfif>
+									<option value="#encodeForHtmlAttribute(publicationGuidTypes.guid_type)#" #guidTypeSelected#>#encodeForHtml(publicationGuidTypes.guid_type)#</option>
+								</cfloop>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
@@ -2705,12 +2741,14 @@ What still requires file edits:
 	<cflocation url="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#tbl#" addtoken="false">
 <cfelseif action is "saveEdit">
 	<cfif tbl is "ctpublication_attribute">
+		<cfparam name="form.guid_type" default="">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctpublication_attribute set 
 				publication_attribute=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#publication_attribute#">,
 				DESCRIPTION=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#">,
 				control=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#control#">,
-				mcz_publication_fg=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mcz_publication_fg#">
+				mcz_publication_fg=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mcz_publication_fg#">,
+				guid_type=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.guid_type#" null="#len(form.guid_type) EQ 0#">
 			where
 				publication_attribute = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
 		</cfquery>
@@ -2940,17 +2978,20 @@ What still requires file edits:
 	<cflocation url="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#tbl#" addtoken="false">
 <cfelseif action is "newValue">
 	<cfif tbl is "ctpublication_attribute">
+		<cfparam name="form.guid_type" default="">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctpublication_attribute (
 				publication_attribute,
 				DESCRIPTION,
 				control,
-				mcz_publication_fg
+				mcz_publication_fg,
+				guid_type
 			) values (
 				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#newData#'>,
 				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#description#'>,
 				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#control#'>,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value='#mcz_publication_fg#'>
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value='#mcz_publication_fg#'>,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.guid_type#" null="#len(form.guid_type) EQ 0#">
 			)
 		</cfquery>
 	<cfelseif tbl is "ctnomenclatural_code">

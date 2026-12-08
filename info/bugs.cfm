@@ -18,18 +18,32 @@ limitations under the License.
 --->
 <cfset pageTitle="Report Bug">
 <cfinclude template="/shared/_header.cfm">
-<cfif NOT isDefined("recaptchaWidget")>
+<cfif NOT isDefined("variables.recaptchaWidget")>
 	<cfinclude template="/shared/component/captcha.cfc" runOnce="true">
 </cfif>
-<cfif NOT isDefined("clientAddress")>
+<cfif NOT isDefined("variables.clientAddress")>
 	<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 </cfif>
 
 <cfset FEEDBACK_INSTRUCTIONS="Include DETAILS of the problem plus the text of any error you received, the catalog number of the record causing the issue, or the URL of the non-functioning page.">
 
-<cfif NOT isDefined("action")>
-	<cfset action= "bugReportForm">
+<!--- action arrives by GET (links to the report form) or by POST from the report form, which posts
+	every other field.  Reports are read and managed in Bugzilla. --->
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<cfif len(form.action) GT 0>
+	<cfset variables.action = form.action>
+<cfelse>
+	<cfset variables.action = url.action>
 </cfif>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "bugReportForm">
+</cfif>
+<cfset POSTED_FIELDS = "bugzilla_component,complaint,reported_name,user_email,user_priority">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
 
 <cfswitch expression="#action#">
 	<cfcase value="bugReportForm">
@@ -154,7 +168,7 @@ limitations under the License.
 									<cfelseif isdefined("session.username") and len(session.username) GT 0>
 										<li class="my-1">Use this form to report problems you have encountered while using the database.</li>
 										<li class="mb-1">You can use this form to report errors with specimen data or you can use the "Report Bad Data" link included on Search Results or Specimen Detail pages.</li>
-										<cfif NOT isDefined("email") OR len(email) EQ 0>
+										<cfif len(email) EQ 0>
 											<li class="mb-1">Include your email address if you wish to be contacted when the issue has been addressed. Your email address will <b>not</b> be released or publicly displayed on our site.</li>
 										</cfif>
 									<cfelse>
@@ -307,7 +321,7 @@ limitations under the License.
 					<cfthrow message="You must be logged in to submit this bug report.">
 				</cfif>
 			</cfif>
-			<cfif isDefined("bugzilla_component") AND bugzilla_component EQ "EnhancementRequest">
+			<cfif bugzilla_component EQ "EnhancementRequest">
 				<cfset bugzilla_component = "Web Interface">
 				<cfset user_priority = "6">
 			</cfif>
@@ -395,7 +409,7 @@ limitations under the License.
 			</cfcatch>
 			</cftry>
 			<cfset sentok="true">
-			<cfif isDefined("bugzilla_component") AND ListContains("Web Interface,Data,Questions,WorkflowSupport",bugzilla_component)>
+			<cfif ListContains("Web Interface,Data,Questions,WorkflowSupport",bugzilla_component)>
 				<cfset bugzilla_component="#bugzilla_component#">
 			<cfelse>
 				<cfset bugzilla_component="Web Interface">
@@ -525,293 +539,6 @@ limitations under the License.
 			</div>
 		</main>
 		</cfoutput>
-	</cfcase>
-	<!------------------------------------------------------------>
-	<cfcase value="read">
-		<!--- deprecated, view/edit bugs replaced by bugzilla --->
-		<cfif isdefined("session.roles") and listfindnocase(session.roles,"global_admin")>
-			<cfoutput>
-				<form name="filter" method="post" action="bugs.cfm">
-					<input type="hidden" name="action" value="read">
-					<table>
-						<tr>
-							<td colspan="2">
-								<i><b>Filter results:</b></i>
-							</td>
-						</tr>
-						<tr>
-							<td align="right">Submitter:</td>
-							<td><input type="text" name="reported_name"></td>
-						</tr>
-						<tr>
-							<td align="right">Form:</td>
-							<td><input type="text" name="FORM_NAME"></td>
-						</tr>
-						<tr>
-							<td align="right">Complaint:</td>
-							<td><input type="text" name="Complaint" size="60"></td>
-						</tr>
-						<tr>
-							<td align="right">Suggested Solution:</td>
-							<td><input type="text" name="suggested_solution" size="60"></td>
-						</tr>
-						<tr>
-							<td align="right">Our Solution:</td>
-							<td><input type="text" name="admin_solution" size="60"></td>
-						</tr>
-						<tr>
-							<td align="right">User Remarks:</td>
-							<td><input type="text" name="user_remarks" size="60"></td>
-						</tr>
-						<tr>
-							<td align="right">Our Remarks:</td>
-							<td><input type="text" name="admin_remarks" size="60"></td>
-						</tr>
-						<tr>
-							<td align="right">User Priority:</td>
-							<td>
-								<select name="user_priority" size="1">
-									<option value=""></option>
-									<option value="0"
-										style="background-color:##00FF00"
-										onClick="document.filter.user_priority.style.backgroundColor='##00FF00';">Low priority</option>
-									<option value="1"
-										style="background-color:##99CCFF"
-										onClick="document.filter.user_priority.style.backgroundColor='##99CCFF';">Just a suggestion</option>
-									<option value="2"
-										style="background-color:##FFFF33"
-										onClick="document.filter.user_priority.style.backgroundColor='##FFFF33';">It would make my life easier</option>
-									<option value="3"
-										style="background-color:##FF6600"
-										onClick="document.filter.user_priority.style.backgroundColor='##FF6600';">I can&apos;t do what I need to without it</option>
-									<option value="4" style="background-color:##FF0000"
-										onClick="document.filter.user_priority.style.backgroundColor='##FF0000';">Urgent: High Priority</option>
-									<option value="5" style="background-color: ##000000; color:##FFFFFF"
-										onClick="document.filter.user_priority.style.backgroundColor='##000000';document.filter.user_priority.style.color='##FFFFFF';">
-										Data are missrepresented</option>
-								</select>
-							</td>
-						</tr>
-						<tr>
-							<td align="right">Our Priority:</td>
-							<td>
-								<select name="admin_priority" size="1">
-									<option value=""></option>
-									<option value="0"
-										style="background-color:##00FF00"
-										onClick="document.filter.admin_priority.style.backgroundColor='##00FF00';">Low priority</option>
-									<option value="1"
-										style="background-color:##99CCFF"
-										onClick="document.filter.admin_priority.style.backgroundColor='##99CCFF';">Just a suggestion</option>
-									<option value="2"
-										style="background-color:##FFFF33"
-										onClick="document.filter.admin_priority.style.backgroundColor='##FFFF33';">It would make my life easier</option>
-									<option value="3"
-										style="background-color:##FF6600"
-										onClick="document.filter.admin_priority.style.backgroundColor='##FF6600';">Urgent High Priority</option>
-									<option value="4" style="background-color:##FF0000"
-										onClick="document.filter.admin_priority.style.backgroundColor='##FF0000';">Something is broken</option>
-									<option value="5" style="background-color: ##000000; color:##FFFFFF"
-										onClick="document.filter.admin_priority.style.backgroundColor='##000000';document.filter.admin_priority.style.color='##FFFFFF';">
-										Data are missrepresented</option>
-								</select>
-							</td>
-						</tr>
-						<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-							<tr>
-								<td align="right"><font color="##FF0000">username</font>: </td>
-								<td><input type="text" name="cf_username" size="60"></td>
-							</tr>
-							<tr>
-								<td align="right"><font color="##FF0000">email</font>:</td>
-								<td><input type="text" name="user_email" size="60"></td>
-							</tr>
-						</cfif>
-						<tr>
-							<td align="right">Show only unresolved bugs:</td>
-							<td><input type="checkbox" name="resolved" value="1" checked></td>
-						</tr>
-						<tr>
-							<td colspan="2">
-								<div align="center">
-									<input type="submit" value="Filter" class="schBtn"
-										onmouseover="this.className='schBtn btnhov'" onmouseout="this.className='schBtn'">
-									<input type="button" value="Remove Filter" class="clrBtn"
-										onmouseover="this.className='clrBtn btnhov'" onmouseout="this.className='clrBtn'" onClick="reset(); submit();">
-								</div>
-							</td>
-						</tr>
-					</table>
-				</form>
-			</cfoutput>
-	
-			<cfquery name="getBug"datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-				select
-					BUG_ID,
-					cf_bugs.USER_ID,
-					REPORTED_NAME,
-					FORM_NAME,
-					COMPLAINT,
-					SUGGESTED_SOLUTION,
-					ADMIN_SOLUTION,
-					USER_PRIORITY,
-					ADMIN_PRIORITY,
-					USER_REMARKS,
-					ADMIN_REMARKS,
-					SOLVED_FG,
-					USER_EMAIL,
-					SUBMISSION_DATE,
-					username
-				from
-					cf_bugs,
-					cf_users
-				where
-					cf_bugs.user_id = cf_users.user_id (+) AND
-					bug_id > 0
-					<cfif isdefined("FORM_NAME") and len(#FORM_NAME#) gt 0>
-						AND upper(FORM_NAME) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(FORM_NAME))#%">
-					</cfif>
-					<cfif isdefined("reported_name") and len(#reported_name#) gt 0>
-						AND upper(reported_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(reported_name))#%">
-					</cfif>
-					<cfif isdefined("complaint") and len(#complaint#) gt 0>
-						AND upper(complaint) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(complaint))#%">
-					</cfif>
-					<cfif isdefined("suggested_solution") and len(#suggested_solution#) gt 0>
-						AND upper(suggested_solution) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(suggested_solution))#%">
-					</cfif>
-					<cfif isdefined("admin_solution") and len(#admin_solution#) gt 0>
-						AND upper(admin_solution) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(admin_solution))#%">
-					</cfif>
-					<cfif isdefined("user_remarks") and len(#user_remarks#) gt 0>
-						AND upper(user_remarks) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(user_remarks))#%">
-					</cfif>
-					<cfif isdefined("user_priority") and len(#user_priority#) gt 0>
-						AND user_priority = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#user_priority#">
-					</cfif>
-					<cfif isdefined("admin_priority") and len(#admin_priority#) gt 0>
-						AND admin_priority = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#admin_priority#">
-					</cfif>
-					<cfif isdefined("cf_username") and len(#cf_username#) gt 0>
-						AND upper(username) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(cf_username))#%">
-					</cfif>
-					<cfif isdefined("email") and len(#email#) gt 0>
-						AND upper(email) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(trim(email))#%">
-					</cfif>
-					<cfif isdefined("resolved") and len(#resolved#) gt 0>
-						AND solved_fg =1
-					<cfelse>
-						AND (solved_fg <> 1 OR solved_fg is null)
-					</cfif>
-					<cfif isdefined("bug_id") and len(#bug_id#) gt 0>
-						AND bug_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#bug_id#">
-					</cfif>
-				order by submission_date DESC
-			</cfquery>
-	
-			<cfoutput query="getBug">
-				<cfif currentrow MOD 2>
-					<cfset bgc = "##C7D5D6">
-				<cfelse>
-					<cfset bgc = "##F5F5F5">
-				</cfif>
-				<div style="background-color:#bgc# ">
-					<form name="admin#CurrentRow#" method="post" action="bugs.cfm">
-						<input type="hidden" name="action" value="saveAdmin">
-						<input type="hidden" name="bug_id" value="#bug_id#">
-						<i><b>Filed by:</b></i> #reported_name# &nbsp;&nbsp;&nbsp;
-						<cfif #solved_fg# is 1>
-							<font color="##00FF00" size="+1">Resolved</font>
-						</cfif>
-						<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-							<br>
-							<font color="##FF0000"><i>username: #username#
-							<br>email: #user_email#
-							<br>Date Submitted: #dateformat(submission_date,"dd mmm yyyy")#</i></font>
-						</cfif>
-						<br><i><b>Concerning form:</b></i> #form_name#
-						<br><i><b>Complaint:</b></i> #complaint#
-						<br><i><b>Suggested Solution:</b></i> #suggested_solution#
-						<br>
-						<font color="##0000FF"><i><b>Our Solution:</b></i> #admin_solution#</font>
-						<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-							<br>
-							<font color="##FF0000"><i>Update admin solution to:</i></font>
-							<br>
-							<textarea name="admin_solution" rows="6" cols="50">#admin_solution#</textarea>
-						</cfif>
-						<br><i><b>Submitted Priority:</b></i> #user_priority#
-						<br>
-						<font color="##0000FF"><i><b>Our Priority:</b></i> #admin_priority#</font>
-						<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-							<font color="##FF0000"><i>Update admin priority to:</i></font>
-							<select name="admin_priority" size="1" style="background-color:##00FF00">
-								<option value="0"
-									style="background-color:##00FF00 ">Low priority</option>
-								<option value="1"
-									style="background-color:##99CCFF"
-									onClick="document.bug.admin_priority.style.backgroundColor='##99CCFF';">Just a suggestion</option>
-								<option value="2"
-									style="background-color:##FFFF33"
-									onClick="document.bug.admin_priority.style.backgroundColor='##FFFF33';">It would make my life easier</option>
-								<option value="3"
-									style="background-color:##FF6600"
-									onClick="document.bug.admin_priority.style.backgroundColor='##FF6600';">I can&apos;t do what I need to without it</option>
-								<option value="4" style="background-color:##FF0000"
-									onClick="document.bug.admin_priority.style.backgroundColor='##FF0000';">Something is broken</option>
-								<option value="5" style="background-color: ##000000; color:##FFFFFF"
-									onClick="document.bug.admin_priority.style.backgroundColor='##000000';document.bug.admin_priority.style.color='##FFFFFF';">
-									Critical Priority</option>
-							</select>
-						</cfif>
-						<br><i><b>Submitted Remarks:</b></i> #user_remarks#
-						<br><i><b>Our Remarks:</b></i> #admin_remarks#
-						<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-							<br><textarea name="admin_remarks" rows="6" cols="50">#admin_remarks#</textarea>
-						</cfif>
-						<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-							<input type="hidden" name="solved_fg" value="0">
-							<br><input type="submit" value="update">
-							<br><input type="button" value="Update and Mark Resolved" onclick="admin#CurrentRow#.solved_fg.value=1;submit();">
-						</cfif>
-					</form>
-					<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-						<form name="killit#CurrentRow#" method="post" action="bugs.cfm">
-							<input type="hidden" name="action" value="killit">
-							<input type="hidden" name="bug_id" value="#bug_id#">
-							<input type="submit" value="delete">
-						</form>
-					</cfif>
-		 		</div>
-			</cfoutput>
-		</cfif>
-	</cfcase>
-	<!------------------------------------------------------------>
-	<cfcase value="saveAdmin">
-		<!--- deprecated, view/edit bugs replaced by bugzilla --->
-		<cfif isdefined("session.roles") and listfindnocase(session.roles,"global_admin")>
-			<cfquery name="upAd" datasource="cf_dbuser">
-				UPDATE cf_bugs SET
-					admin_remarks = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#admin_remarks#">,
-					admin_priority = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#admin_priority#">,
-					admin_solution = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#admin_solution#">,
-					solved_fg=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#solved_fg#">
-				WHERE
-					bug_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#bug_id#">
-			</cfquery>
-			<cflocation url="bugs.cfm?action=read">
-		</cfif>
-	</cfcase>
-	<!------------------------------------------------------------>
-	<cfcase value="killit">
-		<!--- deprecated, view/edit bugs replaced by bugzilla --->
-		<cfif isdefined("session.roles") and listfindnocase(session.roles,"global_admin")>
-			<cfquery name="upAd" datasource="cf_dbuser">
-				DELETE FROM cf_bugs 
-				WHERE bug_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#bug_id#">
-			</cfquery>
-			<cflocation url="bugs.cfm?action=read">
-		</cfif>
 	</cfcase>
 </cfswitch>
 

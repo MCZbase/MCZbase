@@ -1,10 +1,25 @@
+<!--- action and transaction_id arrive by GET from links (new, edit) or by POST from the forms on the page (makeAccn, deleAccn); the other fields are only posted by the new accession form. --->
+<cfset REQUEST_PARAMETERS = "action,transaction_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfset POSTED_FIELDS = "accession_date,accn_number,accn_status,accn_type,additional_incontact_agent_id,collection_id,estimated_count,for_use_by,inhouse_authorizedby_agent_id,in_house_contact_agent_id,nature_of_material,rec_agent_id,received_agent_id,received_date,trans_remarks">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
 <cfset pageTitle = "Manage Accession">
-<cfif isdefined("action") AND action EQ 'new'>
+<cfif action EQ 'new'>
 	<cfset pageTitle = "Create Accession">
 </cfif>
-<cfif isdefined("action") AND action EQ 'edit'>
+<cfif action EQ 'edit'>
 	<cfset pageTitle = "Edit Accession">
-	<cfif isdefined("transaction_id") >
+	<cfif len(transaction_id) GT 0>
 		<cfquery name="accessionNumber" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select
 				accn_number
@@ -56,16 +71,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 -->
-<cfif not isdefined('action') OR  action is "nothing">
+<cfif len(action) EQ 0 OR action is "nothing">
 	<!--- redirect to accession search page --->
 	<cflocation url="/Transactions.cfm?action=findAccessions" addtoken="false">
 </cfif>
 <!-------------------------------------------------------------------------------------------------->
 <cfinclude template = "/shared/_header.cfm">
-
-<cfif not isdefined("project_id")>
-	<cfset project_id = -1>
-</cfif>
 
 <!--- Accession controlled vocabularies --->
 <cfquery name="ctAccnStatus" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -372,7 +383,7 @@ limitations under the License.
 <cfif action is "edit">
 	<cfset title="Edit Accession">
 	
-	<cfif not isdefined("transaction_id") or len(transaction_id) EQ 0>
+	<cfif len(transaction_id) EQ 0>
 		<cfthrow message="Edit Accession called without a transaction_id for the accession to edit">
 	</cfif>
 	<cfoutput>
@@ -1025,20 +1036,11 @@ limitations under the License.
 <!-------------------------------------------------------------------------------------------------->
 <cfif action is "makeAccn">
 	<cfoutput>
-		<cfif not isDefined("accession_date") OR len(accession_date) is 0 >
+		<cfif len(accession_date) is 0 >
 			<cfset accession_date = dateformat(now(),"yyyy-mm-dd") >
 		</cfif>
 		<cfif
-			( 
-				not isDefined("collection_id") OR 
-				not isDefined("accn_number") OR
-				not isDefined("accn_status") OR
-				not isDefined("received_date") OR
-				not isDefined("nature_of_material")  OR
-				not isDefined("accn_type") OR
-				not isDefined("accession_date") OR
-				not isDefined("received_agent_id") 
-			) OR (
+			(
 				len(collection_id) is 0 OR 
 				len(accn_number) is 0 OR
 				len(accn_status) is 0 OR
@@ -1054,28 +1056,28 @@ limitations under the License.
 			<p>Use your browser's back button to fix the problem and try again.</p><!--- ' --->
 			Missing:
 			<ul>
-			<cfif not isDefined("collection_id") OR len(collection_id) is 0> 
+			<cfif len(collection_id) is 0> 
 				<li>collection_id</li>
 			</cfif>
-			<cfif not isDefined("accn_number") OR len(accn_number) is 0> 
+			<cfif len(accn_number) is 0> 
 				<li>accn_number</li>
 			</cfif>
-			<cfif not isDefined("accn_status") OR len(accn_status) is 0> 
+			<cfif len(accn_status) is 0> 
 				<li>accn_status</li>
 			</cfif>
-			<cfif not isDefined("received_date") OR len(received_date) is 0> 
+			<cfif len(received_date) is 0> 
 				<li>received_date</li>
 			</cfif>
-			<cfif not isDefined("nature_of_material") OR len(nature_of_material) is 0> 
+			<cfif len(nature_of_material) is 0> 
 				<li>nature_of_material</li>
 			</cfif>
-			<cfif not isDefined("accn_type") OR len(accn_type) is 0> 
+			<cfif len(accn_type) is 0> 
 				<li>accn_type</li>
 			</cfif>
-			<cfif not isDefined("accession_date") OR len(accession_date) is 0> 
+			<cfif len(accession_date) is 0> 
 				<li>accession_date</li>
 			</cfif>
-			<cfif not isDefined("received_agent_id") OR len(received_agent_id) is 0> 
+			<cfif len(received_agent_id) is 0> 
 				<li>received_agent_id</li>
 			</cfif>
 			</ul>
@@ -1134,7 +1136,7 @@ limitations under the License.
 					</cfif>
 					)
 			</cfquery>
-			<cfif isdefined("for_use_by") and len(for_use_by) gt 0>
+			<cfif len(for_use_by) gt 0>
 				<!--- support for radio button passing agent id for HMNH agents --->
 				<cfquery name="q_forUseBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
@@ -1157,7 +1159,7 @@ limitations under the License.
 					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#received_agent_id#">,
 					'received from')
 			</cfquery>
-			<cfif isdefined("rec_agent_id") and len(rec_agent_id) gt 0>
+			<cfif len(rec_agent_id) gt 0>
 				<cfquery name="q_recievedby" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1169,7 +1171,7 @@ limitations under the License.
 						'received by')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("in_house_contact_agent_id") and len(in_house_contact_agent_id) gt 0>
+			<cfif len(in_house_contact_agent_id) gt 0>
 				<cfquery name="q_inhousecontact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1181,7 +1183,7 @@ limitations under the License.
 						'in-house contact')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("additional_incontact_agent_id") and len(additional_incontact_agent_id) gt 0>
+			<cfif len(additional_incontact_agent_id) gt 0>
 				<cfquery name="q_addinhousecontact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,
@@ -1193,7 +1195,7 @@ limitations under the License.
 						'additional in-house contact')
 				</cfquery>
 			</cfif>
-			<cfif isdefined("inhouse_authorizedby_agent_id") and len(inhouse_authorizedby_agent_id) gt 0>
+			<cfif len(inhouse_authorizedby_agent_id) gt 0>
 				<cfquery name="q_inhouseauthorizedby" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					INSERT INTO trans_agent (
 						transaction_id,

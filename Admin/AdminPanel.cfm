@@ -108,6 +108,17 @@ limitations under the License.
 		<div class="col-12 col-xl-6 mb-3">
 			<div class="card h-100">
 				<div class="card-header d-flex align-items-center">
+					<h2 class="h4 mb-0 mr-auto">Bug Reports</h2>
+					<button type="button" class="btn btn-xs btn-secondary" onclick="loadAdminWidget('bugReportsWidget', 'getBugReportsHtml');">Refresh</button>
+				</div>
+				<div class="card-body" id="bugReportsWidget">
+					<div class="my-2 text-center"><img src="/shared/images/indicator.gif" alt=""> Loading...</div>
+				</div>
+			</div>
+		</div>
+		<div class="col-12 col-xl-6 mb-3">
+			<div class="card h-100">
+				<div class="card-header d-flex align-items-center">
 					<h2 class="h4 mb-0 mr-auto">Security Events</h2>
 					<button type="button" class="btn btn-xs btn-secondary" onclick="loadAdminWidget('securityEventsWidget', 'getSecurityEventsHtml');">Refresh</button>
 				</div>
@@ -165,6 +176,7 @@ limitations under the License.
 		loadAdminWidget('scheduledTasksWidget', 'getScheduledTasksHtml');
 		loadAdminWidget('recentErrorsWidget', 'getRecentErrorsHtml');
 		loadAdminWidget('mailWidget', 'getMailHtml');
+		loadAdminWidget('bugReportsWidget', 'getBugReportsHtml');
 		loadAdminWidget('securityEventsWidget', 'getSecurityEventsHtml');
 		loadAdminWidget('codeTableChangesWidget', 'getCodeTableChangesHtml', { days: 7 });
 		loadAdminWidget('dataHealthWidget', 'getDataHealthHtml');

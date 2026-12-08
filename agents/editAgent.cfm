@@ -20,12 +20,28 @@ limitations under the License.
 
 -->
 
+<!--- action, agent_id and agent_type arrive by GET from links (agent_id to edit, action=new with an optional agent_type) or by POST from the new agent form and its create anyway form (action=createAgent); the other fields are only posted by those forms. --->
+<cfset REQUEST_PARAMETERS = "action,agent_id,agent_type">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfset POSTED_FIELDS = "agent_remarks,agentguid,agentguid_guid_type,biography,end_date,eori_number,first_name,ignoreDupCheck,last_name,middle_name,pref_name,prefix,start_date,suffix,vetted">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
+
 <!--- if we were given an action, use that, and let errors arise if requirements for action weren't met. --->
-<cfif NOT isdefined("action")>
+<cfif len(action) EQ 0>
 	<!--- if no action was given, but an agent_id was given, then assume we want to edit the agent, otherwise newAgent form. --->
-	<cfif isdefined("agent_id")>
+	<cfif len(agent_id) GT 0>
 		<cfset action = "editAgent">
-		<cfif len(agent_id) GT 0 and REFind("^[0-9]*$",agent_id) EQ 0>
+		<cfif REFind("^[0-9]*$",agent_id) EQ 0>
 			<cfinclude template="/errors/autoblacklist.cfm">
 			<cfabort>
 		</cfif>
@@ -43,7 +59,7 @@ limitations under the License.
 </cfcase>
 <cfcase value="new">
 	<cfset pageTitle = "Create Agent">
-	<cfif isDefined("agent_type") AND len(agent_type) GT 0>
+	<cfif len(agent_type) GT 0>
 		<cfset curAgentType = agent_type>
 	<cfelse>
 		<!--- default expectations of the new agent page are that a person is being created, and a change of agent type hides the person elements. --->
@@ -96,7 +112,7 @@ limitations under the License.
 
 <cfswitch expression="#action#">
 <cfcase value="editAgent">
-	<cfif NOT isdefined("agent_id")>
+	<cfif len(agent_id) EQ 0>
 		<cfoutput>
 			<cfthrow message="Agent to edit not specified.  No Agent ID provided">
 		</cfoutput>
@@ -787,7 +803,7 @@ limitations under the License.
 			<section class="container-fluid mt-2">
 				<div class="row">
 					<div class="col-12 col-xl-9 mx-auto mt-2 mb-3">
-						<cfif isdefined("agent_type") and len(agent_type) GT 0>
+						<cfif len(agent_type) GT 0>
 							<h1 class="h2 mt-3 pl-1 ml-2">Create New <span id="headingTypeSpan">#encodeForHtml(agent_type)#</span> Agent</h2>
 						<cfelse>
 							<h1 class="h2 pl-1 ml-2 mt-3">Create New <span id="headingTypeSpan"></span> Agent</h2>
@@ -1056,13 +1072,13 @@ limitations under the License.
 </cfcase>
 <cfcase value="createAgent">
 	<cfoutput>
-		<cfif NOT isdefined('agent_type') OR len(trim(agent_type)) EQ 0>
+		<cfif len(trim(agent_type)) EQ 0>
 			<cfthrow message="Unable to create agent: agent type is required and was not supplied">
 		</cfif>
-		<cfif agent_type EQ "person" AND (NOT isdefined('LAST_NAME') OR len(trim(LAST_NAME)) EQ 0)>
+		<cfif agent_type EQ "person" AND (len(trim(LAST_NAME)) EQ 0)>
 			<cfthrow message="Unable to create agent: last name is required for agents of type person and was not supplied">
 		</cfif>
-		<cfif NOT isdefined('pref_name') OR len(trim(pref_name)) EQ 0>
+		<cfif len(trim(pref_name)) EQ 0>
 			<cfthrow message="Unable to create agent: preferred name is required and was not supplied">
 		</cfif>
 		<cfquery name="agentTypeCheck" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -1087,19 +1103,19 @@ limitations under the License.
 						agent_type,
 						preferred_agent_name_id,
 						edited
-						<cfif isdefined("agentguid_guid_type") AND len(#agentguid_guid_type#) GT 0>
+						<cfif len(agentguid_guid_type) GT 0>
 							,agentguid_guid_type
 						</cfif>
-						<cfif isdefined("agentguid") AND len(#agentguid#) gt 0>
+						<cfif len(agentguid) GT 0>
 							,agentguid
 						</cfif>
-						<cfif isdefined("agent_remarks") AND len(#agent_remarks#) gt 0>
+						<cfif len(agent_remarks) GT 0>
 							,agent_remarks
 						</cfif>
-						<cfif isdefined("biography") AND len(#biography#) gt 0>
+						<cfif len(biography) GT 0>
 							,biography
 						</cfif>
-						<cfif isdefined("eori_number") AND len(#eori_number#) gt 0>
+						<cfif len(eori_number) GT 0>
 							,eori_number
 						</cfif>
 					) VALUES (
@@ -1107,19 +1123,19 @@ limitations under the License.
 						<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value="#agent_type#">,
 						<cfqueryparam cfsqltype='CF_SQL_DECIMAL' value='#agentNameID.nextAgentNameId#'>,
 						<cfqueryparam cfsqltype='CF_SQL_DECIMAL' value='#vetted#'>
-						<cfif isdefined("agentguid_guid_type") AND len(#agentguid_guid_type#) gt 0>
+						<cfif len(agentguid_guid_type) GT 0>
 							,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value="#agentguid_guid_type#">
 						</cfif>
-						<cfif isdefined("agentguid") AND len(#agentguid#) gt 0>
+						<cfif len(agentguid) GT 0>
 							,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value="#agentguid#">
 						</cfif>
-						<cfif isdefined("agent_remarks") AND len(#agent_remarks#) gt 0>
+						<cfif len(agent_remarks) GT 0>
 							,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value="#agent_remarks#">
 						</cfif>
-						<cfif isdefined("biography") AND len(#biography#) gt 0>
+						<cfif len(biography) GT 0>
 							,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value="#biography#">
 						</cfif>
-						<cfif isdefined("eori_number") AND len(#eori_number#) gt 0>
+						<cfif len(eori_number) GT 0>
 							,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value="#eori_number#">
 						</cfif>
 					)
@@ -1128,48 +1144,48 @@ limitations under the License.
 					<cfquery name="insPerson" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						INSERT INTO person (
 							PERSON_ID
-							<cfif isdefined("prefix") AND len(#prefix#) gt 0>
+							<cfif len(prefix) GT 0>
 								,prefix
 							</cfif>
-							<cfif isdefined("LAST_NAME") AND len(#LAST_NAME#) gt 0>
+							<cfif len(LAST_NAME) GT 0>
 								,LAST_NAME
 							</cfif>
-							<cfif isdefined("FIRST_NAME") AND len(#FIRST_NAME#) gt 0>
+							<cfif len(FIRST_NAME) GT 0>
 								,FIRST_NAME
 							</cfif>
-							<cfif isdefined("MIDDLE_NAME") AND len(#MIDDLE_NAME#) gt 0>
+							<cfif len(MIDDLE_NAME) GT 0>
 								,MIDDLE_NAME
 							</cfif>
-							<cfif isdefined("SUFFIX") AND len(#SUFFIX#) gt 0>
+							<cfif len(SUFFIX) GT 0>
 								,SUFFIX
 							</cfif>
-							<cfif isdefined("start_date") AND len(#start_date#) gt 0>
+							<cfif len(start_date) GT 0>
 								,birth_date
 							</cfif>
-							<cfif isdefined("end_date") AND len(#end_date#) gt 0>
+							<cfif len(end_date) GT 0>
 								,death_date
 							</cfif>
 						) VALUES (
 							<cfqueryparam cfsqltype='CF_SQL_DECIMAL' value="#agentID.nextAgentId#">
-							<cfif isdefined("prefix") AND len(#prefix#) gt 0>
+							<cfif len(prefix) GT 0>
 								,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value='#prefix#'>
 							</cfif>
-							<cfif isdefined("LAST_NAME") AND len(#LAST_NAME#) gt 0>
+							<cfif len(LAST_NAME) GT 0>
 								,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value='#LAST_NAME#'>
 							</cfif>
-							<cfif isdefined("FIRST_NAME") AND len(#FIRST_NAME#) gt 0>
+							<cfif len(FIRST_NAME) GT 0>
 								,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value='#FIRST_NAME#'>
 							</cfif>
-							<cfif isdefined("MIDDLE_NAME") AND len(#MIDDLE_NAME#) gt 0>
+							<cfif len(MIDDLE_NAME) GT 0>
 								,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value='#MIDDLE_NAME#'>
 							</cfif>
-							<cfif isdefined("SUFFIX") AND len(#SUFFIX#) gt 0>
+							<cfif len(SUFFIX) GT 0>
 								,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value='#SUFFIX#'>
 							</cfif>
-							<cfif isdefined("start_date") AND len(#start_date#) gt 0>
+							<cfif len(start_date) GT 0>
 								,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value='#start_date#'>
 							</cfif>
-							<cfif isdefined("end_date") AND len(#end_date#) gt 0>
+							<cfif len(end_date) GT 0>
 								,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value='#end_date#'>
 							</cfif>
 						)
@@ -1196,7 +1212,7 @@ limitations under the License.
 					<cfset pref_name = #trim(name)#>
 				</cfif>
 				<cfset okToAddAgent = true>
-				<cfif not isdefined("ignoreDupCheck") or ignoreDupCheck is false>
+				<cfif len(ignoreDupCheck) EQ 0 OR ignoreDupCheck is false>
 					<cfquery name="duplicatePreferredCheck" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						SELECT agent_name, agent_id 
 						FROM preferred_agent_name
@@ -1264,38 +1280,38 @@ limitations under the License.
 												<input type="hidden" name="agent_type" value="#agent_type#">
 												<input type="hidden" name="LAST_NAME" value="#LAST_NAME#">
 												<input type="hidden" name="pref_name" value="#pref_name#">
-												<cfif isdefined('vetted') AND len(vetted) GT 0>
+												<cfif len(vetted) GT 0>
 													<input type="hidden" name="vetted" value="#vetted#">
 												</cfif>
-												<cfif isdefined('prefix') AND len(prefix) GT 0>
+												<cfif len(prefix) GT 0>
 													<input type="hidden" name="prefix" value="#prefix#">
 												</cfif>
-												<cfif isdefined('FIRST_NAME') AND len(FIRST_NAME) GT 0>
+												<cfif len(FIRST_NAME) GT 0>
 													<input type="hidden" name="FIRST_NAME" value="#FIRST_NAME#">
 												</cfif>
-												<cfif isdefined('MIDDLE_NAME') AND len(MIDDLE_NAME) GT 0>
+												<cfif len(MIDDLE_NAME) GT 0>
 													<input type="hidden" name="MIDDLE_NAME" value="#MIDDLE_NAME#">
 												</cfif>
-												<cfif isdefined('SUFFIX') AND len(SUFFIX) GT 0>
+												<cfif len(SUFFIX) GT 0>
 													<input type="hidden" name="SUFFIX" value="#SUFFIX#">
 												</cfif>
-												<cfif isdefined('start_date') AND len(start_date) GT 0>
+												<cfif len(start_date) GT 0>
 													<input type="hidden" name="start_date" value="#start_date#">
 												</cfif>
-												<cfif isdefined('end_date') AND len(end_date) GT 0>
+												<cfif len(end_date) GT 0>
 													<input type="hidden" name="end_date" value="#end_date#">
 												</cfif>
-												<cfif isdefined('agent_remarks') AND len(agent_remarks) GT 0>
+												<cfif len(agent_remarks) GT 0>
 													<input type="hidden" name="agent_remarks" value="#agent_remarks#">
 												</cfif>
-												<cfif isdefined('biography') AND len(biography) GT 0>
+												<cfif len(biography) GT 0>
 													<input type="hidden" name="biography" value="#biography#">
 												</cfif>
-												<cfif isdefined('agentguid') AND len(agentguid) GT 0>
+												<cfif len(agentguid) GT 0>
 													<input type="hidden" name="agentguid" value="#agentguid#">
 												</cfif>
-												<cfif isdefined('agentguid_guid_type') AND len(agentguid_guid_type) GT 0>
-													<input type="hidden" name="agentguid_guid_typoe" value="#agentguid_guid_type#">
+												<cfif len(agentguid_guid_type) GT 0>
+													<input type="hidden" name="agentguid_guid_type" value="#agentguid_guid_type#">
 												</cfif>
 												<input type="hidden" name="ignoreDupCheck" value="true">
 												<input type="submit" class="btn btn-xs btn-warning" value="Create Agent" id="createAnywayButton">
@@ -1366,38 +1382,38 @@ limitations under the License.
 												<input type="hidden" name="agent_type" value="#agent_type#">
 												<input type="hidden" name="LAST_NAME" value="#LAST_NAME#">
 												<input type="hidden" name="pref_name" value="#pref_name#">
-												<cfif isdefined('vetted') AND len(vetted) GT 0>
+												<cfif len(vetted) GT 0>
 													<input type="hidden" name="vetted" value="#vetted#">
 												</cfif>
-												<cfif isdefined('prefix') AND len(prefix) GT 0>
+												<cfif len(prefix) GT 0>
 													<input type="hidden" name="prefix" value="#prefix#">
 												</cfif>
-												<cfif isdefined('FIRST_NAME') AND len(FIRST_NAME) GT 0>
+												<cfif len(FIRST_NAME) GT 0>
 													<input type="hidden" name="FIRST_NAME" value="#FIRST_NAME#">
 												</cfif>
-												<cfif isdefined('MIDDLE_NAME') AND len(MIDDLE_NAME) GT 0>
+												<cfif len(MIDDLE_NAME) GT 0>
 													<input type="hidden" name="MIDDLE_NAME" value="#MIDDLE_NAME#">
 												</cfif>
-												<cfif isdefined('SUFFIX') AND len(SUFFIX) GT 0>
+												<cfif len(SUFFIX) GT 0>
 													<input type="hidden" name="SUFFIX" value="#SUFFIX#">
 												</cfif>
-												<cfif isdefined('start_date') AND len(start_date) GT 0>
+												<cfif len(start_date) GT 0>
 													<input type="hidden" name="start_date" value="#start_date#">
 												</cfif>
-												<cfif isdefined('end_date') AND len(end_date) GT 0>
+												<cfif len(end_date) GT 0>
 													<input type="hidden" name="end_date" value="#end_date#">
 												</cfif>
-												<cfif isdefined('agent_remarks') AND len(agent_remarks) GT 0>
+												<cfif len(agent_remarks) GT 0>
 													<input type="hidden" name="agent_remarks" value="#agent_remarks#">
 												</cfif>
-												<cfif isdefined('biography') AND len(biography) GT 0>
+												<cfif len(biography) GT 0>
 													<input type="hidden" name="biography" value="#biography#">
 												</cfif>
-												<cfif isdefined('agentguid') AND len(agentguid) GT 0>
+												<cfif len(agentguid) GT 0>
 													<input type="hidden" name="agentguid" value="#agentguid#">
 												</cfif>
-												<cfif isdefined('agentguid_guid_type') AND len(agentguid_guid_type) GT 0>
-													<input type="hidden" name="agentguid_guid_typoe" value="#agentguid_guid_type#">
+												<cfif len(agentguid_guid_type) GT 0>
+													<input type="hidden" name="agentguid_guid_type" value="#agentguid_guid_type#">
 												</cfif>
 												<input type="hidden" name="ignoreDupCheck" value="true">
 												<input type="submit" class="btn btn-xs btn-warning" value="Create Agent" id="createAnywayButton">
@@ -1408,7 +1424,7 @@ limitations under the License.
 							</main>
 						</cfif> <!--- end findPotentialDups.recordcount gt 0 --->
 					</cfif> <!--- end cfelse of duplicatePreferredCheck.recordcount gt 0 --->
-				</cfif><!--- end  not isdefined("ignoreDupCheck") or ignoreDupCheck is false --->
+				</cfif><!--- end ignoreDupCheck not set --->
 				<cfif okToAddAgent IS true >
 					<!--- either the duplicate checks passed, or ignoreDupCheck was true --->
 					<!--- finish creating the agent record by adding a preferred name, and then committing the transaction --->
