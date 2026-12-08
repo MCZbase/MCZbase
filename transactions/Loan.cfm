@@ -1,13 +1,23 @@
+<!--- action and transaction_id arrive by GET from links (newLoan, editLoan) or by POST from the forms on the page (makeLoan, deleLoan); the new loan's other fields are read from the form scope in makeLoan. --->
+<cfset REQUEST_PARAMETERS = "action,permit_id,transaction_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
 <cfset pageTitle = "Manage Loan">
-<cfif isdefined("action") AND action EQ 'newLoan'>
+<cfif action EQ 'newLoan'>
 	<cfset pageTitle = "Create Loan">
 </cfif>
-<cfif isdefined("action") AND action EQ 'edit'>
+<cfif action EQ 'edit'>
 	<cfset action="editLoan">
 </cfif>
-<cfif isdefined("action") AND action EQ 'editLoan'>
+<cfif action EQ 'editLoan'>
 	<cfset pageTitle = "Edit Loan">
-	<cfif isdefined("transaction_id") >
+	<cfif len(transaction_id) GT 0>
 		<cfquery name="loanNumber" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select
 				loan_number
@@ -41,16 +51,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfif not isdefined('action') OR  action is "nothing">
+<cfif len(action) EQ 0 OR action is "nothing">
 	<!--- redirect to loan search page --->
 	<cflocation url="/Transactions.cfm?action=findLoans" addtoken="false">
 </cfif>
 <!-------------------------------------------------------------------------------------------------->
 <cfinclude template = "/shared/_header.cfm">
-
-<cfif not isdefined("project_id")>
-	<cfset project_id = -1>
-</cfif>
 
 <!--- Loan types --->
 <cfquery name="ctLoanType" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -438,7 +444,7 @@ limitations under the License.
 	<cfset title="Edit Loan">
 	<cfinclude template="/transactions/component/itemFunctions.cfc" runOnce="true">
 	
-	<cfif not isdefined("transaction_id") or len(transaction_id) EQ 0>
+	<cfif len(transaction_id) EQ 0>
 		<cfthrow message="Edit Loan called without a transaction_id for the loan to edit">
 	</cfif>
 	<cfoutput>
@@ -1386,9 +1392,11 @@ limitations under the License.
 </cfif>
 <!-------------------------------------------------------------------------------------------------->
 <cfif action is "makeLoan">
-	<cfif not isdefined("return_due_date")>
-		<cfset return_due_date = ''>
-	</cfif>
+	<cfset POSTED_FIELDS = "additional_contact_agent_id,additional_incontact_agent_id,auth_agent_id,collection_id,foruseby_agent_id,in_house_contact_agent_id,initiating_date,insurance_maintained_by,insurance_value,loan_description,loan_instructions,loan_number,loan_status,loan_type,nature_of_material,rec_agent_id,recipient_institution_agent_id,return_due_date,trans_remarks">
+	<cfloop list="#POSTED_FIELDS#" index="parameterName">
+		<cfparam name="form.#parameterName#" default="">
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfloop>
 	<cfoutput>
 		<cfif
 			len(loan_type) is 0 OR
@@ -1523,7 +1531,7 @@ limitations under the License.
 					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#recipient_institution_agent_id#">,
 					'recipient institution')
 			</cfquery>
-			<cfif isdefined("additional_contact_agent_id") and len(additional_contact_agent_id) gt 0>
+			<cfif len(additional_contact_agent_id) gt 0>
 				<cfquery name="additional_contact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				INSERT INTO trans_agent (
 					transaction_id,
@@ -1535,7 +1543,7 @@ limitations under the License.
 					'additional outside contact')
 			</cfquery>
 			</cfif>
-			<cfif isdefined("additional_incontact_agent_id") and len(additional_incontact_agent_id) gt 0>
+			<cfif len(additional_incontact_agent_id) gt 0>
 				<cfquery name="additional_incontact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				INSERT INTO trans_agent (
 					transaction_id,
@@ -1547,7 +1555,7 @@ limitations under the License.
 					'additional in-house contact')
 			</cfquery>
 			</cfif>
-			<cfif isdefined("foruseby_agent_id") and len(foruseby_agent_id) gt 0>
+			<cfif len(foruseby_agent_id) gt 0>
 				<cfquery name="foruseby_contact" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				INSERT INTO trans_agent (
 					transaction_id,
