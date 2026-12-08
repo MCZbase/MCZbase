@@ -19,17 +19,17 @@ limitations under the License.
 <cfset pageTitle = "Login">
 <cfset minimal = "true"><!--- load fewer js library files --->
 <cfinclude template = "/shared/_header.cfm">
-<cfif NOT isDefined("localReturnPath")>
+<cfif NOT structKeyExists(variables,"localReturnPath")>
 	<cfinclude template="/shared/loginFunctions.cfm">
 </cfif>
 <!--- counts failed logins, and locks a username or address after repeated failures --->
-<cfif NOT isDefined("clientAddress")>
+<cfif NOT structKeyExists(variables,"clientAddress")>
 	<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 </cfif>
-<cfif NOT isDefined("allowAlertMail")>
+<cfif NOT structKeyExists(variables,"allowAlertMail")>
 	<cfinclude template="/shared/component/mailThrottle.cfc" runOnce="true">
 </cfif>
-<cfif NOT isDefined("loginLockStatus")>
+<cfif NOT structKeyExists(variables,"loginLockStatus")>
 	<cfinclude template="/shared/component/loginThrottle.cfc" runOnce="true">
 </cfif>
 <!--- The page to return to after logging in: passed by GET to the login form, and posted from the login forms. --->
