@@ -178,7 +178,7 @@ function saveAgentName(agent_id, agentNameIdControl, nameValueControl, nameTypeC
 				$('#'+feedbackControl).html("Saved");
 			} else {
 				$('#'+feedbackControl).html("Error");
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Name not saved");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -206,7 +206,7 @@ function deleteAgentName(agentNameIdControl, callback) {
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Name not deleted");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -238,7 +238,7 @@ function addNameToAgent(agent_id,nameValueControl,nameTypeControl,callback) {
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Name not added");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -289,7 +289,7 @@ function addAgentToGroupCB(agent_id,member_agent_id,ordinal_position,callback) {
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Member not added");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -311,7 +311,7 @@ function removeAgentFromGroupCB(agent_id,member_agent_id,callback) {
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Member not removed");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -334,7 +334,7 @@ function moveAgentInGroupCB(agent_id,member_agent_id,direction,callback) {
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Member not moved");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -498,7 +498,7 @@ function updateAgentAddress(agent_id, addressIdControl, addTypCtl, vaCtl, st1Ctl
 				$('#'+feedbackControl).html("Saved");
 			} else {
 				$('#'+feedbackControl).html("Error");
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Address not saved");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -525,7 +525,7 @@ function deleteAgentAddress(addr_id, callback) {
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Address not deleted");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -552,7 +552,7 @@ function addAddressToAgent(form_id, callback) {
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Address not added");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -656,7 +656,7 @@ function deleteAgentRelationship(agent_id, relatedAgentIdControl, relationshipCo
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Relationship not deleted");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -752,7 +752,7 @@ function updateElectronicAddress(agent_id, electronicAddressIdControl, addressCo
 				$('#'+feedbackControl).html("Saved");
 			} else {
 				$('#'+feedbackControl).html("Error");
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Address not saved");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -780,7 +780,7 @@ function deleteElectronicAddress(electronicAddressIdControl, callback) {
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Address not deleted");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -812,7 +812,7 @@ function addElectronicAddressToAgent(agent_id,addressControl,addressTypeControl,
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Address not added");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
