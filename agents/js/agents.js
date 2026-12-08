@@ -625,7 +625,7 @@ function updateAgentRelationship(agent_id, relatedAgentIdControl, relationshipCo
 				$('#'+feedbackControl).html("Saved");
 			} else {
 				$('#'+feedbackControl).html("Error");
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Relationship not saved");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
@@ -691,7 +691,7 @@ function addRelationshipToAgent(agent_id,relatedAgentIdControl,relationControl,r
 				callback();
 			}
 			if (result[0].STATUS!=1) {
-				alert(result[0].MESSAGE);
+				messageDialog(result[0].MESSAGE, "Relationship not added");
 			}
 		}
 	).fail(function(jqXHR,textStatus,error){
