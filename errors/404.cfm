@@ -1,13 +1,13 @@
-<cfif not isdefined("headerPath")>
+<cfif NOT structKeyExists(variables,"headerPath")>
 	<!---  if header has been included, headerPath will have a value --->
 	<cfset pageTitle = "MCZbase: 404 Error: Resource not found">
 	<cfinclude template="/shared/_header.cfm">
 </cfif>
 <cfoutput>
-	<cfif NOT isDefined("clientAddress")>
+	<cfif NOT structKeyExists(variables,"clientAddress")>
 		<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 	</cfif>
-	<cfif NOT isDefined("allowAlertMail")>
+	<cfif NOT structKeyExists(variables,"allowAlertMail")>
 		<cfinclude template="/shared/component/mailThrottle.cfc" runOnce="true">
 	</cfif>
 	<cfset ipaddress = clientAddress()>
@@ -53,8 +53,8 @@
 		<cfabort>
 	</cfif>
 	<!--- log bad requests not otherwise handled --->
-	<cfif not isDefined("rdurl")><cfset rdurl=""></cfif>
-	<cfif not isDefined("cTemp")><cfset cTemp=""></cfif>
+	<cfif NOT structKeyExists(variables,"rdurl")><cfset rdurl=""></cfif>
+	<cfif NOT structKeyExists(variables,"cTemp")><cfset cTemp=""></cfif>
 	<cflog text="[#cgi.request_method#][#cTemp#][#rdurl#][#cgi.redirect_url#][#cgi.script_name#][#cgi.query_string#] by: [#ipaddress#] user agent: [#cgi.http_user_agent#]" file="bad_requests" application="no">
 	<!--- we don't have a redirect, and it's not on our hitlist, so 404 --->
 <article class="container" id="content">
