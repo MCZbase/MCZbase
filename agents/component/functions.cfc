@@ -658,7 +658,9 @@ limitations under the License.
  @param agent_id the agent for which to add the relationship
  @param related_agent_id the agent to be related to
  @param relationship the nature of the relationship
- @return a json result containing status=1 and a message on success, otherwise a http 500 status with message.
+ @param agent_remarks optional remarks on the relationship
+ @return a json result containing status=1 and a message on success, status=0 and a message when the agent
+  already has a 'bad duplicate of' relationship, otherwise a http 500 status with message.
 --->
 <cffunction name="addRelationshipToAgent" returntype="any" access="remote" returnformat="json">
 	<cfargument name="agent_id" type="string" required="yes">
@@ -667,6 +669,7 @@ limitations under the License.
 	<cfargument name="agent_remarks" type="string" required="no">
 
 	<cfset var BAD_DUPLICATE = "bad duplicate of">
+	<cfset var hasBadDuplicate = false>
 	<cfset theResult=queryNew("status, message")>
 	<cftransaction>
 		<cftry>
@@ -679,7 +682,6 @@ limitations under the License.
 			<cfif NOT isdefined("relationship") OR len(relationship) EQ 0 OR ucase(relationship) EQ ucase("Select a Relationship")>
 				<cfthrow message="Unable to insert relationship, no relationship type selected.  You must pick a relationship.">
 			</cfif>
-			<cfset var hasBadDuplicate = false>
 			<cfif arguments.relationship EQ BAD_DUPLICATE>
 				<!--- mirrors unique index IDX_U_AGENT_REL_BAD_DUP, so the user gets a message rather than a constraint error --->
 				<cfquery name="existingBadDuplicate" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="existingBadDuplicate_result">
@@ -784,10 +786,11 @@ limitations under the License.
  @param agent_id the agent for the relationship
  @param related_agent_id the new value for the related agent in the relationship
  @param relationship the new value for the nature of the relationship
- @param agent_remarks
+ @param agent_remarks optional remarks on the relationship
  @param old_related_agent_id the current value for the related agent
  @param old_relationship the current value for the nature of the relationship
- @return a json result containing status=1 and a message on success, otherwise a http 500 status with message.
+ @return a json result containing status=1 and a message on success, status=0 and a message when the agent
+  already has a 'bad duplicate of' relationship other than this one, otherwise a http 500 status with message.
 --->
 <cffunction name="updateAgentRelationship" returntype="any" access="remote" returnformat="json">
 	<cfargument name="agent_id" type="string" required="yes">
@@ -798,13 +801,13 @@ limitations under the License.
 	<cfargument name="agent_remarks" type="string" required="no">
 
 	<cfset var BAD_DUPLICATE = "bad duplicate of">
+	<cfset var hasBadDuplicate = false>
 	<cfset theResult=queryNew("status, message")>
 	<cftransaction>
 		<cftry>
 			<cfif NOT isdefined("related_agent_id") OR len(related_agent_id) EQ 0>
 				<cfthrow message="Unable to insert relationship, no related agent specified.  You must pick a related agent from the pick list..">
 			</cfif>
-			<cfset var hasBadDuplicate = false>
 			<cfif arguments.relationship EQ BAD_DUPLICATE>
 				<!--- mirrors unique index IDX_U_AGENT_REL_BAD_DUP, so the user gets a message rather than a constraint error --->
 				<cfquery name="existingBadDuplicate" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="existingBadDuplicate_result">
