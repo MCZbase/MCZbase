@@ -31,11 +31,11 @@ limitations under the License.
 </cffunction>
 <!----------------------------------------------------------->
 <cffunction name="setDbUser" output="true" returntype="boolean">
-	<cfargument name="portal_id" type="string" required="false">
+	<cfargument name="portal_id" type="string" required="false" default="">
 	<!--- portal id may be provided from cf_users.exclusive_collection_id, obtained in initSession in getPrefs query --->
 	
-	<cfif not isdefined("portal_id") or len(portal_id) is 0 or not isnumeric(portal_id)>
-		<cfset portal_id=0>
+	<cfif len(arguments.portal_id) is 0 or not isnumeric(arguments.portal_id)>
+		<cfset arguments.portal_id=0>
 	</cfif>
 	<!--- get the information for the portal --->
 	<cfif session.roles does not contain "coldfusion_user">
@@ -130,8 +130,8 @@ limitations under the License.
 </cffunction>
 <!----------------------------------------------------------->
 <cffunction name="initSession" output="true" returntype="boolean">
-	<cfargument name="username" type="string" required="false">
-	<cfargument name="pwd" type="string" required="false">
+	<cfargument name="username" type="string" required="false" default="">
+	<cfargument name="pwd" type="string" required="false" default="">
 	<cfargument name="gotopage" type="string" required="false" default="">
 	<!--- carried through a failed login, so the retry still returns to the page --->
 	<cfset var returnParam = "">
@@ -208,7 +208,7 @@ limitations under the License.
 	<cfset Session.gitBranch = gitBranch>
 
 	<!---------------------------- login ------------------------------------------------>
-	<cfif isdefined("username") and len(username) gt 0 and isdefined("pwd") and len(pwd) gt 0>
+	<cfif len(arguments.username) gt 0 and len(arguments.pwd) gt 0>
 		<cfquery name="checkUser" datasource="uam_god">
 			SELECT count(*) as ct
 			FROM cf_users 

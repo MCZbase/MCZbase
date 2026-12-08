@@ -658,7 +658,9 @@ limitations under the License.
  @param agent_id the agent for which to add the relationship
  @param related_agent_id the agent to be related to
  @param relationship the nature of the relationship
- @return a json result containing status=1 and a message on success, otherwise a http 500 status with message.
+ @param agent_remarks optional remarks on the relationship
+ @return a json result containing status=1 and a message on success, status=0 and a message when the agent
+  already has a 'bad duplicate of' relationship, otherwise a http 500 status with message.
 --->
 <cffunction name="addRelationshipToAgent" returntype="any" access="remote" returnformat="json">
 	<cfargument name="agent_id" type="string" required="yes">
@@ -666,6 +668,8 @@ limitations under the License.
 	<cfargument name="relationship" type="string" required="yes">
 	<cfargument name="agent_remarks" type="string" required="no">
 
+	<cfset var BAD_DUPLICATE = "bad duplicate of">
+	<cfset var hasBadDuplicate = false>
 	<cfset theResult=queryNew("status, message")>
 	<cftransaction>
 		<cftry>
@@ -677,6 +681,26 @@ limitations under the License.
 			</cfif>
 			<cfif NOT isdefined("relationship") OR len(relationship) EQ 0 OR ucase(relationship) EQ ucase("Select a Relationship")>
 				<cfthrow message="Unable to insert relationship, no relationship type selected.  You must pick a relationship.">
+			</cfif>
+			<cfif arguments.relationship EQ BAD_DUPLICATE>
+				<!--- mirrors unique index IDX_U_AGENT_REL_BAD_DUP, so the user gets a message rather than a constraint error --->
+				<cfquery name="existingBadDuplicate" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="existingBadDuplicate_result">
+					SELECT count(*) AS ct
+					FROM agent_relations
+					WHERE
+						agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#arguments.agent_id#">
+						AND agent_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#BAD_DUPLICATE#">
+				</cfquery>
+				<cfif existingBadDuplicate.ct GT 0>
+					<cfset hasBadDuplicate = true>
+				</cfif>
+			</cfif>
+			<cfif hasBadDuplicate>
+				<cfset t = queryaddrow(theResult,1)>
+				<cfset t = QuerySetCell(theResult, "status", "0", 1)>
+				<cfset t = QuerySetCell(theResult, "message", "An agent can be a 'bad duplicate of' no more than one other agent. This agent is already marked as a bad duplicate of another agent; change or remove that relationship instead.", 1)>
+				<cftransaction action="rollback">
+				<cfreturn theResult>
 			</cfif>
 			<cfquery name="newRelationship" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="newRelationship_result">
 				INSERT INTO agent_relations (
@@ -762,10 +786,11 @@ limitations under the License.
  @param agent_id the agent for the relationship
  @param related_agent_id the new value for the related agent in the relationship
  @param relationship the new value for the nature of the relationship
- @param agent_remarks
+ @param agent_remarks optional remarks on the relationship
  @param old_related_agent_id the current value for the related agent
  @param old_relationship the current value for the nature of the relationship
- @return a json result containing status=1 and a message on success, otherwise a http 500 status with message.
+ @return a json result containing status=1 and a message on success, status=0 and a message when the agent
+  already has a 'bad duplicate of' relationship other than this one, otherwise a http 500 status with message.
 --->
 <cffunction name="updateAgentRelationship" returntype="any" access="remote" returnformat="json">
 	<cfargument name="agent_id" type="string" required="yes">
@@ -775,11 +800,36 @@ limitations under the License.
 	<cfargument name="relationship" type="string" required="yes">
 	<cfargument name="agent_remarks" type="string" required="no">
 
+	<cfset var BAD_DUPLICATE = "bad duplicate of">
+	<cfset var hasBadDuplicate = false>
 	<cfset theResult=queryNew("status, message")>
 	<cftransaction>
 		<cftry>
 			<cfif NOT isdefined("related_agent_id") OR len(related_agent_id) EQ 0>
 				<cfthrow message="Unable to insert relationship, no related agent specified.  You must pick a related agent from the pick list..">
+			</cfif>
+			<cfif arguments.relationship EQ BAD_DUPLICATE>
+				<!--- mirrors unique index IDX_U_AGENT_REL_BAD_DUP, so the user gets a message rather than a constraint error --->
+				<cfquery name="existingBadDuplicate" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="existingBadDuplicate_result">
+					SELECT count(*) AS ct
+					FROM agent_relations
+					WHERE
+						agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#arguments.agent_id#">
+						AND agent_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#BAD_DUPLICATE#">
+						<cfif arguments.old_relationship EQ BAD_DUPLICATE>
+							AND related_agent_id <> <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#arguments.old_related_agent_id#">
+						</cfif>
+				</cfquery>
+				<cfif existingBadDuplicate.ct GT 0>
+					<cfset hasBadDuplicate = true>
+				</cfif>
+			</cfif>
+			<cfif hasBadDuplicate>
+				<cfset t = queryaddrow(theResult,1)>
+				<cfset t = QuerySetCell(theResult, "status", "0", 1)>
+				<cfset t = QuerySetCell(theResult, "message", "An agent can be a 'bad duplicate of' no more than one other agent. This agent is already marked as a bad duplicate of another agent; change or remove that relationship instead.", 1)>
+				<cftransaction action="rollback">
+				<cfreturn theResult>
 			</cfif>
 			<cfquery name="updateRelationship" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="updateRelationship_result">
 				UPDATE agent_relations SET

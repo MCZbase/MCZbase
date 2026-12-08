@@ -1,7 +1,7 @@
 <!--- Shown for every request from a blocked address (Application.cfc onRequestStart), so the form is a
 	plain form: requests to this server for cfform's scripts would be answered with this page too.
 	The reCAPTCHA script comes from Google, so it still loads. --->
-<cfif NOT isDefined("recaptchaWidget")>
+<cfif NOT structKeyExists(variables,"recaptchaWidget")>
 	<cfinclude template="/shared/component/captcha.cfc" runOnce="true">
 </cfif>
 <cfparam name="form.action" default="">
@@ -24,7 +24,7 @@
 	</form>
 <cfelse>
 	<cfoutput>
-		<cfif NOT isDefined("clientAddress")>
+		<cfif NOT structKeyExists(variables,"clientAddress")>
 			<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 		</cfif>
 		<cfif NOT isRecaptchaCorrect("errors/gtfo.cfm")>
@@ -40,10 +40,10 @@
 			<cfabort>
 		</cfif>
 		<cftry>
-		<cfif NOT isDefined("clientAddress")>
+		<cfif NOT structKeyExists(variables,"clientAddress")>
 			<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 		</cfif>
-		<cfif NOT isDefined("allowAlertMail")>
+		<cfif NOT structKeyExists(variables,"allowAlertMail")>
 			<cfinclude template="/shared/component/mailThrottle.cfc" runOnce="true">
 		</cfif>
 		<cfif NOT allowAlertMail("blocklistObjection", clientAddress())>
