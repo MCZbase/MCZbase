@@ -28,11 +28,26 @@ Based on:
 	<cfset institution_appearance = "">
 </cfif>
 
-<cfif not isdefined("accn_number") and not isdefined("collection_object_id")>
+<!--- opened by GET with accn_number and collection_object_id; generatePDF is posted from the form below --->
+<cfset REQUEST_PARAMETERS = "accn_number,action,collection_object_id,two_pages_only">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfset POSTED_FIELDS = "catalog_type,order_by">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
+<cfif len(accn_number) EQ 0 and len(collection_object_id) EQ 0>
 	Need an accession number and specimens for the ledger!
 	<cfabort>
 </cfif>
-<cfif not isdefined('action')>
+<cfif len(action) EQ 0>
 	<cfset action='nothing'>
 </cfif>
 
@@ -50,7 +65,7 @@ Based on:
 </cfloop>
 <!--- Ordering is one of the options the form offers. --->
 <cfset variables.orderBy = "">
-<cfif isdefined("order_by") AND listFind("cat_num,scientific_name,location", order_by) GT 0>
+<cfif listFind("cat_num,scientific_name,location", order_by) GT 0>
 	<cfset variables.orderBy = order_by>
 </cfif>
 <cfquery name="data" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="data_result">
@@ -180,7 +195,7 @@ deprecated: see NOTE1*--->
 <cfelse>
 	<cfset maxRowsPerPage = rows_per_page>
 </cfif>
-<cfif not isdefined('two_pages_only')>
+<cfif len(two_pages_only) EQ 0>
 	<cfset twoPagesOnly = defaultTwoPagesOnly>
 <cfelse>
 	<cfset twoPagesOnly = two_pages_only>
@@ -190,9 +205,6 @@ deprecated: see NOTE1*--->
 <!--- text settings and defaults --->
 <!--- text defaults --->
 	<cfset headerText = 'MVZ $ Catalog Ledger'>
-	<cfif not isdefined('catalog_type')>
-		<cfset catalog_type = ''>
-	</cfif>
 	<cfif catalog_type is 'Mamm'>
 		<cfset headerText = replace(headerText, '$', 'Mammal')>
 	<cfelseif catalog_type is 'Herp'>
@@ -269,7 +281,7 @@ deprecated: see NOTE1*--->
         <cfquery name="tCollNum" datasource="#Application.web_user#">
                 select other_id_number from coll_obj_other_id_num where
                 other_id_type='collector number'
-                and collection_object_id=#collection_object_id#
+                and collection_object_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#data.collection_object_id#">
         </cfquery>
 		<!--- Start data manipulation --->
         <cfset coordinates = "">
@@ -488,9 +500,6 @@ is 1 inch, even => bottom side is 1 inch. --->
 		<option value='Herp'>Herp</option>
 		<option value='Mamm'>Mammal</option>
 		">
-<cfif not isdefined('accn_number')>
-	<cfset accn_number = ''>
-</cfif>
 <table borders='1'>
 	<tr>
 		<td width='25%'>
@@ -499,8 +508,8 @@ is 1 inch, even => bottom side is 1 inch. --->
 	</tr>
 	<form action='ledger.cfm' method='POST'>
 		<input type='hidden' name='action' value='generatePDF'>
-		<input type='hidden' name='collection_object_id' value='#URLDecode(collection_object_id)#'>
-		<input type='hidden' name='accn_number' value='#accn_number#'>
+		<input type='hidden' name='collection_object_id' value='#encodeForHtml(URLDecode(collection_object_id))#'>
+		<input type='hidden' name='accn_number' value='#encodeForHtml(accn_number)#'>
 	<tr>
 		<td align='right'>
 			Collection:
