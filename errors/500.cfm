@@ -1,4 +1,4 @@
-<cfif not isdefined("HEADER_DELIVERED") AND not isdefined("toProperCase")>
+<cfif NOT structKeyExists(variables,"HEADER_DELIVERED") AND NOT structKeyExists(variables,"toProperCase")>
 	<!---  if includes header has been included, functionLib.cfm will have been invoked and toProperCase will be defined --->
 	<!---  if shared header has been included then HEADER_DELIVERED is defined --->
 <cfset pageTitle = "500 Error - Internal Server Error">
@@ -11,11 +11,12 @@
 				<cfheader statuscode="500" statustext="Internal Server Error">
 				<cfset title="500: Internal Server Error">
 				<h1 class="h2 mt-2">500 Internal Server Error. </h1>
-				<cfif isdefined("errorMessage")>
-					<h3>#errorMessage#</h3>
+				<!--- set by the page that includes this one (errors/missing.cfm) from a caught exception --->
+				<cfif structKeyExists(variables,"errorMessage")>
+					<h3>#encodeForHtml(variables.errorMessage)#</h3>
 				</cfif>
-				<cfif isdefined("errorDetail")>
-					<p>#errorDetail#</p>
+				<cfif structKeyExists(variables,"errorDetail")>
+					<p>#encodeForHtml(variables.errorDetail)#</p>
 				</cfif>
 				<p>
 					Please <a href="/info/bugs.cfm">submit a bug report</a> containing any information that might help us resolve this issue.
@@ -24,7 +25,7 @@
 		</div>
 	</main>
 </cfoutput>
-<cfif not isdefined("HEADER_DELIVERED")>
+<cfif NOT structKeyExists(variables,"HEADER_DELIVERED")>
 	<cfinclude template="/includes/_footer.cfm">
 <cfelse>
 	<cfinclude template="/shared/_footer.cfm">
