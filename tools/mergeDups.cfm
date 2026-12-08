@@ -351,7 +351,7 @@
 
 		<br><a href="mergeDups.cfm">Back to list</a>
 		<cfif #autorun# is "yep">
-			<cflocation url="mergeDups.cfm?autorun=yep">
+			<cflocation url="mergeDups.cfm?autorun=yep" addtoken="false">
 		</cfif>
 	</cfoutput>
 </cfif>

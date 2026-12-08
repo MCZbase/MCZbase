@@ -171,7 +171,7 @@ limitations under the License.
 		WHERE container_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getContID.container_id#">
 	</cfquery>
 </cftransaction>
-	<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#">
+	<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#" addtoken="false">
 	</cfoutput>
 
 </cfif>
@@ -195,11 +195,11 @@ limitations under the License.
 				<cfset counter = counter + upDisp_result.recordCount>
 			</cfloop>
 			<cfset message = "Updated dispositions for #counter# items.">
-			<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(message)#">
+			<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(message)#" addtoken="false">
 		<cfcatch>
 			<!--- handle error --->
 			<cfset errorMessage = "Error updating dispositions: #cfcatch.message#">
-			<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(errorMessage)#">
+			<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(errorMessage)#" addtoken="false">
 		</cfcatch>
 		</cftry>
 	</cfoutput>
@@ -225,11 +225,11 @@ limitations under the License.
 				</cfif>
 			</cfloop>
 			<cfset message = "Updated preservation method for all items.">
-			<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(message)#">
+			<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(message)#" addtoken="false">
 		<cfcatch>
 			<!--- handle error --->
 			<cfset errorMessage = "Error updating preservation methods: #cfcatch.message#">
-			<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(errorMessage)#">
+			<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(errorMessage)#" addtoken="false">
 		</cfcatch>
 		</cftry>	
 	</cfoutput>
@@ -263,13 +263,13 @@ limitations under the License.
 			<cfcatch>
 				<cftransaction action="rollback">
 				<cfset message = "Error updating deaccession item: #cfcatch.message#">
-				<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(message)#">
+				<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(message)#" addtoken="false">
 			</cfcatch>
 			</cftry>
 		</cftransaction>
 		<cfset message = "Deaccession item updated.">
 		<cfset action="entryPoint">
-		<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(message)#">
+		<cflocation url="/transactions/reviewDeaccItems.cfm?transaction_id=#transaction_id#&resultMessage=#urlEncodedFormat(message)#" addtoken="false">
 	</cfoutput>
 </cfif>
 

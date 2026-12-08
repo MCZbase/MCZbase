@@ -155,7 +155,7 @@
 	</cfquery>
 	done
 	<cfif #autorun# is "yep">
-			<cflocation url="mergeDupsToo.cfm?autorun=yep">
+			<cflocation url="mergeDupsToo.cfm?autorun=yep" addtoken="false">
 		</cfif>		
 	</cfoutput>
 </cfif>

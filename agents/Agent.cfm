@@ -26,7 +26,7 @@ limitations under the License.
 	</cfif>
 <cfelse>
 	<!--- if no agent_id was given, then assume we want agent search. --->
-	<cflocation url="/Agents.cfm">
+	<cflocation url="/Agents.cfm" addtoken="false">
 </cfif>
 <cfinclude template = "/shared/_header.cfm">
 <cfinclude template="/media/component/search.cfc" runOnce="true"><!--- ? unused ? remove ? --->

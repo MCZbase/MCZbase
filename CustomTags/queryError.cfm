@@ -11,7 +11,7 @@
 <cfif #cgi.REMOTE_ADDR# is "66.249.65.35"
 	OR #cgi.REMOTE_ADDR# is "66.249.64.68">
 	<!---- it's Google, send em to the search page ---->
-	<cflocation url="/SpecimenSearch.cfm">
+	<cflocation url="/SpecimenSearch.cfm" addtoken="false">
 </cfif>
 <cfoutput>
 <table cellpadding="10">

@@ -54,7 +54,7 @@
 		<cffile action="append" file="#application.webDirectory#/download/taxonomy.csv" addnewline="yes" output="#scientific_name#">
 	</cfoutput>
 	--->
-	<cflocation url="/download.cfm?file=taxonomy.csv">
+	<cflocation url="/download.cfm?file=taxonomy.csv" addtoken="false">
 <cfelseif action is  "agentnames">
 	<cfquery name="agentnames" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		select agent_name from agent_name<cfif isdefined("url.prefOnly")> where agent_name_type='preferred'</cfif>
@@ -73,7 +73,7 @@
 	<cfscript>
 		variables.joFileWriter.close();
 	</cfscript>
-	<cflocation url="/download.cfm?file=agent_name.csv">
+	<cflocation url="/download.cfm?file=agent_name.csv" addtoken="false">
 <cfelseif #action# is "highergeog">
 	<cfquery name="higher_geog" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		select higher_geog from geog_auth_rec order by higher_geog
@@ -91,7 +91,7 @@
 	<cfscript>
 		variables.joFileWriter.close();
 	</cfscript>
-	<cflocation url="/download.cfm?file=higher_geog.csv">
+	<cflocation url="/download.cfm?file=higher_geog.csv" addtoken="false">
 <cfelseif action is  "codeTableZip">
 	<cfoutput>
 		<cfquery name="ct" datasource="uam_god">
@@ -345,7 +345,7 @@
 	
 		<cfzip file="#Application.webDirectory#/download/ctzip.zip" source="#Application.webDirectory#/temp/ctzip">
 		<!---
-		<cflocation url="/download.cfm?file=ctzip.zip">
+		<cflocation url="/download.cfm?file=ctzip.zip" addtoken="false">
 		
 		--->
 		
@@ -407,7 +407,7 @@
 	<cfscript>
 		variables.joFileWriter.close();
 	</cfscript>
-	<cflocation url="/download.cfm?file=#lcase(tablename)#.csv">
+	<cflocation url="/download.cfm?file=#lcase(tablename)#.csv" addtoken="false">
 </cfoutput>
 
 </cfif>

@@ -40,7 +40,7 @@
 
 <cfoutput>
 	<cfset fUrl=replace(fName,application.webDirectory,application.serverRootUrl)>
-	<cflocation url="#fUrl#">
+	<cflocation url="#fUrl#" addtoken="false">
 </cfoutput>
 <!------------------------------------------------------------------->
 <cfinclude template="/includes/_pickFooter.cfm">

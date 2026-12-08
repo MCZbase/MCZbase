@@ -1445,7 +1445,7 @@ limitations under the License.
 						)
 					</cfquery>
 					<cftransaction action="commit">
-					<cflocation url="/agents/editAgent.cfm?agent_id=#agentID.nextAgentId#">
+					<cflocation url="/agents/editAgent.cfm?agent_id=#agentID.nextAgentId#" addtoken="false">
 				</cfif>
 			<cfcatch>
 				<cftransaction action="rollback">

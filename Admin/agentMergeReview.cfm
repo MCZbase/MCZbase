@@ -129,7 +129,7 @@ limitations under the License.
 					</cfquery>
 				</cfloop>
 				<cftransaction action="commit">
-				<cflocation url="/Admin/agentMergeReview.cfm">
+				<cflocation url="/Admin/agentMergeReview.cfm" addtoken="false">
 			<cfcatch>
 				<cftransaction action="rollback">
 				<cfset error_message = cfcatchToErrorMessage(cfcatch)>

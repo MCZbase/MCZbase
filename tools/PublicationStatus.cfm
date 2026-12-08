@@ -236,7 +236,7 @@
 		</cfif>
 		)
 </cfquery>
-<cflocation url="PublicationStatus.cfm?action=nothing">
+<cflocation url="PublicationStatus.cfm?action=nothing" addtoken="false">
 </cfif>
 <!---------------------------------------->
 <cfif #action# is "saveChanges">
@@ -281,6 +281,6 @@
 		</cfif>
 		where gbi_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#gbi_id#">
 	</cfquery>
-	<cflocation url="PublicationStatus.cfm?action=nothing&order_by=#order_by#&order_order=#order_order#">
+	<cflocation url="PublicationStatus.cfm?action=nothing&order_by=#order_by#&order_order=#order_order#" addtoken="false">
 	</cfoutput>
 </cfif>

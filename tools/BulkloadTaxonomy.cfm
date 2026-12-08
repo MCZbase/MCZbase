@@ -306,7 +306,7 @@ sho err
 			</cfloop>
 		</table>
 		<!---
-	<cflocation url="BulkloadCitations.cfm?action=loadData">
+	<cflocation url="BulkloadCitations.cfm?action=loadData" addtoken="false">
 	---->
 </cfoutput>
 </cfif>
