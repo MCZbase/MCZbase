@@ -33,7 +33,7 @@ limitations under the License.
 	<cfif len(variables.journal_name) GT 0>
 		<cfset variables.action="edit">
 	<cfelse>
-		<cfset variables.action="new">
+		<cflocation url="/publications/Journals.cfm" addtoken="false">
 	</cfif>
 </cfif>
 <cfswitch expression="#action#">
