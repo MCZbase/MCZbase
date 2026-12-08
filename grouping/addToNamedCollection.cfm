@@ -20,19 +20,29 @@ limitations under the License.
 --->
 <cfset pageTitle = "Add Cataloged Items to Named Group">
 <cfinclude template="/shared/_header.cfm">
-<cfif NOT isdefined("action") >
-	<cfset action="selectColl">
+<!--- reached by GET or POST from specimen results with collection_object_id or result_id; addItems is posted from the form below --->
+<cfset REQUEST_PARAMETERS = "action,collection_object_id,result_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action="selectColl">
 </cfif>
 <cfswitch expression="#action#">
 	<cfcase value="selectColl">
 		<cfoutput>
 			<!--- TODO: Remove session search --->
 			<cfset pass = "">
-			<cfif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
+			<cfif listlen(collection_object_id) is 1>
 				<cfset pass = "collection_object">
-			<cfelseif  isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
+			<cfelseif  listlen(collection_object_id) gt 1>
 				<cfset pass = "collection_object list">
-			<cfelseif isDefined("result_id") AND len(result_id) GT 0>
+			<cfelseif len(result_id) GT 0>
 				<cfset pass = "result_id">
 			<cfelse>
 				<cfset pass = "sessionsearch">
@@ -55,18 +65,18 @@ limitations under the License.
 					left outer join geog_auth_rec on locality.geog_auth_rec_id = geog_auth_rec.geog_auth_rec_id 
 					left outer join identification on cataloged_item.collection_object_id = identification.collection_object_id
 					join collection on cataloged_item.collection_id = collection.collection_id
-					<cfif isdefined("result_id") and len(result_id) gt 1>
+					<cfif len(result_id) gt 1>
 						join user_search_table on cataloged_item.collection_object_id = user_search_table.collection_object_id
-					<cfelseif (not isdefined("collection_object_id")) > 
+					<cfelseif len(collection_object_id) EQ 0> 
 						left outer join #session.SpecSrchTab# on cataloged_item.collection_object_id = #session.SpecSrchTab#.collection_object_id
 					</cfif>
 				WHERE
 					identification.accepted_id_fg = 1 AND
-					<cfif isdefined("result_id") and len(result_id) gt 1>
+					<cfif len(result_id) gt 1>
 						result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
-					<cfelseif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
+					<cfelseif listlen(collection_object_id) is 1>
 						cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-					<cfelseif  isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
+					<cfelseif  listlen(collection_object_id) gt 1>
 						cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
 					<cfelse>
 						#session.SpecSrchTab#.collection_object_id is not null
@@ -92,11 +102,11 @@ limitations under the License.
 								<input type="hidden" name="Action" value="addItems">
 								<input type="hidden" name="recordcount" value="#getItems.recordcount#">
 								<input type="hidden" name="pass" value="#pass#">
-								<cfif isdefined("collection_object_id") AND len(collection_object_id) GT 0 >
-									<input type="hidden" name="collection_object_id" value="#collection_object_id#">
+								<cfif len(collection_object_id) GT 0 >
+									<input type="hidden" name="collection_object_id" value="#encodeForHtml(collection_object_id)#">
 								</cfif>
-								<cfif isdefined("result_id") AND len(result_id) GT 0 >
-									<input type="hidden" name="result_id" value="#result_id#">
+								<cfif len(result_id) GT 0 >
+									<input type="hidden" name="result_id" value="#encodeForHtml(result_id)#">
 								</cfif>
 								<div class="form-row mb-3">
 									<div class="col-12 col-sm-8">
@@ -153,15 +163,18 @@ limitations under the License.
 		</cfoutput>
 	</cfcase>
 	<cfcase value="addItems">
-		<cfif NOT isdefined("underscore_collection_id")>
-			<cfthrow message="No named group selected, unable to add cataloged items">
-		<cfelseif len(underscore_collection_id) EQ 0 >
+		<cfset POSTED_FIELDS = "pass,recordcount,underscore_collection_id">
+		<cfloop list="#POSTED_FIELDS#" index="parameterName">
+			<cfparam name="form.#parameterName#" default="">
+			<cfset variables[parameterName] = form[parameterName]>
+		</cfloop>
+		<cfif len(underscore_collection_id) EQ 0 >
 			<cfthrow message="No named group selected (blank id value provided), unable to add cataloged items">
 		</cfif>
-		<cfif NOT isdefined("recordcount") OR recordcount EQ 0>
+		<cfif len(recordcount) EQ 0 OR recordcount EQ 0>
 			<cfthrow message="No cataloged items to add to named group.">
 		</cfif>
-		<cfif NOT isdefined("pass") OR len(pass) EQ 0>
+		<cfif len(pass) EQ 0>
 			<cfthrow message="Error: No means included by which to add to named group.  File a bug report.">
 		</cfif>
 		<!--- TODO: Remove session search --->
@@ -217,7 +230,7 @@ limitations under the License.
 				</cfquery>
 			</cftransaction>
 		<cfelseif pass EQ "collection_object" OR pass EQ "collection_object list">
-			<cfif NOT (isdefined("collection_object_id") AND listlen(collection_object_id) GT 0) >
+			<cfif listlen(collection_object_id) EQ 0>
 				<cfthrow message="No cataloged items listed to add to named group.">
 			</cfif>
 			<cftransaction>
@@ -225,9 +238,9 @@ limitations under the License.
 					select count(*) as ct 
 					from cataloged item 
 					where 
-						<cfif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
+						<cfif listlen(collection_object_id) is 1>
 							cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-						<cfelseif  isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
+						<cfelseif  listlen(collection_object_id) gt 1>
 							cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
 						</cfif>
 				</cfquery>
@@ -249,9 +262,9 @@ limitations under the License.
 					select <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#idToAdd#">, collection_object_id 
 						from cataloged item 
 						where 
-							<cfif isdefined("collection_object_id") and listlen(collection_object_id) is 1>
+							<cfif listlen(collection_object_id) is 1>
 								cataloged_item.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-							<cfelseif isdefined("collection_object_id") and listlen(collection_object_id) gt 1>
+							<cfelseif listlen(collection_object_id) gt 1>
 								cataloged_item.collection_object_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
 							</cfif>
 				</cfquery>
