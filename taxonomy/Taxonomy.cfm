@@ -47,7 +47,7 @@ limitations under the License.
 --->
 <cfif len(variables.action) EQ 0 OR variables.action is "nothing">
 	<!--- redirect to Taxonomy search page --->
-	<cflocation url="/Taxa.cfm">
+	<cflocation url="/Taxa.cfm" addtoken="false">
 </cfif>
 
 <!-------------------------------------------------------------------------------------------------->
