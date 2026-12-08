@@ -1,10 +1,20 @@
+<!--- edit, newTaxon and deleTaxon arrive by GET links, saveNewTaxon is posted from the newTaxon form --->
+<cfset REQUEST_PARAMETERS = "action,taxon_name_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
 <cfset pageTitle = "Taxon Management">
-<cfif isdefined("action") AND action EQ 'newTaxon'>
+<cfif variables.action EQ 'newTaxon'>
 	<cfset pageTitle = "Create New Taxon">
 </cfif>
-<cfif isdefined("action") AND action EQ 'edit'>
+<cfif variables.action EQ 'edit'>
 	<cfset pageTitle = "Edit Taxon">
-	<cfif isdefined("taxon_name_id") >
+	<cfif len(variables.taxon_name_id) GT 0>
 		<cfquery name="TaxonIDNumber" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT * 
 			FROM taxonomy 
@@ -35,7 +45,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfif not isdefined('action') OR  action is "nothing">
+<cfif len(variables.action) EQ 0 OR variables.action is "nothing">
 	<!--- redirect to Taxonomy search page --->
 	<cflocation url="/Taxa.cfm">
 </cfif>
@@ -87,13 +97,6 @@ limitations under the License.
 	WHERE upper(APPLIES_TO) LIKE '%TAXONOMY.SCIENTIFICNAMEID%'
 </CFQUERY>
 <cfset title="Edit Taxon">
-<cfif !isdefined("subgenus_message")>
-	<cfset subgenus_message ="">
-</cfif>
-<cfif isdefined("subgenus") and len(#subgenus#) gt 0 and REFind("^\(.*\)$",#subgenus#) gt 0>
-	<cfset subgenus_message = "Do Not include parethesies">
-	<cfset subgenus = replace(replace(#subgenus#,")",""),"(","") >
-</cfif>
 
 <cfoutput> 
 	<script>
@@ -1944,6 +1947,16 @@ limitations under the License.
 </cfif>
 <!---------------------------------------------------------------------------------------------------->
 <cfif action is "saveNewTaxon">
+	<cfset POSTED_FIELDS = "author_text,division,family,genus,infraclass,infraorder,infraspecific_author,infraspecific_rank,kingdom,nomenclatural_code,phylclass,phylorder,phylum,scientificnameid,scientificnameid_guid_type,source_authority,species,subclass,subdivision,subfamily,subgenus,suborder,subphylum,subsection,subspecies,superclass,superfamily,superorder,taxon_remarks,taxon_status,taxonid,taxonid_guid_type,tribe,valid_catalog_term_fg,year_of_publication,zoological_changed_combination">
+	<cfloop list="#POSTED_FIELDS#" index="parameterName">
+		<cfparam name="form.#parameterName#" default="">
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfloop>
+	<cfset subgenus_message ="">
+	<cfif len(subgenus) gt 0 and REFind("^\(.*\)$",subgenus) gt 0>
+		<cfset subgenus_message = "Do Not include parethesies">
+		<cfset subgenus = replace(replace(subgenus,")",""),"(","") >
+	</cfif>
 	<cfoutput>
 		<cftransaction>
 			<cftry>
@@ -2045,7 +2058,7 @@ limitations under the License.
 					<cfif len(#subdivision#) gt 0>
 						,subdivision
 					</cfif>
-					<cfif isdefined("subsection") AND len(#subsection#) gt 0>
+					<cfif len(subsection) gt 0>
 						,subsection
 					</cfif>
 					<cfif len(#infraclass#) gt 0>
@@ -2151,7 +2164,7 @@ limitations under the License.
 					<cfif len(#subdivision#) gt 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#trim(subdivision)#">
 					</cfif>
-					<cfif isdefined("subsection") AND len(#subsection#) gt 0>
+					<cfif len(subsection) gt 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#trim(subsection)#">
 					</cfif>
 					<cfif len(#infraclass#) gt 0>
@@ -2181,7 +2194,7 @@ limitations under the License.
 							<h1 class="h2">Creation of new taxon record failed.<h1>
 							<cfif ruleFailure >
 								<p>The content of one or more fields did not match the rules for the selected nomeclatural code
-									<cfif isdefined("nomenclatural_code") AND len(#nomenclatural_code#) gt 0>#nomenclatural_code#</cfif>.
+									<cfif len(nomenclatural_code) gt 0>#nomenclatural_code#</cfif>.
 									A higher taxon name may not be properly capitialized, there may be spaces or unexpected characters in a taxon name.
 									Historical names may not comply with the ICZN rules, an may need to be entered with a nomenclatural code of "noncompliant".
 									Go back, check the values for errors, and try saving again.
