@@ -144,7 +144,7 @@ Function getUndCollList.  Search for arbitrary collections returning json suitab
 			<cfset row["underscore_collection_type"] = "#search.underscore_collection_type#">
 			<cfset row["description"] = "#search.description#">
 			<cfset row["agent_name"] = "#search.agent_name#">
-			<cfset row["id_link"] = "<a href='/grouping/NamedCollection.cfm?method=edit&underscore_collection_id#search.underscore_collection_id#' target='_blank'>#search.collection_name#</a>">
+			<cfset row["id_link"] = "<a href='/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=#search.underscore_collection_id#' target='_blank'>#encodeForHtml(search.collection_name)#</a>">
 			<cfset row["html_description"] = "#search.html_description#">
 			<cfset data[i] = row>
 			<cfset i = i + 1>
