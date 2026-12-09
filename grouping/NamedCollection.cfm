@@ -19,8 +19,18 @@ limitations under the License.
 
 --->
 
-<cfif not isdefined("action")>
-	<cfset action="search">
+<!--- action and underscore_collection_id come from links (search, new, edit) or from the posted new and delete forms (saveNew, delete) --->
+<cfset REQUEST_PARAMETERS = "action,underscore_collection_id">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0>
+		<cfset variables[parameterName] = form[parameterName]>
+	</cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "search">
 </cfif>
 <cfswitch expression="#action#">
 	<cfcase value="search">
@@ -74,31 +84,15 @@ limitations under the License.
 			select collection_id, collection_cde, collection from collection
 		</cfquery>
 		<div id="overlaycontainer" style="position: relative;"> 
-			<!--- ensure fields have empty values present if not defined. --->
-			<cfif not isdefined("collection_name")> <!--- the name of the underscore_collection/named group --->
-				<cfset collection_name="">
-			</cfif>
-			<cfif not isdefined("description")>
-				<cfset description="">
-			</cfif>
-			<cfif not isdefined("html_description")>
-				<cfset html_description="">
-			</cfif>
-			<cfif not isdefined("guid")>
-				<cfset guid="">
-			</cfif>
-			<cfif not isdefined("collection_id")> <!--- not the underscore_collection, the departmental collection --->
-				<cfset collection_id="">
-			</cfif>
-			<cfset pcollection_id = collection_id>
-			<cfif not isdefined("underscore_agent_name")>
-				<cfset underscore_agent_name="">
-			</cfif>
-			<cfif not isdefined("underscore_agent_id")>
-				<cfset underscore_agent_id="">
-			</cfif>
-			<cfif len(underscore_agent_id) EQ 0>
-				<cfset underscore_agent_name="">
+			<!--- collection_name is the name of the named group, collection_id the departmental collection --->
+			<cfset SEARCH_PARAMETERS = "collection_id,collection_name,description,execute,guid,mask_fg,underscore_agent_id,underscore_agent_name,underscore_collection_type">
+			<cfloop list="#SEARCH_PARAMETERS#" index="parameterName">
+				<cfparam name="url.#parameterName#" default="">
+				<cfset variables[parameterName] = url[parameterName]>
+			</cfloop>
+			<cfset pcollection_id = variables.collection_id>
+			<cfif len(variables.underscore_agent_id) EQ 0>
+				<cfset variables.underscore_agent_name = "">
 			</cfif>
 			<!--- Search Form ---> 
 			<cfoutput>
@@ -115,7 +109,7 @@ limitations under the License.
 										<div class="form-row mt-1 mb-2">
 											<div class="col-md-5">
 												<label for="collection_name" class="data-entry-label" id="collection_name_label">Name for the group of cataloged items</label>
-												<input type="text" id="collection_name" name="collection_name" class="data-entry-input" value="#collection_name#" aria-labelledby="collection_name_label" >
+												<input type="text" id="collection_name" name="collection_name" class="data-entry-input" value="#encodeForHtml(collection_name)#" aria-labelledby="collection_name_label" >
 												<script>
 													$(document).ready(function() {
 														makeNamedCollectionPicker('collection_name',null,false);
@@ -124,12 +118,9 @@ limitations under the License.
 											</div>
 											<div class="col-md-3">
 												<label for="description" class="data-entry-label" id="description_label">Overview</label>
-												<input type="text" id="description" name="description" class="data-entry-input" value="#description#" aria-labelledby="description_label" >
+												<input type="text" id="description" name="description" class="data-entry-input" value="#encodeForHtml(description)#" aria-labelledby="description_label" >
 											</div>
 											<div class="col-md-2">
-												<cfif NOT isDefined("underscore_collection_type")>
-													<cfset underscore_collection_type = "">
-												</cfif>
 												<cfset current_type = "#underscore_collection_type#">
 												<label for="underscore_collection_type" class="data-entry-label" id="underscore_collection_type_label">Type</label>
 												<select name="underscore_collection_type" id="underscore_collection_type" class="data-entry-select">
@@ -151,7 +142,7 @@ limitations under the License.
 													<cfset masknullselect = 'selected="selected"'>
 													<cfset mask0select = "">
 													<cfset mask1select = "">
-													<cfif isDefined("mask_fg")>
+													<cfif len(mask_fg) GT 0>
 														<cfif mask_fg EQ 0>
 															<cfset masknullselect = "">
 															<cfset mask0select = 'selected="selected"'>
@@ -171,7 +162,7 @@ limitations under the License.
 										<div class="form-row mb-2">
 											<div class="col-12 mt-1 col-md-6">
 												<label for="guid" class="data-entry-label" id="guid_label">A cataloged item in the named group (NULL returns items with no group)</label>
-												<input type="text" id="guid" name="guid" class="data-entry-input" value="#guid#" aria-labelledby="guid_label" placeholder="MCZ:Coll:nnnnn" >
+												<input type="text" id="guid" name="guid" class="data-entry-input" value="#encodeForHtml(guid)#" aria-labelledby="guid_label" placeholder="MCZ:Coll:nnnnn" >
 											</div>
 											<div class="col-12 mt-1 col-md-2">
 												<label for="coll" class="data-entry-label" id="coll_label">Collection holding cataloged items</label>
@@ -196,13 +187,13 @@ limitations under the License.
 													<div class="input-group-prepend">
 														<span class="input-group-text smaller bg-lightgreen" id="underscore_agent_name_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
 													</div>
-													<input type="text" name="underscore_agent_name" id="underscore_agent_name" class="form-control rounded-right data-entry-input form-control-sm" aria-label="Agent Name" aria-describedby="underscore_agent_name_label" value="#underscore_agent_name#">
-													<input type="hidden" name="underscore_agent_id" id="underscore_agent_id" value="#underscore_agent_id#">
+													<input type="text" name="underscore_agent_name" id="underscore_agent_name" class="form-control rounded-right data-entry-input form-control-sm" aria-label="Agent Name" aria-describedby="underscore_agent_name_label" value="#encodeForHtml(underscore_agent_name)#">
+													<input type="hidden" name="underscore_agent_id" id="underscore_agent_id" value="#encodeForHtml(underscore_agent_id)#">
 												</div>
 											</div>
 											<script>
 												$(document).ready(function() {
-													$(makeRichAgentPicker('underscore_agent_name', 'underscore_agent_id', 'underscore_agent_name_icon', 'underscore_agent_view', '#underscore_agent_id#'));
+													$(makeRichAgentPicker('underscore_agent_name', 'underscore_agent_id', 'underscore_agent_name_icon', 'underscore_agent_view', '#encodeForJavaScript(underscore_agent_id)#'));
 												});
 											</script>
 										</div>
@@ -409,7 +400,7 @@ limitations under the License.
 						/* End Setup jqxgrid for Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif len(variables.execute) GT 0>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
@@ -632,10 +623,10 @@ limitations under the License.
 		<cfset html_description = form.html_description>
 		<cfset displayed_media_id = form.displayed_media_id>
 		<cftry>
-			<cfif not isdefined("collection_name") OR len(trim(#collection_name#)) EQ 0 >
+			<cfif len(trim(collection_name)) EQ 0 >
 				<cfthrow type="Application" message="Error: No value provided for required value collection_name">
 			</cfif>
-			<cfif not isdefined("link_name") OR len(trim(#link_name#)) EQ 0 >
+			<cfif len(link_name) EQ 0 >
 				<cfthrow type="Application" message="Error: No value provided for required value link_name">
 			</cfif>
 			<cfif REFind("^[A-Za-z0-9_]+$", link_name) NEQ 1>
@@ -657,13 +648,13 @@ limitations under the License.
 					underscore_collection_type,
 					mask_fg,
 					link_name
-					<cfif isdefined("description")>
+					<cfif len(description) GT 0>
 						,description
 					</cfif>
-					<cfif isdefined("html_description")>
+					<cfif len(html_description) GT 0>
 						,html_description
 					</cfif>
-					<cfif isdefined("displayed_media_id") and len(displayed_media_id) GT 0 >
+					<cfif len(displayed_media_id) GT 0 >
 						,displayed_media_id
 					</cfif>
 				) values (
@@ -671,13 +662,13 @@ limitations under the License.
 					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#underscore_collection_type#">,
 					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mask_fg#">,
 					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#link_name#">
-					<cfif isdefined("description")>
+					<cfif len(description) GT 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#">
 					</cfif>
-					<cfif isdefined("html_description")>
+					<cfif len(html_description) GT 0>
 						,<cfqueryparam cfsqltype="CF_SQL_CLOB" value="#html_description#">
 					</cfif>
-					<cfif isdefined("displayed_media_id") and len(displayed_media_id) GT 0 >
+					<cfif len(displayed_media_id) GT 0 >
 						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#displayed_media_id#">
 					</cfif>
 				)
@@ -694,9 +685,6 @@ limitations under the License.
 	</cfcase>
 	<!---------------------------------------------------------------------------------->
 	<cfcase value="edit">
-		<cfif not isDefined("underscore_collection_id")>
-			<cfset underscore_collection_id = "">
-		</cfif>
 		<cfif len(underscore_collection_id) EQ 0>
 			<cfthrow type="Application" message="Error: No value provided for underscore_collection_id">
 		<cfelse>
@@ -1367,21 +1355,22 @@ limitations under the License.
 	<!---------------------------------------------------------------------------------->
 	<cfcase value="delete">
 		<cftry>
-			<cfif not isdefined("underscore_collection_id") OR len(trim(#underscore_collection_id#)) EQ 0 >
+			<!--- only from the posted delete form, never a link --->
+			<cfif len(trim(form.underscore_collection_id)) EQ 0 >
 				<cfthrow type="Application" message="Error: No value provided for required value underscore_collection_id">
 			</cfif>
 			<cfquery name="getName" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="delete_result">
 					select collection_name from underscore_collection 
 					where
-						underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+						underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.underscore_collection_id#">
 			</cfquery>
 			<cfquery name="delete" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="delete_result">
 					delete from underscore_collection 
 					where
-						underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+						underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.underscore_collection_id#">
 			</cfquery>
 			<cfoutput>
-				<h1 class="h2">Named Group "#getName.collection_name#" successfully deleted.</h1>
+				<h1 class="h2">Named Group "#encodeForHtml(getName.collection_name)#" successfully deleted.</h1>
 				<ul>
 					<li><a href="/grouping/NamedCollection.cfm">Search for Named groups of cataloged items</a>.</li>
 					<li><a href="/grouping/NamedCollection.cfm?action=new">Create a new named group of cataloged items</a>.</li>
