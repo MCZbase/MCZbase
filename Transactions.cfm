@@ -1,5 +1,11 @@
-<cfif not isdefined("action")>
-	<cfset action="findAll">
+<!--- the page is only reached by GET; each search form posts by ajax to transactions/component/search.cfc --->
+<cfset REQUEST_PARAMETERS = "action,execute">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "findAll">
 </cfif>
 <!--- handle some cases of the transaction type being passed instead of the actual plural action --->
 <cfif ucase(action) IS ucase("findLoan")><cfset action="findLoans"></cfif>
@@ -16,31 +22,32 @@
 	--->
 	<cfcase value="findLoans">
 		<cfset pageTitle = "Search Loans">
-		<cfif isdefined("execute")>
+		<cfif len(variables.execute) GT 0>
 			<cfset execute="loan">
 		</cfif>
 	</cfcase>
 	<cfcase value="findAccessions">
 		<cfset pageTitle = "Search Accessions">
-		<cfif isdefined("execute")>
+		<cfif len(variables.execute) GT 0>
 			<cfset execute="accn">
 		</cfif>
 	</cfcase>
 	<cfcase value="findDeaccessions">
 		<cfset pageTitle = "Search Deaccessions">
-		<cfif isdefined("execute")>
+		<cfif len(variables.execute) GT 0>
 			<cfset execute="deaccession">
 		</cfif>
 	</cfcase>
 	<cfcase value="findBorrows">
 		<cfset pageTitle = "Search borrows">
-		<cfif isdefined("execute")>
+		<cfif len(variables.execute) GT 0>
 			<cfset execute="borrow">
 		</cfif>
 	</cfcase>
 	<cfdefaultcase>
+		<cfset variables.action = "findAll">
 		<cfset pageTitle = "Search Transactions">
-		<cfif isdefined("execute")>
+		<cfif len(variables.execute) GT 0>
 			<cfset execute="all">
 		</cfif>
 	</cfdefaultcase>
@@ -300,8 +307,19 @@ limitations under the License.
 	GROUP BY ct.trans_agent_role
 	ORDER BY ct.trans_agent_role
 </cfquery>
+<cfset SEARCH_PARAMETERS = "accn_number,accn_status,accn_type,agent_1,agent_1_id,agent_2,agent_2_id,agent_3,agent_3_id,benefits_provided,benefits_summary,borrow_catalog_number,borrow_description,borrow_number,borrow_sci_name,borrow_spec_prep,borrow_status,borrow_type_status,closed_date,coll_obj_disposition,collection_id,collection_object_id,country_cde,date_entered,deacc_method,deacc_number,deacc_reason,deacc_status,deacc_type,due_date,estimated_count,foreign_shipments,formatted_addr,insurance_maintained_by,insurance_value,internal_benefits_summary,issued_by_id,issued_to_id,IssuedByAgent,IssuedToAgent,lenders_instructions,lenders_invoice_returned,lenders_trans_num_cde,loan_date,loan_description,loan_instructions,loan_number,loan_status,loan_type,nature_of_material,no_of_specimens,number,parent_loan_number,part_disp_oper,part_name,part_name_oper,permit_contact_agent,permit_contact_id,permit_id,permit_num,permit_specific_type,permit_type,project_id,rec_date,restriction_summary,return_acknowledged_date,return_due_date,shipment_count,sovereign_nation,specimen_guid,status,to_closed_date,to_date_entered,to_due_date,to_loan_date,to_rec_date,to_return_acknowledged_date,to_return_due_date,to_trans_date,trans_agent_role_1,trans_agent_role_2,trans_agent_role_3,trans_date,trans_remarks,value">
+<cfloop list="#SEARCH_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+<cfif len(variables.part_name_oper) EQ 0>
+	<cfset variables.part_name_oper = "is">
+</cfif>
+<cfif len(variables.part_disp_oper) EQ 0>
+	<cfset variables.part_disp_oper = "is">
+</cfif>
 <cfset selectedCollection = ''>
-<cfif isdefined("collection_id") and len(collection_id) gt 0>
+<cfif len(variables.collection_id) GT 0>
 	<cfquery name="lookupCollection" dbtype="query">
 		select collection from ctcollection where collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_id#">
 	</cfquery>
@@ -309,238 +327,6 @@ limitations under the License.
 </cfif>
 
 <cfoutput> 
-	<!--- ensure fields have empty values present if not defined. --->
-	<cfif not isdefined("status")>
-		<cfset status="">
-	</cfif>
-	<cfif not isdefined("deacc_type")>
-		<cfset deacc_type="">
-	</cfif>
-	<cfif not isdefined("deacc_status")>
-		<cfset deacc_status="">
-	</cfif>
-	<cfif not isdefined("deacc_method")>
-		<cfset deacc_method="">
-	</cfif>
-	<cfif not isdefined("value")>
-		<cfset value="">
-	</cfif>
-	<cfif not isdefined("deacc_reason")>
-		<cfset deacc_reason="">
-	</cfif>
-	<cfif not isdefined("borrow_status")>
-		<cfset borrow_status="">
-	</cfif>
-	<cfif not isdefined("no_of_specimens")>
-		<cfset no_of_specimens="">
-	</cfif>
-	<cfif not isdefined("borrow_catalog_number")>
-		<cfset borrow_catalog_number="">
-	</cfif>
-	<cfif not isdefined("borrow_sci_name")>
-		<cfset borrow_sci_name="">
-	</cfif>
-	<cfif not isdefined("borrow_spec_prep")>
-		<cfset borrow_spec_prep="">
-	</cfif>
-	<cfif not isdefined("borrow_type_status")>
-		<cfset borrow_type_status="">
-	</cfif>
-	<cfif not isdefined("lenders_instructions")>
-		<cfset lenders_instructions="">
-	</cfif>
-	<cfif not isdefined("lenders_trans_num_cde")>
-		<cfset lenders_trans_num_cde="">
-	</cfif>
-	<cfif not isdefined("due_date")>
-		<cfset due_date="">
-	</cfif>
-	<cfif not isdefined("to_due_date")>
-		<cfset to_due_date="">
-	</cfif>
-	<cfif not isdefined("loan_date")>
-		<cfset loan_date="">
-	</cfif>
-	<cfif not isdefined("to_loan_date")>
-		<cfset to_loan_date="">
-	</cfif>
-	<cfif not isdefined("borrow_description")>
-		<cfset borrow_description="">
-	</cfif>
-	<cfif not isdefined("lenders_invoice_returned")>
-		<cfset lenders_invoice_returned="">
-	</cfif>
-	<cfif not isdefined("accn_status")>
-		<cfset accn_status="">
-	</cfif>
-	<cfif not isdefined("accn_type")>
-		<cfset accn_type="">
-	</cfif>
-	<cfif not isdefined("rec_date")>
-		<cfset rec_date="">
-	</cfif>
-	<cfif not isdefined("to_rec_date")>
-		<cfset to_rec_date="">
-	</cfif>
-	<cfif not isdefined("loan_status")>
-		<cfset loan_status="">
-	</cfif>
-	<cfif not isdefined("loan_type")>
-		<cfset loan_type="">
-	</cfif>
-	<cfif not isdefined("insurance_value")>
-		<cfset insurance_value="">
-	</cfif>
-	<cfif not isdefined("insurance_maintained_by")>
-		<cfset insurance_maintained_by="">
-	</cfif>
-	<cfif not isdefined("nature_of_material")>
-		<cfset nature_of_material="">
-	</cfif>
-	<cfif not isdefined("loan_description")>
-		<cfset loan_description="">
-	</cfif>
-	<cfif not isdefined("loan_instructions")>
-		<cfset loan_instructions="">
-	</cfif>
-	<cfif not isdefined("trans_remarks")>
-		<cfset trans_remarks="">
-	</cfif>
-	<cfif not isdefined("trans_agent_role_1")>
-		<cfset trans_agent_role_1="">
-	</cfif>
-	<cfif not isdefined("agent_1")>
-		<cfset agent_1="">
-	</cfif>
-	<cfif not isdefined("agent_1_id")>
-		<cfset agent_1_id="">
-	</cfif>
-	<cfif not isdefined("trans_agent_role_2")>
-		<cfset trans_agent_role_2="">
-	</cfif>
-	<cfif not isdefined("agent_2")>
-		<cfset agent_2="">
-	</cfif>
-	<cfif not isdefined("agent_2_id")>
-		<cfset agent_2_id="">
-	</cfif>
-	<cfif not isdefined("trans_agent_role_3")>
-		<cfset trans_agent_role_3="">
-	</cfif>
-	<cfif not isdefined("agent_3")>
-		<cfset agent_3="">
-	</cfif>
-	<cfif not isdefined("agent_3_id")>
-		<cfset agent_3_id="">
-	</cfif>
-	<cfif not isdefined("trans_date")>
-		<cfset trans_date="">
-	</cfif>
-	<cfif not isdefined("to_trans_date")>
-		<cfset to_trans_date="">
-	</cfif>
-	<cfif not isdefined("return_due_date")>
-		<cfset return_due_date="">
-	</cfif>
-	<cfif not isdefined("to_return_due_date")>
-		<cfset to_return_due_date="">
-	</cfif>
-	<cfif not isdefined("closed_date")>
-		<cfset closed_date="">
-	</cfif>
-	<cfif not isdefined("to_closed_date")>
-		<cfset to_closed_date="">
-	</cfif>
-	<cfif not isdefined("permit_id")>
-		<cfset permit_id="">
-	</cfif>
-	<cfif not isdefined("permit_num")>
-		<cfset permit_num="">
-	</cfif>
-	<cfif not isdefined("permit_type")>
-		<cfset permit_type="">
-	</cfif>
-	<cfif not isdefined("permit_specific_type")>
-		<cfset permit_specific_type="">
-	</cfif>
-	<cfif not isdefined("specific_type")>
-		<cfset specific_type="">
-	</cfif>
-	<cfif not isdefined("part_name_oper")>
-		<cfset part_name_oper="is">
-	</cfif>
-	<cfif not isdefined("part_name")>
-		<cfset part_name="">
-	</cfif>
-	<cfif not isdefined("part_disp_oper")>
-		<cfset part_disp_oper="is">
-	</cfif>
-	<cfif not isdefined("coll_obj_disposition")>
-		<cfset coll_obj_disposition="">
-	</cfif>
-	<cfif not isdefined("collection_object_id")>
-		<cfset collection_object_id="">
-	</cfif>
-	<cfif not isdefined("specimen_guid")>
-		<cfset specimen_guid="">
-	</cfif>
-	<cfif not isdefined("parent_loan_number")>
-		<cfset parent_loan_number="">
-	</cfif>
-	<cfif not isdefined("restriction_summary")>
-		<cfset restriction_summary="">
-	</cfif>
-	<cfif not isdefined("benefits_summary")>
-		<cfset benefits_summary="">
-	</cfif>
-	<cfif not isdefined("internal_benefits_summary")>
-		<cfset internal_benefits_summary="">
-	</cfif>
-	<cfif not isdefined("benefits_provided")>
-		<cfset benefits_provided="">
-	</cfif>
-	<cfif not isdefined("issued_by_id")>
-		<cfset issued_by_id="">
-	</cfif>
-	<cfif not isdefined("issued_to_id")>
-		<cfset issued_to_id="">
-	</cfif>
-	<cfif not isdefined("permit_contact_id")>
-		<cfset permit_contact_id="">
-	</cfif>
-	<cfif not isdefined("IssuedByAgent")>
-		<cfset IssuedByAgent="">
-	</cfif>
-	<cfif not isdefined("IssuedToAgent")>
-		<cfset IssuedToAgent="">
-	</cfif>
-	<cfif not isdefined("permit_contact_agent")>
-		<cfset permit_contact_agent="">
-	</cfif>
-	<cfif not isdefined("estimated_count")>
-		<cfset estimated_count="">
-	</cfif>
-	<cfif not isdefined("shipment_count")>
-		<cfset shipment_count="">
-	</cfif>
-	<cfif not isdefined("foreign_shipments")>
-		<cfset foreign_shipments="">
-	</cfif>
-	<cfif not isdefined("date_entered")>
-		<cfset date_entered="">
-	</cfif>
-	<cfif not isdefined("to_date_entered")>
-		<cfset to_date_entered="">
-	</cfif>
-	<cfif not isdefined("return_acknowledged_date")>
-		<cfset return_acknowledged_date="">
-	</cfif>
-	<cfif not isdefined("to_return_acknowledged_date")>
-		<cfset to_return_acknowledged_date="">
-	</cfif>
-	<cfif NOT isdefined("sovereign_nation")><cfset sovereign_nation=""></cfif>
-	<cfif NOT isdefined("country_cde")><cfset country_cde=""></cfif>
-	<cfif NOT isdefined("formatted_addr")><cfset formatted_addr=""></cfif>
 	<div id="overlaycontainer" style="position: relative;">
 	<main id="content">
 		<!--- Search form --->
@@ -663,16 +449,13 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctcollection.collection_id#" #selected#>#ctcollection.collection#</option>
+													<option value="#encodeForHtml(ctcollection.collection_id)#" #selected#>#ctcollection.collection#</option>
 												</cfloop>
 											</select>
 										</div>
 										<div class="col-6 col-md-3 pl-0 pr-1 ml-0">
-											<cfif not isdefined("number")>
-												<cfset number="">
-											</cfif>
 											<label for="number" class="data-entry-label">Number</label>
-											<input id="number" type="text" class="has-clear data-entry-select-input px-2" name="number" aria-label="add a transaction number" placeholder="nnn, yyyy-n-Coll, Byyyy-n-Coll, Dyyyy-n-Coll" value="#number#" title="Example of transaction number formats are nnn, yyyy-n-Collection code, Byyyy-n-Collection code, Dyyyy-n-collection code">
+											<input id="number" type="text" class="has-clear data-entry-select-input px-2" name="number" aria-label="add a transaction number" placeholder="nnn, yyyy-n-Coll, Byyyy-n-Coll, Dyyyy-n-Coll" value="#encodeForHtml(number)#" title="Example of transaction number formats are nnn, yyyy-n-Collection code, Byyyy-n-Collection code, Dyyyy-n-collection code">
 										</div>
 										<div class="col-12 col-md-2"> 
 											<!--- store a local variable as status may be CGI.status or VARIABLES.status --->
@@ -686,7 +469,7 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctStatus.status#" #selected# >#ctStatus.status#</option>
+													<option value="#encodeForHtml(ctStatus.status)#" #selected# >#ctStatus.status#</option>
 												</cfloop>
 											</select>
 										</div>
@@ -729,11 +512,11 @@ limitations under the License.
 															<cfelse>
 																<cfset selected="">
 															</cfif>
-															<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+															<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 														</cfloop>
 													</select>
-													<input type="text" name="agent_1" id="all_agent_1" class="data-entry-select-input col-md-6" value="#agent_1#" placeholder="agent name" >
-													<input type="hidden" name="agent_1_id" id="all_agent_1_id" value="#agent_1_id#" >
+													<input type="text" name="agent_1" id="all_agent_1" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_1)#" placeholder="agent name" >
+													<input type="hidden" name="agent_1_id" id="all_agent_1_id" value="#encodeForHtml(agent_1_id)#" >
 												</div>
 											</div>
 											<div class="col-12 col-md-4">
@@ -746,11 +529,11 @@ limitations under the License.
 															<cfelse>
 																<cfset selected="">
 															</cfif>
-															<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+															<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 														</cfloop>
 													</select>
-													<input type="text" name="agent_2" id="all_agent_2" class="data-entry-select-input col-md-6" value="#agent_2#" placeholder="agent name">
-													<input type="hidden" name="agent_2_id" id="all_agent_2_id" value="#agent_2_id#" >
+													<input type="text" name="agent_2" id="all_agent_2" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_2)#" placeholder="agent name">
+													<input type="hidden" name="agent_2_id" id="all_agent_2_id" value="#encodeForHtml(agent_2_id)#" >
 												</div>
 											</div>
 											<div class="col-12 col-md-4">
@@ -763,11 +546,11 @@ limitations under the License.
 															<cfelse>
 																<cfset selected="">
 															</cfif>
-															<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+															<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 														</cfloop>
 													</select>
-													<input type="text" name="agent_3" id="all_agent_3" class="data-entry-select-input col-md-6" value="#agent_3#" placeholder="agent name">
-													<input type="hidden" name="agent_3_id" id="all_agent_3_id" value="#agent_3_id#" >
+													<input type="text" name="agent_3" id="all_agent_3" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_3)#" placeholder="agent name">
+													<input type="hidden" name="agent_3_id" id="all_agent_3_id" value="#encodeForHtml(agent_3_id)#" >
 												</div>
 											</div>
 										</div>
@@ -783,19 +566,19 @@ limitations under the License.
 										<div class="col-12 col-md-4 mb-2">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="trans_date">Transaction Date</label>
-												<input name="trans_date" id="trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#trans_date#" aria-label="start of range for transaction date">
+												<input name="trans_date" id="trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(trans_date)#" aria-label="start of range for transaction date">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="to_trans_date">end of search range for transaction date</label>		
-												<input type="text" name="to_trans_date" id="to_trans_date" value="#to_trans_date#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
+												<input type="text" name="to_trans_date" id="to_trans_date" value="#encodeForHtml(to_trans_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
 											</div>
 										</div>
 										<div class="col-12 col-md-4 mb-2">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="date_entered">Entered Date</label>
-												<input name="date_entered" id="date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#date_entered#" aria-label="start of range for date entered">
+												<input name="date_entered" id="date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(date_entered)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="to_date_entered">end of search range for date entered</label>		
-												<input type="text" name="to_date_entered" id="to_date_entered" value="#to_date_entered#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
+												<input type="text" name="to_date_entered" id="to_date_entered" value="#encodeForHtml(to_date_entered)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
 											</div>
 										</div>
 										<div class="col-12 col-md-2">
@@ -809,7 +592,7 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctpermit_type_trans.permit_type#" #selected# >#ctpermit_type_trans.permit_type# (#ctpermit_type_trans.ct# transactions)</option>
+													<option value="#encodeForHtml(ctpermit_type_trans.permit_type)#" #selected# >#ctpermit_type_trans.permit_type# (#ctpermit_type_trans.ct# transactions)</option>
 												</cfloop>
 											</select>
 										</div>
@@ -823,7 +606,7 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctspecific_permit_type_trans.specific_type#" #selected# >#ctspecific_permit_type_trans.specific_type# (#ctspecific_permit_type_trans.permit_type#) [#ctspecific_permit_type_trans.ct# transactions]</option>
+													<option value="#encodeForHtml(ctspecific_permit_type_trans.specific_type)#" #selected# >#ctspecific_permit_type_trans.specific_type# (#ctspecific_permit_type_trans.permit_type#) [#ctspecific_permit_type_trans.ct# transactions]</option>
 												</cfloop>
 											</select>
 										</div>
@@ -831,16 +614,16 @@ limitations under the License.
 									<div class="form-row mt-0 mx-0">
 										<div class="col-12 col-md-4">
 											<label for="nature_of_material" class="data-entry-label">Nature of Material</label>
-											<input id="nature_of_material" type="text" class="has-clear data-entry-select-input px-2" name="nature_of_material" value="#nature_of_material#">
+											<input id="nature_of_material" type="text" class="has-clear data-entry-select-input px-2" name="nature_of_material" value="#encodeForHtml(nature_of_material)#">
 										</div>
 										<div class="col-12 col-md-4">
 											<label for="trans_remarks" class="data-entry-label">Internal Remarks</label>
-											<input id="trans_remarks" type="text" class="has-clear data-entry-select-input px-2" name="trans_remarks" value="#trans_remarks#">
+											<input id="trans_remarks" type="text" class="has-clear data-entry-select-input px-2" name="trans_remarks" value="#encodeForHtml(trans_remarks)#">
 										</div>
 										<div class="col-12 col-md-4">
 											<label for="tr_permit_num" id="tr_permit_picklist" class="data-entry-label mb-0">Document/Permit Number:</label>
 											<div class="input-group">
-												<input type="hidden" name="permit_id" id="tr_permit_id" value="#permit_id#">
+												<input type="hidden" name="permit_id" id="tr_permit_id" value="#encodeForHtml(permit_id)#">
 												<input type="text" name="permit_num" id="tr_permit_num" class="data-entry-addon-input" value="#encodeForHTML(permit_num)#">
 												<div class="input-group-append" aria-label="pick a permit"> <span role="button" class="data-entry-addon" tabindex="0" onkeypress="handleAllPermitPickActionTr();" onclick="handleAllPermitPickActionTr();">Pick</span> </div>
 												<script>
@@ -909,12 +692,9 @@ limitations under the License.
 										});
 									});
 								</script>
-								<cfif not isdefined("loan_number")>
-									<cfset loan_number="">
-								</cfif>
 								<form id="loanSearchForm" class="mt-2">
 									<input type="hidden" name="method" value="getLoans" class="keeponclear">
-									<input type="hidden" name="project_id" <cfif isdefined('project_id') AND project_id gt 0> value="#project_id#" </cfif>>
+									<input type="hidden" name="project_id" value="#encodeForHtml(project_id)#">
 									<div class="form-row px-1 mb-2 mb-xl-2">
 										<div class="col-12 col-md-4 mt-0">
 											<div class="input-group">
@@ -928,13 +708,13 @@ limitations under the License.
 																<cfelse>
 																<cfset selected="">
 															</cfif>
-															<option value="#collection_id#" #selected#>#collection#</option>
+															<option value="#encodeForHtml(collection_id)#" #selected#>#collection#</option>
 														</cfloop>
 													</select>
 												</div>
 												<div class="col-6 px-0">
 													<label for="loan_number" class="data-entry-label mb-0">Number</label>
-													<input type="text" name="loan_number" id="loan_number" class="data-entry-select-input" value="#loan_number#" placeholder="yyyy-n-Coll">
+													<input type="text" name="loan_number" id="loan_number" class="data-entry-select-input" value="#encodeForHtml(loan_number)#" placeholder="yyyy-n-Coll">
 												</div>
 											</div>
 										</div>
@@ -949,7 +729,7 @@ limitations under the License.
 														<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctLoanType.loan_type#" #selected#>#ctLoanType.loan_type#</option>
+													<option value="#encodeForHtml(ctLoanType.loan_type)#" #selected#>#ctLoanType.loan_type#</option>
 												</cfloop>
 											</select>
 										</div>
@@ -964,7 +744,7 @@ limitations under the License.
 														<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctLoanStatus.loan_status#" #selected#>#ctLoanStatus.loan_status#</option>
+													<option value="#encodeForHtml(ctLoanStatus.loan_status)#" #selected#>#ctLoanStatus.loan_status#</option>
 												</cfloop>
 												<option value="not closed">not closed</option>
 											</select>
@@ -1008,11 +788,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_1" id="loan_agent_1" class="data-entry-select-input col-md-6" value="#agent_1#" placeholder="agent name" >
-												<input type="hidden" name="agent_1_id" id="loan_agent_1_id" value="#agent_1_id#" >
+												<input type="text" name="agent_1" id="loan_agent_1" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_1)#" placeholder="agent name" >
+												<input type="hidden" name="agent_1_id" id="loan_agent_1_id" value="#encodeForHtml(agent_1_id)#" >
 											</div>
 										</div>
 										<div class="col-12 col-md-4">
@@ -1025,11 +805,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_2" id="loan_agent_2" class="data-entry-select-input col-md-6" value="#agent_2#" placeholder="agent name">
-												<input type="hidden" name="agent_2_id" id="loan_agent_2_id" value="#agent_2_id#" >
+												<input type="text" name="agent_2" id="loan_agent_2" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_2)#" placeholder="agent name">
+												<input type="hidden" name="agent_2_id" id="loan_agent_2_id" value="#encodeForHtml(agent_2_id)#" >
 											</div>
 										</div>
 										<div class="col-12 col-md-4">
@@ -1042,11 +822,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_3" id="loan_agent_3" class="data-entry-select-input col-md-6" value="#agent_3#" placeholder="agent name">
-												<input type="hidden" name="agent_3_id" id="loan_agent_3_id" value="#agent_3_id#" >
+												<input type="text" name="agent_3" id="loan_agent_3" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_3)#" placeholder="agent name">
+												<input type="hidden" name="agent_3_id" id="loan_agent_3_id" value="#encodeForHtml(agent_3_id)#" >
 											</div>
 										</div>
 										<script>
@@ -1062,37 +842,37 @@ limitations under the License.
 										<div class="col-12 col-md-6 col-lg-3">
 											<div class="date form-row bg-light border pb-2 px-xl-1 mb-2 mb-md-0 pt-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="trans_date">Loan Date</label>
-												<input name="trans_date" id="trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#trans_date#" aria-label="start of range for loan date">
+												<input name="trans_date" id="trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(trans_date)#" aria-label="start of range for loan date">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="to_trans_date">end of search range for loan date</label>
-												<input type='text' name='to_trans_date' id="to_trans_date" value="#to_trans_date#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type='text' name='to_trans_date' id="to_trans_date" value="#encodeForHtml(to_trans_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 										<div class="col-12 col-md-6 col-lg-3">
 											<div class="date form-row bg-light border pb-2 px-xl-1 mb-2 mb-md-0 pt-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="return_due_date">Due Date</label>
-												<input name="return_due_date" id="return_due_date" type="text" placeholder="start yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-5" value="#return_due_date#" aria-label="start of range for due date">
+												<input name="return_due_date" id="return_due_date" type="text" placeholder="start yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-5" value="#encodeForHtml(return_due_date)#" aria-label="start of range for due date">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="to">end of range for due date</label>
-												<input type='text' name='to_return_due_date' id="to_return_due_date" value="#to_return_due_date#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4" aria-label="due date search range to">
+												<input type='text' name='to_return_due_date' id="to_return_due_date" value="#encodeForHtml(to_return_due_date)#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4" aria-label="due date search range to">
 											</div>
 										</div>
 										<div class="col-12 col-md-6 col-lg-3">
 											<div class="date form-row border bg-light pb-2 px-xl-1 mb-2 mb-md-0 pt-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="closed_date">Closed Date</label>
-												<input name="closed_date" id="closed_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#closed_date#" aria-label="start of range for closed date">
+												<input name="closed_date" id="closed_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(closed_date)#" aria-label="start of range for closed date">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="to_closed_date">end of range for closed date </label>
-												<input type='text' name='to_closed_date' id="to_closed_date" value="#to_closed_date#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4">
+												<input type='text' name='to_closed_date' id="to_closed_date" value="#encodeForHtml(to_closed_date)#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4">
 											</div>
 										</div>
 										<div class="col-12 col-md-6 col-lg-3">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="date_entered">Entered Date</label>
-												<input name="date_entered" id="date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#date_entered#" aria-label="start of range for date entered">
+												<input name="date_entered" id="date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(date_entered)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="to_date_entered">end of search range for date entered</label>		
-												<input type="text" name="to_date_entered" id="to_date_entered" value="#to_date_entered#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
+												<input type="text" name="to_date_entered" id="to_date_entered" value="#encodeForHtml(to_date_entered)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
 											</div>
 										</div>
 									</div>
@@ -1108,8 +888,8 @@ limitations under the License.
 													<div class="col-12">
 														<label for="permit_num" id="loan_permit_picklist" class="data-entry-label mb-0 pt-0 mt-0">Permit Number</label>
 														<div class="input-group">
-															<input type="hidden" name="permit_id" id="loan_permit_id" value="#permit_id#">
-															<input type="text" name="permit_num" id="loan_permit_num" class="data-entry-addon-input" aria-described-by="permitNumberLabel" value="#permit_num#" aria-label="add permit number">
+															<input type="hidden" name="permit_id" id="loan_permit_id" value="#encodeForHtml(permit_id)#">
+															<input type="text" name="permit_num" id="loan_permit_num" class="data-entry-addon-input" aria-described-by="permitNumberLabel" value="#encodeForHtml(permit_num)#" aria-label="add permit number">
 															<div class="input-group-append"> <span role="button" class="data-entry-addon" tabindex="0" aria-label="pick a permit to add as a search parameter" onkeypress="handleLoanPermitPickAction();" onclick="handleLoanPermitPickAction();" aria-label="loan permit picklist">Pick</span> </div>
 															<script>
 																function handleLoanPermitPickAction(event) {
@@ -1130,7 +910,7 @@ limitations under the License.
 																<cfelse>
 																	<cfset selected="">
 																</cfif>
-																<option value="#ctpermit_type_loan.permit_type#" #selected# >#ctpermit_type_loan.permit_type# (#ctpermit_type_loan.ct# loans)</option>
+																<option value="#encodeForHtml(ctpermit_type_loan.permit_type)#" #selected# >#ctpermit_type_loan.permit_type# (#ctpermit_type_loan.ct# loans)</option>
 															</cfloop>
 														</select>
 													</div>
@@ -1144,7 +924,7 @@ limitations under the License.
 																<cfelse>
 																	<cfset selected="">
 																</cfif>
-																<option value="#ctspecific_permit_type_loan.specific_type#" #selected# >#ctspecific_permit_type_loan.specific_type# (#ctspecific_permit_type_loan.permit_type#) [#ctspecific_permit_type_loan.ct# loans)</option>
+																<option value="#encodeForHtml(ctspecific_permit_type_loan.specific_type)#" #selected# >#ctspecific_permit_type_loan.specific_type# (#ctspecific_permit_type_loan.permit_type#) [#ctspecific_permit_type_loan.ct# loans)</option>
 															</cfloop>
 														</select>
 													</div>
@@ -1168,7 +948,7 @@ limitations under the License.
 													</div>
 													<div class="col-9 px-0">
 														<label for="part_name" class="data-entry-label mb-0">Part Name</label>
-														<input type="text" id="part_name" name="part_name" class="px-0 data-entry-select-input ui-autocomplete-input" value="#part_name#" autocomplete="off">
+														<input type="text" id="part_name" name="part_name" class="px-0 data-entry-select-input ui-autocomplete-input" value="#encodeForHtml(part_name)#" autocomplete="off">
 													</div>
 												</div>
 												<div class="form-row mx-0 mb-1 px-2 px-sm-3">
@@ -1214,10 +994,10 @@ limitations under the License.
 													</div>
 												</div>
 												<div class="form-row mx-0 mb-0 px-2 px-sm-3">
-													<input type="hidden" id="collection_object_id" name="collection_object_id" value="#collection_object_id#">
+													<input type="hidden" id="collection_object_id" name="collection_object_id" value="#encodeForHtml(collection_object_id)#">
 													<!--- if we were given part collection object id values, look up the catalog numbers for them and display for the user --->
 													<!--- used in call from specimen details to find loans from parts. --->
-													<cfif isDefined("collection_object_id") AND len(collection_object_id) GT 0>
+													<cfif len(variables.collection_object_id) GT 0>
 														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
 															select distinct guid 
 															from #session.flatTableName# flat 
@@ -1240,7 +1020,7 @@ limitations under the License.
 													<div class="coll-12 col-md-7 px-0 mt-1 mb-2">
 														<label for="specimen_guid" class="data-entry-label mb- pb-0">Cataloged Item in Loan</label>
 														<input type="text" name="specimen_guid" 
-															class="data-entry-input" value="#specimen_guid#" id="specimen_guid" placeholder="MCZ:Coll:nnnnn"
+															class="data-entry-input" value="#encodeForHtml(specimen_guid)#" id="specimen_guid" placeholder="MCZ:Coll:nnnnn"
 															onchange="$('##collection_object_id').val('');">
 													</div>
 													<div class="col-12 col-md-5 mt-1">
@@ -1288,7 +1068,7 @@ limitations under the License.
 												</div>
 												<div class="coll-12 col-md-8 mt-1">
 													<label for="parent_loan_number" class="data-entry-label mb-0 pb-0">Master Exhibition Loan Number <span class="small">(find exhibition-subloans)</span> </label>
-													<input type="text" name="parent_loan_number" class="data-entry-input" value="#parent_loan_number#" id="parent_loan_number" placeholder="yyyy-n-MCZ" >
+													<input type="text" name="parent_loan_number" class="data-entry-input" value="#encodeForHtml(parent_loan_number)#" id="parent_loan_number" placeholder="yyyy-n-MCZ" >
 												</div>
 												<div class="col-12 col-md-4 mt-1">
 													<label class="data-entry-label" for="formatted_addr">Shipped To Address</label>
@@ -1296,7 +1076,7 @@ limitations under the License.
 												</div>
 												<div class="col-md-5 mt-1">
 													<label for="loan_insurance_value" class="data-entry-label mb-0 pb-0">Insurance Value <span class="small">(NULL,NOT NULL)</span> </label>
-													<input type="text" name="insurance_value" class="data-entry-input" value="#insurance_value#" id="loan_insurance_value">
+													<input type="text" name="insurance_value" class="data-entry-input" value="#encodeForHtml(insurance_value)#" id="loan_insurance_value">
 												</div>
 												<div class="col-md-7 mt-1">
 													<label for="loan_insurance_maintained_by" class="data-entry-label mb-0 pb-0">Insurance Maintained By <span class="small">(NULL, NOT NULL)</span></label>
@@ -1357,12 +1137,9 @@ limitations under the License.
 										});
 									});
 								</script>
-								<cfif not isdefined("accn_number")>
-									<cfset accn_number="">
-								</cfif>
 								<form id="accnSearchForm" class="mt-2">
 									<input type="hidden" name="method" value="getAccessions" class="keeponclear">
-									<input type="hidden" name="project_id" <cfif isdefined('project_id') AND project_id gt 0> value="#project_id#" </cfif>>
+									<input type="hidden" name="project_id" value="#encodeForHtml(project_id)#">
 									<div class="form-row px-1 mb-2 mb-xl-2">
 										<div class="col-12 col-md-4 mt-0">
 											<div class="input-group">
@@ -1376,7 +1153,7 @@ limitations under the License.
 																<cfelse>
 																<cfset selected="">
 															</cfif>
-															<option value="#collection_id#" #selected#>#collection#</option>
+															<option value="#encodeForHtml(collection_id)#" #selected#>#collection#</option>
 														</cfloop>
 													</select>
 												</div>
@@ -1384,7 +1161,7 @@ limitations under the License.
 													<label for="accn_number" class="data-entry-label mb-0">Number 
 														<a href="javascript:void(0)" tabindex="-1" aria-hidden="true" class="btn-link" onclick="$('##accn_number').val('='+$('##accn_number').val());" > (=) <span class="sr-only">prefix with equals sign for exact match search</span></a>
 </label>
-													<input type="text" name="accn_number" id="accn_number" class="data-entry-select-input" value="#accn_number#" placeholder="99999999">
+													<input type="text" name="accn_number" id="accn_number" class="data-entry-select-input" value="#encodeForHtml(accn_number)#" placeholder="99999999">
 												</div>
 											</div>
 										</div>
@@ -1399,7 +1176,7 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctAccnType.accn_type#" #selected#>#ctAccnType.accn_type#</option>
+													<option value="#encodeForHtml(ctAccnType.accn_type)#" #selected#>#ctAccnType.accn_type#</option>
 												</cfloop>
 												<cfloop query="ctAccnType">
 													<cfif paccn_type eq '!' & ctAccnType.accn_type>
@@ -1422,7 +1199,7 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctAccnStatus.accn_status#" #selected#>#ctAccnStatus.accn_status#</option>
+													<option value="#encodeForHtml(ctAccnStatus.accn_status)#" #selected#>#ctAccnStatus.accn_status#</option>
 												</cfloop>
 												<cfif ctAccnStatus.recordcount GT 2>
 													<!--- not needed unless we add more than two allowed accession status values --->
@@ -1476,11 +1253,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_1" id="accn_agent_1" class="data-entry-select-input col-md-6" value="#agent_1#" placeholder="agent name" >
-												<input type="hidden" name="agent_1_id" id="accn_agent_1_id" value="#agent_1_id#" >
+												<input type="text" name="agent_1" id="accn_agent_1" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_1)#" placeholder="agent name" >
+												<input type="hidden" name="agent_1_id" id="accn_agent_1_id" value="#encodeForHtml(agent_1_id)#" >
 											</div>
 										</div>
 										<div class="col-12 col-md-4">
@@ -1493,11 +1270,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_2" id="accn_agent_2" class="data-entry-select-input col-md-6" value="#agent_2#" placeholder="agent name">
-												<input type="hidden" name="agent_2_id" id="accn_agent_2_id" value="#agent_2_id#" >
+												<input type="text" name="agent_2" id="accn_agent_2" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_2)#" placeholder="agent name">
+												<input type="hidden" name="agent_2_id" id="accn_agent_2_id" value="#encodeForHtml(agent_2_id)#" >
 											</div>
 										</div>
 										<div class="col-12 col-md-4">
@@ -1510,11 +1287,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_3" id="accn_agent_3" class="data-entry-select-input col-md-6" value="#agent_3#" placeholder="agent name">
-												<input type="hidden" name="agent_3_id" id="accn_agent_3_id" value="#agent_3_id#" >
+												<input type="text" name="agent_3" id="accn_agent_3" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_3)#" placeholder="agent name">
+												<input type="hidden" name="agent_3_id" id="accn_agent_3_id" value="#encodeForHtml(agent_3_id)#" >
 											</div>
 										</div>
 										<script>
@@ -1530,28 +1307,28 @@ limitations under the License.
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="accn_trans_date">Accession Date</label>
-												<input name="trans_date" id="accn_trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#trans_date#" aria-label="start of range for date entered">
+												<input name="trans_date" id="accn_trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(trans_date)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="accn_to_trans_date">end of search range for accession date</label>
-												<input type="text" name="to_trans_date" id="accn_to_trans_date" value="#to_trans_date#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_trans_date" id="accn_to_trans_date" value="#encodeForHtml(to_trans_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 pt-1 px-0 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="accn_rec_date">Received Date</label>
-												<input name="rec_date" id="accn_rec_date" type="text" placeholder="start yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-5" value="#rec_date#" aria-label="start of range for date received">
+												<input name="rec_date" id="accn_rec_date" type="text" placeholder="start yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-5" value="#encodeForHtml(rec_date)#" aria-label="start of range for date received">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="accn_to_rec_date">end of range for date received</label>
-												<input type="text" name="to_rec_date" id="accn_to_rec_date" value="#to_rec_date#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4">
+												<input type="text" name="to_rec_date" id="accn_to_rec_date" value="#encodeForHtml(to_rec_date)#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4">
 											</div>
 										</div>
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="accn_date_entered">Entered Date</label>
-												<input name="date_entered" id="accn_date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#date_entered#" aria-label="start of range for date entered">
+												<input name="date_entered" id="accn_date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(date_entered)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="accn_to_date_entered">end of search range for date entered</label>
-												<input type="text" name="to_date_entered" id="accn_to_date_entered" value="#to_date_entered#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_date_entered" id="accn_to_date_entered" value="#encodeForHtml(to_date_entered)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 									</div>
@@ -1561,15 +1338,15 @@ limitations under the License.
 											<div class="form-row border bg-light rounded py-3 mb-2 px-3 px-md-4">
 												<div class="col-12 col-md-12 px-0">
 													<label class="data-entry-label px-0 mt-1" for="estimated_count">Estimated Count <span class="small">(accepts: 10, &lt;10, &gt;10, NULL, NOT NULL)</span></label>
-													<input type="text" name="estimated_count" class="data-entry-input" value="#estimated_count#" id="estimated_count" placeholder="&gt;100">
+													<input type="text" name="estimated_count" class="data-entry-input" value="#encodeForHtml(estimated_count)#" id="estimated_count" placeholder="&gt;100">
 												</div>
 												<div class="col-12 col-md-6 px-0">
 													<label for="a_nature_of_material" class="data-entry-label mb-0 pb-0">Nature of Material</label>
-													<input type="text" name="nature_of_material" class="data-entry-input" value="#nature_of_material#" id="a_nature_of_material">
+													<input type="text" name="nature_of_material" class="data-entry-input" value="#encodeForHtml(nature_of_material)#" id="a_nature_of_material">
 												</div>
 												<div class="col-12 col-md-6 pl-1 pr-0">
 													<label for="accn_trans_remarks" class="data-entry-label mb-0 pb-0">Internal Remarks</label>
-													<input type="text" name="trans_remarks" class="data-entry-input" value="#trans_remarks#" id="accn_trans_remarks">
+													<input type="text" name="trans_remarks" class="data-entry-input" value="#encodeForHtml(trans_remarks)#" id="accn_trans_remarks">
 												</div>
 											</div>
 											<div class="border bg-light rounded px-2 mb-2 py-3">
@@ -1590,7 +1367,7 @@ limitations under the License.
 													</div>
 													<div class="col-9 px-0">
 														<label for="accn_part_name" class="data-entry-label mb-0">Part Name</label>
-														<input type="text" id="accn_part_name" name="part_name" class="px-0 data-entry-select-input ui-autocomplete-input" value="#part_name#" autocomplete="off">
+														<input type="text" id="accn_part_name" name="part_name" class="px-0 data-entry-select-input ui-autocomplete-input" value="#encodeForHtml(part_name)#" autocomplete="off">
 													</div>
 												</div>
 												<div class="form-row mx-0 px-2 px-sm-3">
@@ -1636,10 +1413,10 @@ limitations under the License.
 													</div>
 												</div>
 												<div class="form-row mx-0 mb-1 px-2 px-sm-3">
-													<input type="hidden" id="accn_collection_object_id" name="collection_object_id" value="#collection_object_id#">
+													<input type="hidden" id="accn_collection_object_id" name="collection_object_id" value="#encodeForHtml(collection_object_id)#">
 													<!--- if we were given part collection object id values, look up the catalog numbers for them and display for the user --->
 													<!--- used in call from specimen details to find loans from parts. --->
-													<cfif isDefined("collection_object_id") AND len(collection_object_id) GT 0>
+													<cfif len(variables.collection_object_id) GT 0>
 														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
 															select distinct guid 
 															from #session.flatTableName# flat 
@@ -1662,7 +1439,7 @@ limitations under the License.
 													<div class="col-12 col-md-7 px-0 pb-0 mt-2">
 														<label for="accn_specimen_guid" class="data-entry-label mb-0 pb-0">Cataloged Item in Accession</label>
 														<input type="text" name="specimen_guid" 
-															class="data-entry-input" value="#specimen_guid#" id="accn_specimen_guid" placeholder="MCZ:Coll:nnnnn"
+															class="data-entry-input" value="#encodeForHtml(specimen_guid)#" id="accn_specimen_guid" placeholder="MCZ:Coll:nnnnn"
 															onchange="$('##collection_object_id').val('');">
 													</div>
 													<div class="col-12 col-md-5 pb-0 mt-2">
@@ -1689,8 +1466,8 @@ limitations under the License.
 												<div class="col-md-12">
 													<label for="a_permit_num" id="a_permit_picklist" class="data-entry-label mb-0 pt-0 mt-0">Document/Permit Number:</label>
 													<div class="input-group">
-														<input type="hidden" name="permit_id" id="a_permit_id" value="#permit_id#">
-														<input type="text" name="permit_num" id="a_permit_num" class="data-entry-addon-input" value="#permit_num#">
+														<input type="hidden" name="permit_id" id="a_permit_id" value="#encodeForHtml(permit_id)#">
+														<input type="text" name="permit_num" id="a_permit_num" class="data-entry-addon-input" value="#encodeForHtml(permit_num)#">
 														<div class="input-group-append"> <span role="button" class="data-entry-addon" tabindex="0" aria-label="pick a permit" onkeypress="handleAPermitPickAction();" onclick="handleAPermitPickAction();" aria-labelledby="a_permit_picklist">Pick</span> </div>
 														<script>
 															function handleAPermitPickAction(event) {
@@ -1714,18 +1491,18 @@ limitations under the License.
 												<div class="form-row px-0 mx-0 mt-1">
 												<div class="col-12 col-md-4 col-xl-4 px-3 pr-md-1 pl-md-3 pl-xl-3 pr-xl-2">
 													<label for="a_issued_by_agent" class="data-entry-label mb-0 pt-0 mt-0">Issued By</label>
-													<input type="text" name="IssuedByAgent" id="a_issued_by_agent" class="data-entry-input" value="#IssuedByAgent#" placeholder="issued by agent name" >
-													<input type="hidden" name="issued_by_id" id="a_issued_by_agent_id" value="#issued_by_id#" >
+													<input type="text" name="IssuedByAgent" id="a_issued_by_agent" class="data-entry-input" value="#encodeForHtml(IssuedByAgent)#" placeholder="issued by agent name" >
+													<input type="hidden" name="issued_by_id" id="a_issued_by_agent_id" value="#encodeForHtml(issued_by_id)#" >
 												</div>
 												<div class="col-12 col-md-4 col-xl-4 px-3 px-md-1 px-xl-2">
 													<label for="a_issued_to_agent" class="data-entry-label mb-0 pt-0 mt-0">Issued To</label>
-													<input type="text" name="IssuedToAgent" id="a_issued_to_agent" class="data-entry-input" value="#IssuedToAgent#" placeholder="issued to agent name" >
-													<input type="hidden" name="issued_to_id" id="a_issued_to_agent_id" value="#issued_to_id#" >
+													<input type="text" name="IssuedToAgent" id="a_issued_to_agent" class="data-entry-input" value="#encodeForHtml(IssuedToAgent)#" placeholder="issued to agent name" >
+													<input type="hidden" name="issued_to_id" id="a_issued_to_agent_id" value="#encodeForHtml(issued_to_id)#" >
 												</div>
 												<div class="col-12 col-md-4 col-xl-4 ml-0 ml-xl-0 px-3 pl-md-1 pr-md-3 pl-xl-2 pr-xl-3">
 													<label for="a_permit_contact_agent" class="data-entry-label mb-0 pt-0 mt-0">Contact Agent</label>
-													<input type="text" name="permit_contact_agent" id="a_permit_contact_agent" class="data-entry-input" value="#permit_contact_agent#" placeholder="contact agent name" >
-													<input type="hidden" name="permit_contact_id" id="a_permit_contact_agent_id" value="#permit_contact_id#" >
+													<input type="text" name="permit_contact_agent" id="a_permit_contact_agent" class="data-entry-input" value="#encodeForHtml(permit_contact_agent)#" placeholder="contact agent name" >
+													<input type="hidden" name="permit_contact_id" id="a_permit_contact_agent_id" value="#encodeForHtml(permit_contact_id)#" >
 												</div>
 												</div>
 											
@@ -1738,19 +1515,19 @@ limitations under the License.
 												</script>
 												<div class="col-md-12 mt-1">
 													<label for="accn_restriction_summary" class="data-entry-label mb-0 pb-0">Restrictions <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="restriction_summary" class="data-entry-input" value="#restriction_summary#" id="accn_restriction_summary">
+													<input type="text" name="restriction_summary" class="data-entry-input" value="#encodeForHtml(restriction_summary)#" id="accn_restriction_summary">
 												</div>
 												<div class="col-12 col-md-6 mt-1">
 													<label for="accn_benefits_summary" class="data-entry-label mb-0 pb-0">Benefits: All <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="benefits_summary" class="data-entry-input" value="#benefits_summary#" id="accn_benefits_summary">
+													<input type="text" name="benefits_summary" class="data-entry-input" value="#encodeForHtml(benefits_summary)#" id="accn_benefits_summary">
 												</div>
 												<div class="col-12 col-md-6 mt-1">
 													<label for="accn_internal_benefits_summary" class="data-entry-label mb-0 pb-0">Benefits: Harvard <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="internal_benefits_summary" class="data-entry-input" value="#internal_benefits_summary#" id="accn_internal_benefits_summary">
+													<input type="text" name="internal_benefits_summary" class="data-entry-input" value="#encodeForHtml(internal_benefits_summary)#" id="accn_internal_benefits_summary">
 												</div>
 												<div class="col-md-12 mt-1">
 													<label for="accn_benefits_provided" class="data-entry-label mb-0 pb-0">Benefits Provided <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="benefits_provided" class="data-entry-input" value="#benefits_provided#" id="accn_benefits_provided">
+													<input type="text" name="benefits_provided" class="data-entry-input" value="#encodeForHtml(benefits_provided)#" id="accn_benefits_provided">
 												</div>
 												<div class="form-row px-1 px-3">
 													<div class="coll-12 col-md-6 mt-1">
@@ -1764,7 +1541,7 @@ limitations under the License.
 																<cfelse>
 																	<cfset selected="">
 																</cfif>
-																<option value="#ctpermit_type_accn.permit_type#" #selected# >#ctpermit_type_accn.permit_type# (#ctpermit_type_accn.ct# accessions)</option>
+																<option value="#encodeForHtml(ctpermit_type_accn.permit_type)#" #selected# >#ctpermit_type_accn.permit_type# (#ctpermit_type_accn.ct# accessions)</option>
 															</cfloop>
 															<cfloop query="ctpermit_type_accn">
 																<cfif ppermit_type eq "!#ctpermit_type_accn.permit_type#" >
@@ -1786,7 +1563,7 @@ limitations under the License.
 																<cfelse>
 																	<cfset selected="">
 																</cfif>
-																<option value="#ctspecific_permit_type_accn.specific_type#" #selected# >#ctspecific_permit_type_accn.specific_type# (#ctspecific_permit_type_accn.permit_type#) [#ctspecific_permit_type_accn.ct# accessions)</option>
+																<option value="#encodeForHtml(ctspecific_permit_type_accn.specific_type)#" #selected# >#ctspecific_permit_type_accn.specific_type# (#ctspecific_permit_type_accn.permit_type#) [#ctspecific_permit_type_accn.ct# accessions)</option>
 															</cfloop>
 															<cfloop query="ctspecific_permit_type_accn">
 																<cfif permit_specific_type eq "!#ctspecific_permit_type_accn.specific_type#">
@@ -1850,12 +1627,9 @@ limitations under the License.
 										});
 									});
 								</script>
-								<cfif not isdefined("deacc_number")>
-									<cfset deacc_number="">
-								</cfif>
 								<form id="deaccnSearchForm" class="mt-2">
 									<input type="hidden" name="method" value="getDeaccessions" class="keeponclear">
-									<input type="hidden" name="project_id" <cfif isdefined('project_id') AND project_id gt 0> value="#project_id#" </cfif>>
+									<input type="hidden" name="project_id" value="#encodeForHtml(project_id)#">
 									<div class="form-row px-1 mb-2 mb-xl-2">
 										<div class="col-12 col-md-4 mt-0">
 											<div class="input-group">
@@ -1869,7 +1643,7 @@ limitations under the License.
 																<cfelse>
 																<cfset selected="">
 															</cfif>
-															<option value="#collection_id#" #selected#>#collection#</option>
+															<option value="#encodeForHtml(collection_id)#" #selected#>#collection#</option>
 														</cfloop>
 													</select>
 												</div>
@@ -1877,7 +1651,7 @@ limitations under the License.
 													<label for="deacc_number" class="data-entry-label mb-0">Number 
 														<a href="javascript:void(0)" tabindex="-1" aria-hidden="true" class="btn-link" onclick="$('##deacc_number').val('='+$('##deacc_number').val());" > (=) <span class="sr-only">prefix with equals sign for exact match search</span></a>
 													</label>
-													<input type="text" name="deacc_number" id="deacc_number" class="data-entry-select-input" value="#deacc_number#" placeholder="Dyyyy-n-Col">
+													<input type="text" name="deacc_number" id="deacc_number" class="data-entry-select-input" value="#encodeForHtml(deacc_number)#" placeholder="Dyyyy-n-Col">
 												</div>
 											</div>
 										</div>
@@ -1892,7 +1666,7 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctDeaccType.deacc_type#" #selected#>#ctDeaccType.deacc_type#</option>
+													<option value="#encodeForHtml(ctDeaccType.deacc_type)#" #selected#>#ctDeaccType.deacc_type#</option>
 												</cfloop>
 												<cfloop query="ctDeaccType">
 													<cfif pdeacc_type eq '!' & ctDeaccType.deacc_type>
@@ -1915,7 +1689,7 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctDeaccStatus.deacc_status#" #selected#>#ctDeaccStatus.deacc_status#</option>
+													<option value="#encodeForHtml(ctDeaccStatus.deacc_status)#" #selected#>#ctDeaccStatus.deacc_status#</option>
 												</cfloop>
 												<cfif ctDeaccStatus.recordcount GT 2>
 													<cfloop query="ctDeaccStatus">
@@ -1968,11 +1742,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_1" id="deacc_agent_1" class="data-entry-select-input col-md-6" value="#agent_1#" placeholder="agent name" >
-												<input type="hidden" name="agent_1_id" id="deacc_agent_1_id" value="#agent_1_id#" >
+												<input type="text" name="agent_1" id="deacc_agent_1" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_1)#" placeholder="agent name" >
+												<input type="hidden" name="agent_1_id" id="deacc_agent_1_id" value="#encodeForHtml(agent_1_id)#" >
 											</div>
 										</div>
 										<div class="col-12 col-md-4">
@@ -1985,11 +1759,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_2" id="deacc_agent_2" class="data-entry-select-input col-md-6" value="#agent_2#" placeholder="agent name">
-												<input type="hidden" name="agent_2_id" id="deacc_agent_2_id" value="#agent_2_id#" >
+												<input type="text" name="agent_2" id="deacc_agent_2" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_2)#" placeholder="agent name">
+												<input type="hidden" name="agent_2_id" id="deacc_agent_2_id" value="#encodeForHtml(agent_2_id)#" >
 											</div>
 										</div>
 										<div class="col-12 col-md-4">
@@ -2002,11 +1776,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_3" id="deacc_agent_3" class="data-entry-select-input col-md-6" value="#agent_3#" placeholder="agent name">
-												<input type="hidden" name="agent_3_id" id="deacc_agent_3_id" value="#agent_3_id#" >
+												<input type="text" name="agent_3" id="deacc_agent_3" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_3)#" placeholder="agent name">
+												<input type="hidden" name="agent_3_id" id="deacc_agent_3_id" value="#encodeForHtml(agent_3_id)#" >
 											</div>
 										</div>
 										<script>
@@ -2022,28 +1796,28 @@ limitations under the License.
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="deacc_trans_date">Deaccession Date</label>
-												<input name="trans_date" id="deacc_trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#trans_date#" aria-label="start of range for date deaccessioned">
+												<input name="trans_date" id="deacc_trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(trans_date)#" aria-label="start of range for date deaccessioned">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="deacc_to_trans_date">end of search range for date deaccessioned</label>		
-												<input type="text" name="to_trans_date" id="deacc_to_trans_date" value="#to_trans_date#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_trans_date" id="deacc_to_trans_date" value="#encodeForHtml(to_trans_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 										<div class="col-12 col-md-4 mb-2">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="date_entered">Entered Date</label>
-												<input name="date_entered" id="date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#date_entered#" aria-label="start of range for date entered">
+												<input name="date_entered" id="date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(date_entered)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="to_date_entered">end of search range for date entered</label>		
-												<input type="text" name="to_date_entered" id="to_date_entered" value="#to_date_entered#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
+												<input type="text" name="to_date_entered" id="to_date_entered" value="#encodeForHtml(to_date_entered)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
 											</div>
 										</div>
 										<div class="col-md-2">
 											<label class="data-entry-label mb-0" for="deacc_method">Method of Transfer</label>
-											<input type="text" name="deacc_method" class="data-entry-input" value="#deacc_method#" id="deacc_method">
+											<input type="text" name="deacc_method" class="data-entry-input" value="#encodeForHtml(deacc_method)#" id="deacc_method">
 										</div>
 										<div class="col-md-2">
 											<label class="data-entry-label mb-0" for="value">Value</label>
-											<input type="text" name="value" class="data-entry-input" value="#value#" id="value">
+											<input type="text" name="value" class="data-entry-input" value="#encodeForHtml(value)#" id="value">
 										</div>
 									</div>
 									<div class="form-row px-1 mt-2">
@@ -2051,15 +1825,15 @@ limitations under the License.
 											<div class="border bg-light rounded pt-2 pb-3 mb-2 px-3 px-md-4">
 												<div class="col-md-12 px-0 mt-1">
 													<label for="d_nature_of_material" class="data-entry-label mb-0 pb-0">Nature of Material</label>
-													<input type="text" name="nature_of_material" class="data-entry-input" value="#nature_of_material#" id="d_nature_of_material">
+													<input type="text" name="nature_of_material" class="data-entry-input" value="#encodeForHtml(nature_of_material)#" id="d_nature_of_material">
 												</div>
 												<div class="col-md-12 px-0 mt-1">
 													<label for="deacc_reason" class="data-entry-label mb-0 pb-0">Reason for Deaccession</label>
-													<input type="text" name="deacc_reason" class="data-entry-input" value="#deacc_reason#" id="deacc_reason">
+													<input type="text" name="deacc_reason" class="data-entry-input" value="#encodeForHtml(deacc_reason)#" id="deacc_reason">
 												</div>
 												<div class="col-md-12 px-0 mt-1">
 													<label for="deacc_trans_remarks" class="data-entry-label mb-0 pb-0">Internal Remarks</label>
-													<input type="text" name="trans_remarks" class="data-entry-input" value="#trans_remarks#" id="deacc_trans_remarks">
+													<input type="text" name="trans_remarks" class="data-entry-input" value="#encodeForHtml(trans_remarks)#" id="deacc_trans_remarks">
 												</div>
 											</div>
 											<div class="border bg-light rounded px-2 mb-2 mb-md-0 py-3 py-lg-2">
@@ -2080,7 +1854,7 @@ limitations under the License.
 													</div>
 													<div class="col-9 px-0">
 														<label for="deacc_part_name" class="data-entry-label mb-0">Part Name</label>
-														<input type="text" id="deacc_part_name" name="part_name" class="px-0 data-entry-select-input ui-autocomplete-input" value="#part_name#" autocomplete="off">
+														<input type="text" id="deacc_part_name" name="part_name" class="px-0 data-entry-select-input ui-autocomplete-input" value="#encodeForHtml(part_name)#" autocomplete="off">
 													</div>
 												</div>
 												<div class="form-row mx-0 px-2 px-sm-3">
@@ -2126,10 +1900,10 @@ limitations under the License.
 													</div>
 												</div>
 												<div class="form-row mx-0 mb-1 px-2 px-sm-3">
-													<input type="hidden" id="deacc_collection_object_id" name="collection_object_id" value="#collection_object_id#">
+													<input type="hidden" id="deacc_collection_object_id" name="collection_object_id" value="#encodeForHtml(collection_object_id)#">
 													<!--- if we were given part collection object id values, look up the catalog numbers for them and display for the user --->
 													<!--- used in call from specimen details to find loans from parts. --->
-													<cfif isDefined("collection_object_id") AND len(collection_object_id) GT 0>
+													<cfif len(variables.collection_object_id) GT 0>
 														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
 															select distinct guid 
 															from #session.flatTableName# flat 
@@ -2153,7 +1927,7 @@ limitations under the License.
 													<div class="col-md-12 px-0 pb-1 mt-1">
 														<label for="deacc_specimen_guid" class="data-entry-label mb-0 pb-0">Cataloged Item in Deaccession</label>
 														<input type="text" name="specimen_guid" 
-															class="data-entry-input" value="#specimen_guid#" id="deacc_specimen_guid" placeholder="MCZ:Coll:nnnnn"
+															class="data-entry-input" value="#encodeForHtml(specimen_guid)#" id="deacc_specimen_guid" placeholder="MCZ:Coll:nnnnn"
 															onchange="$('##collection_object_id').val('');">
 													</div>
 													<script>
@@ -2168,8 +1942,8 @@ limitations under the License.
 												<div class="col-md-12">
 													<label for="de_permit_num" id="de_permit_picklist" class="data-entry-label mb-0 pt-0 mt-0">Document/Permit Number:</label>
 													<div class="input-group">
-														<input type="hidden" name="permit_id" id="de_permit_id" value="#permit_id#">
-														<input type="text" name="permit_num" id="de_permit_num" class="data-entry-addon-input" value="#permit_num#">
+														<input type="hidden" name="permit_id" id="de_permit_id" value="#encodeForHtml(permit_id)#">
+														<input type="text" name="permit_num" id="de_permit_num" class="data-entry-addon-input" value="#encodeForHtml(permit_num)#">
 														<div class="input-group-append"> <span role="button" class="data-entry-addon" aria-label="pick a permit" tabindex="0" onkeypress="handleDePermitPickAction();" onclick="handleDePermitPickAction();" aria-labelledby="de_permit_picklist">Pick</span> </div>
 														<script>
 															function handleDePermitPickAction(event) {
@@ -2193,18 +1967,18 @@ limitations under the License.
 												<div class="form-row px-1 mx-0 mt-1">
 												<div class="col-12 col-md-4 col-xl-4 px-3 pl-md-3 pr-md-2">
 													<label for="de_issued_by_agent" class="data-entry-label mb-0 pt-0 mt-0">Issued By</label>
-													<input type="text" name="IssuedByAgent" id="de_issued_by_agent" class="data-entry-input" value="#IssuedByAgent#" placeholder="issued by agent name" >
-													<input type="hidden" name="issued_by_id" id="de_issued_by_agent_id" value="#issued_by_id#" >
+													<input type="text" name="IssuedByAgent" id="de_issued_by_agent" class="data-entry-input" value="#encodeForHtml(IssuedByAgent)#" placeholder="issued by agent name" >
+													<input type="hidden" name="issued_by_id" id="de_issued_by_agent_id" value="#encodeForHtml(issued_by_id)#" >
 												</div>
 												<div class="col-12 col-md-4 col-xl-4 px-3 px-md-1 px-xl-2">
 													<label for="de_issued_to_agent" class="data-entry-label mb-0 pt-0 mt-0">Issued To</label>
-													<input type="text" name="IssuedToAgent" id="de_issued_to_agent" class="data-entry-input" value="#IssuedToAgent#" placeholder="issued to agent name" >
-													<input type="hidden" name="issued_to_id" id="de_issued_to_agent_id" value="#issued_to_id#" >
+													<input type="text" name="IssuedToAgent" id="de_issued_to_agent" class="data-entry-input" value="#encodeForHtml(IssuedToAgent)#" placeholder="issued to agent name" >
+													<input type="hidden" name="issued_to_id" id="de_issued_to_agent_id" value="#encodeForHtml(issued_to_id)#" >
 												</div>
 												<div class="col-12 col-md-4 col-xl-4 ml-0 ml-xl-0 px-3 pl-xl-2 pr-xl-3">
 													<label for="de_permit_contact_agent" class="data-entry-label mb-0 pt-0 mt-0">Contact Agent</label>
-													<input type="text" name="permit_contact_agent" id="de_permit_contact_agent" class="data-entry-input" value="#permit_contact_agent#" placeholder="contact agent name" >
-													<input type="hidden" name="permit_contact_id" id="de_permit_contact_agent_id" value="#permit_contact_id#" >
+													<input type="text" name="permit_contact_agent" id="de_permit_contact_agent" class="data-entry-input" value="#encodeForHtml(permit_contact_agent)#" placeholder="contact agent name" >
+													<input type="hidden" name="permit_contact_id" id="de_permit_contact_agent_id" value="#encodeForHtml(permit_contact_id)#" >
 												</div>
 												</div>
 											
@@ -2217,19 +1991,19 @@ limitations under the License.
 												</script>
 												<div class="col-md-12 mt-1">
 													<label for="deacc_restriction_summary" class="data-entry-label mb-0 pb-0">Restrictions <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="restriction_summary" class="data-entry-input" value="#restriction_summary#" id="deacc_restriction_summary">
+													<input type="text" name="restriction_summary" class="data-entry-input" value="#encodeForHtml(restriction_summary)#" id="deacc_restriction_summary">
 												</div>
 												<div class="col-12 col-md-6 mt-1">
 													<label for="deacc_benefits_summary" class="data-entry-label mb-0 pb-0">Benefits: All <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="benefits_summary" class="data-entry-input" value="#benefits_summary#" id="deacc_benefits_summary">
+													<input type="text" name="benefits_summary" class="data-entry-input" value="#encodeForHtml(benefits_summary)#" id="deacc_benefits_summary">
 												</div>
 												<div class="col-12 col-md-6 mt-1">
 													<label for="deacc_internal_benefits_summary" class="data-entry-label mb-0 pb-0">Benefits: Harvard <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="internal_benefits_summary" class="data-entry-input" value="#internal_benefits_summary#" id="deacc_internal_benefits_summary">
+													<input type="text" name="internal_benefits_summary" class="data-entry-input" value="#encodeForHtml(internal_benefits_summary)#" id="deacc_internal_benefits_summary">
 												</div>
 												<div class="col-md-12 mt-1">
 													<label for="deacc_benefits_provided" class="data-entry-label mb-0 pb-0">Benefits Provided <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="benefits_provided" class="data-entry-input" value="#benefits_provided#" id="deacc_benefits_provided">
+													<input type="text" name="benefits_provided" class="data-entry-input" value="#encodeForHtml(benefits_provided)#" id="deacc_benefits_provided">
 												</div>
 												<div class="form-row px-3 mt-1">
 													<div class="coll-12 col-md-6">
@@ -2243,7 +2017,7 @@ limitations under the License.
 																<cfelse>
 																	<cfset selected="">
 																</cfif>
-																<option value="#ctpermit_type_deaccn.permit_type#" #selected# >#ctpermit_type_deaccn.permit_type# (#ctpermit_type_deaccn.ct# deaccessions)</option>
+																<option value="#encodeForHtml(ctpermit_type_deaccn.permit_type)#" #selected# >#ctpermit_type_deaccn.permit_type# (#ctpermit_type_deaccn.ct# deaccessions)</option>
 															</cfloop>
 														</select>
 													</div>
@@ -2257,7 +2031,7 @@ limitations under the License.
 																<cfelse>
 																	<cfset selected="">
 																</cfif>
-																<option value="#ctspecific_permit_type_deaccn.specific_type#" #selected# >#ctspecific_permit_type_deaccn.specific_type# (#ctspecific_permit_type_deaccn.permit_type#) [#ctspecific_permit_type_deaccn.ct# deaccessions)</option>
+																<option value="#encodeForHtml(ctspecific_permit_type_deaccn.specific_type)#" #selected# >#ctspecific_permit_type_deaccn.specific_type# (#ctspecific_permit_type_deaccn.permit_type#) [#ctspecific_permit_type_deaccn.ct# deaccessions)</option>
 															</cfloop>
 														</select>
 													</div>
@@ -2292,12 +2066,9 @@ limitations under the License.
 									group by cttrans_agent_role.trans_agent_role
 									order by cttrans_agent_role.trans_agent_role
 								</cfquery>
-								<cfif not isdefined("borrow_number")>
-									<cfset borrow_number="">
-								</cfif>
 								<form id="borrowSearchForm" class="mt-2">
 									<input type="hidden" name="method" value="getBorrows" class="keeponclear">
-									<input type="hidden" name="project_id" <cfif isdefined('project_id') AND project_id gt 0> value="#project_id#" </cfif>>
+									<input type="hidden" name="project_id" value="#encodeForHtml(project_id)#">
 									<div class="form-row px-1 mb-2 mb-xl-2">
 										<div class="col-12 col-md-4 mt-0">
 											<div class="input-group">
@@ -2311,13 +2082,13 @@ limitations under the License.
 																<cfelse>
 																<cfset selected="">
 															</cfif>
-															<option value="#collection_id#" #selected#>#collection#</option>
+															<option value="#encodeForHtml(collection_id)#" #selected#>#collection#</option>
 														</cfloop>
 													</select>
 												</div>
 												<div class="col-6 px-0">
 													<label for="borrow_number" class="data-entry-label mb-0"><span class="d-none d-xl-inline">MCZ</span> Borrow Number</label>
-													<input type="text" name="borrow_number" id="borrow_number" class="data-entry-select-input" value="#borrow_number#" placeholder="Byyyy-n-Coll">
+													<input type="text" name="borrow_number" id="borrow_number" class="data-entry-select-input" value="#encodeForHtml(borrow_number)#" placeholder="Byyyy-n-Coll">
 												</div>
 											</div>
 										</div>
@@ -2326,7 +2097,7 @@ limitations under the License.
 												Lender's Loan Number
 												<a href="javascript:void(0)" tabindex="-1" aria-hidden="true" class="btn-link" onclick="$('##lenders_trans_num_cde').val('='+$('##lenders_trans_num_cde').val());" > (=) <span class="sr-only">prefix with equals sign for exact match search</span></a><!--- ' --->
 											</label>
-											<input type="text" name="lenders_trans_num_cde" class="data-entry-input" value="#lenders_trans_num_cde#" id="lenders_trans_num_cde">
+											<input type="text" name="lenders_trans_num_cde" class="data-entry-input" value="#encodeForHtml(lenders_trans_num_cde)#" id="lenders_trans_num_cde">
 										</div>
 										<div class="col-12 col-md-2">
 											<cfset pborrow_status = borrow_status>
@@ -2339,7 +2110,7 @@ limitations under the License.
 													<cfelse>
 														<cfset selected="">
 													</cfif>
-													<option value="#ctBorrowStatus.borrow_status#" #selected#>#ctBorrowStatus.borrow_status#</option>
+													<option value="#encodeForHtml(ctBorrowStatus.borrow_status)#" #selected#>#ctBorrowStatus.borrow_status#</option>
 												</cfloop>
 												<cfif ctBorrowStatus.recordcount GT 2>
 													<cfloop query="ctBorrowStatus">
@@ -2392,11 +2163,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_1" id="borrow_agent_1" class="data-entry-select-input col-md-6" value="#agent_1#" placeholder="agent name" >
-												<input type="hidden" name="agent_1_id" id="borrow_agent_1_id" value="#agent_1_id#" >
+												<input type="text" name="agent_1" id="borrow_agent_1" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_1)#" placeholder="agent name" >
+												<input type="hidden" name="agent_1_id" id="borrow_agent_1_id" value="#encodeForHtml(agent_1_id)#" >
 											</div>
 										</div>
 										<div class="col-12 col-md-4">
@@ -2409,11 +2180,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_2" id="borrow_agent_2" class="data-entry-select-input col-md-6" value="#agent_2#" placeholder="agent name">
-												<input type="hidden" name="agent_2_id" id="borrow_agent_2_id" value="#agent_2_id#" >
+												<input type="text" name="agent_2" id="borrow_agent_2" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_2)#" placeholder="agent name">
+												<input type="hidden" name="agent_2_id" id="borrow_agent_2_id" value="#encodeForHtml(agent_2_id)#" >
 											</div>
 										</div>
 										<div class="col-12 col-md-4">
@@ -2426,11 +2197,11 @@ limitations under the License.
 															<cfelse>
 															<cfset selected="">
 														</cfif>
-														<option value="#trans_agent_role#" #selected#>#trans_agent_role# (#cnt#):</option>
+														<option value="#encodeForHtml(trans_agent_role)#" #selected#>#trans_agent_role# (#cnt#):</option>
 													</cfloop>
 												</select>
-												<input type="text" name="agent_3" id="borrow_agent_3" class="data-entry-select-input col-md-6" value="#agent_3#" placeholder="agent name">
-												<input type="hidden" name="agent_3_id" id="borrow_agent_3_id" value="#agent_3_id#" >
+												<input type="text" name="agent_3" id="borrow_agent_3" class="data-entry-select-input col-md-6" value="#encodeForHtml(agent_3)#" placeholder="agent name">
+												<input type="hidden" name="agent_3_id" id="borrow_agent_3_id" value="#encodeForHtml(agent_3_id)#" >
 											</div>
 										</div>
 										<script>
@@ -2447,28 +2218,28 @@ limitations under the License.
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 pt-1 px-0 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="borrow_rec_date">Received Date</label>
-												<input name="rec_date" id="borrow_rec_date" type="text" placeholder="start yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-5" value="#rec_date#" aria-label="start of range for date received">
+												<input name="rec_date" id="borrow_rec_date" type="text" placeholder="start yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-5" value="#encodeForHtml(rec_date)#" aria-label="start of range for date received">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="borrow_to_rec_date">end of range for date received</label>
-												<input type="text" name="to_rec_date" id="borrow_to_rec_date" value="#to_rec_date#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4">
+												<input type="text" name="to_rec_date" id="borrow_to_rec_date" value="#encodeForHtml(to_rec_date)#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4">
 											</div>
 										</div>
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="borrow_due_date">Due Date</label>
-												<input name="due_date" id="borrow_due_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#due_date#" aria-label="start of range for date entered">
+												<input name="due_date" id="borrow_due_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(due_date)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="borrow_to_due_date">end of search range for date entered</label>		
-												<input type="text" name="to_due_date" id="borrow_to_due_date" value="#to_due_date#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_due_date" id="borrow_to_due_date" value="#encodeForHtml(to_due_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="lenders_loan_date">Lender's Loan Date</label>
-												<input name="lenders_loan_date" id="lenders_loan_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#loan_date#" aria-label="start of range for date entered">
+												<input name="lenders_loan_date" id="lenders_loan_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(loan_date)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="lenders_to_loan_date">end of search range for date entered</label>		
-												<input type="text" name="to_loan_date" id="lenders_to_loan_date" value="#to_loan_date#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_loan_date" id="lenders_to_loan_date" value="#encodeForHtml(to_loan_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 									</div>
@@ -2477,28 +2248,28 @@ limitations under the License.
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="borrow_trans_date">Borrow Date</label>
-												<input name="trans_date" id="borrow_trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#trans_date#" aria-label="start of range for date entered">
+												<input name="trans_date" id="borrow_trans_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(trans_date)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="borrow_to_trans_date">end of search range for borrow date</label>		
-												<input type="text" name="to_trans_date" id="borrow_to_trans_date" value="#to_trans_date#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_trans_date" id="borrow_to_trans_date" value="#encodeForHtml(to_trans_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="borrow_date_entered">Entered Date</label>
-												<input name="date_entered" id="borrow_date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#date_entered#" aria-label="start of range for date entered">
+												<input name="date_entered" id="borrow_date_entered" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(date_entered)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="borrow_to_date_entered">end of search range for date entered</label>		
-												<input type="text" name="to_date_entered" id="borrow_to_date_entered" value="#to_date_entered#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_date_entered" id="borrow_to_date_entered" value="#encodeForHtml(to_date_entered)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="borrow_return_acknowledged_date">Return Acknowledged Date</label>
-												<input name="return_acknowledged_date" id="borrow_return_acknowledged_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#return_acknowledged_date#" aria-label="start of range for date return acknowleged">
+												<input name="return_acknowledged_date" id="borrow_return_acknowledged_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(return_acknowledged_date)#" aria-label="start of range for date return acknowleged">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="borrow_to_return_acknowledged_date">end of search range for date entered</label>		
-												<input type="text" name="to_return_acknowledged_date" id="borrow_to_return_acknowledged_date" value="#to_return_acknowledged_date#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_return_acknowledged_date" id="borrow_to_return_acknowledged_date" value="#encodeForHtml(to_return_acknowledged_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 									</div>
@@ -2508,11 +2279,11 @@ limitations under the License.
 											<div class="form-row border bg-light rounded pt-2 pb-3 mb-2 px-3 px-md-4">
 												<div class="col-12 col-md-6 px-0">
 													<label class="data-entry-label mb-0 pb-0" for="no_of_specimens">Total No. of Specimens</label>
-													<input type="text" name="no_of_specimens" class="data-entry-input" value="#no_of_specimens#" id="no_of_specimens" placeholder="&gt;100">
+													<input type="text" name="no_of_specimens" class="data-entry-input" value="#encodeForHtml(no_of_specimens)#" id="no_of_specimens" placeholder="&gt;100">
 												</div>
 												<div class="col-12 col-md-6 px-0 pl-md-1">
 													<label for="borrow_trans_remarks" class="data-entry-label mb-0 pb-0">Lender Acknowledged Return</label>
-													<select name="lenders_invoice_returned" class="data-entry-select" value="#lenders_invoice_returned#" id="lenders_invoice_returned">
+													<select name="lenders_invoice_returned" class="data-entry-select" value="#encodeForHtml(lenders_invoice_returned)#" id="lenders_invoice_returned">
 														<cfif len(lenders_invoice_returned) EQ 0 >
 															<cfset bsel ="selected">
 															<cfset ysel ="">
@@ -2533,35 +2304,35 @@ limitations under the License.
 												</div>
 												<div class="col-12 col-md-6 px-0">
 													<label for="bo_nature_of_material" class="data-entry-label mb-0 pb-0">Nature of Material</label>
-													<input type="text" name="nature_of_material" class="data-entry-input" value="#nature_of_material#" id="bo_nature_of_material">
+													<input type="text" name="nature_of_material" class="data-entry-input" value="#encodeForHtml(nature_of_material)#" id="bo_nature_of_material">
 												</div>
 												<div class="col-12 col-md-6 px-0 pl-md-1">
 													<label for="lenders_instructions" class="data-entry-label mb-0 pb-0">Lender's Instructions</label>
-													<input type="text" name="lenders_instructions" class="data-entry-input" value="#lenders_instructions#" id="lenders_instructions">
+													<input type="text" name="lenders_instructions" class="data-entry-input" value="#encodeForHtml(lenders_instructions)#" id="lenders_instructions">
 												</div>
 												<div class="col-12 col-md-6 px-0">
 													<label for="borrow_description" class="data-entry-label mb-0 pb-0">Borrow Description</label>
-													<input type="text" name="borrow_description" class="data-entry-input" value="#borrow_description#" id="borrow_description">
+													<input type="text" name="borrow_description" class="data-entry-input" value="#encodeForHtml(borrow_description)#" id="borrow_description">
 												</div>
 												<div class="col-12 col-md-6 px-0 pl-md-1">
 													<label for="borrow_trans_remarks" class="data-entry-label mb-0 pb-0">Internal Remarks</label>
-													<input type="text" name="trans_remarks" class="data-entry-input" value="#trans_remarks#" id="borrow_trans_remarks">
+													<input type="text" name="trans_remarks" class="data-entry-input" value="#encodeForHtml(trans_remarks)#" id="borrow_trans_remarks">
 												</div>
 												<div class="col-md-12 px-0">
 													<label class="data-entry-label" for="borrow_catalog_number">Catalog Number</label>
-													<input type="text" name="borrow_catalog_number" class="data-entry-input" value="#borrow_catalog_number#" id="borrow_catalog_number">
+													<input type="text" name="borrow_catalog_number" class="data-entry-input" value="#encodeForHtml(borrow_catalog_number)#" id="borrow_catalog_number">
 												</div>
 												<div class="col-md-12 px-0">
 													<label class="data-entry-label" for="borrow_sci_name">Scientific Name</label>
-													<input type="text" name="borrow_sci_name" class="data-entry-input" value="#borrow_sci_name#" id="borrow_sci_name" >
+													<input type="text" name="borrow_sci_name" class="data-entry-input" value="#encodeForHtml(borrow_sci_name)#" id="borrow_sci_name" >
 												</div>
 												<div class="col-md-12 px-0">
 													<label class="data-entry-label" for="borrow_spec_prep">Specimen Preparation</label>
-													<input type="text" name="borrow_spec_prep" class="data-entry-input" value="#borrow_spec_prep#" id="borrowspec_prep">
+													<input type="text" name="borrow_spec_prep" class="data-entry-input" value="#encodeForHtml(borrow_spec_prep)#" id="borrowspec_prep">
 												</div>
 												<div class="col-md-12 px-0">
 													<label class="data-entry-label" for="borrow_type_status">Type Status <span class="small">(NOT NULL)</span></label>
-													<input type="text" name="borrow_type_status" class="data-entry-input" value="#borrow_type_status#" id="borrow_type_status" >
+													<input type="text" name="borrow_type_status" class="data-entry-input" value="#encodeForHtml(borrow_type_status)#" id="borrow_type_status" >
 												</div>
 											</div>
 										</div>
@@ -2572,8 +2343,8 @@ limitations under the License.
 												<div class="col-md-12">
 													<label for="bo_permit_num" id="bo_permit_picklist" class="data-entry-label mb-0 pt-0 mt-0">Document/Permit Number:</label>
 													<div class="input-group">
-														<input type="hidden" name="permit_id" id="bo_permit_id" value="#permit_id#">
-														<input type="text" name="permit_num" id="bo_permit_num" class="data-entry-addon-input" value="#permit_num#">
+														<input type="hidden" name="permit_id" id="bo_permit_id" value="#encodeForHtml(permit_id)#">
+														<input type="text" name="permit_num" id="bo_permit_num" class="data-entry-addon-input" value="#encodeForHtml(permit_num)#">
 														<div class="input-group-append"> <span role="button" class="data-entry-addon" tabindex="0" aria-label="pick a permit" onkeypress="handleBorrowPermitPickAction();" onclick="handleBorrowPermitPickAction();" aria-labelledby="bo_permit_picklist">Pick</span> </div>
 														<script>
 															function handleBorrowPermitPickAction(event) {
@@ -2597,18 +2368,18 @@ limitations under the License.
 												<div class="form-row mx-0 mt-1">
 												<div class="col-12 col-md-6 col-xl-4 px-3 pl-md-3 pr-md-2">
 													<label for="bo_issued_by_agent" class="data-entry-label mb-0 pt-0 mt-0">Issued By</label>
-													<input type="text" name="IssuedByAgent" id="bo_issued_by_agent" class="data-entry-input" value="#IssuedByAgent#" placeholder="issued by agent name" >
-													<input type="hidden" name="issued_by_id" id="bo_issued_by_agent_id" value="#issued_by_id#" >
+													<input type="text" name="IssuedByAgent" id="bo_issued_by_agent" class="data-entry-input" value="#encodeForHtml(IssuedByAgent)#" placeholder="issued by agent name" >
+													<input type="hidden" name="issued_by_id" id="bo_issued_by_agent_id" value="#encodeForHtml(issued_by_id)#" >
 												</div>
 												<div class="col-12 col-md-6 col-xl-4 px-3 pr-md-3">
 													<label for="bo_issued_to_agent" class="data-entry-label mb-0 pt-0 mt-0">Issued To</label>
-													<input type="text" name="IssuedToAgent" id="bo_issued_to_agent" class="data-entry-input" value="#IssuedToAgent#" placeholder="issued to agent name" >
-													<input type="hidden" name="issued_to_id" id="bo_issued_to_agent_id" value="#issued_to_id#" >
+													<input type="text" name="IssuedToAgent" id="bo_issued_to_agent" class="data-entry-input" value="#encodeForHtml(IssuedToAgent)#" placeholder="issued to agent name" >
+													<input type="hidden" name="issued_to_id" id="bo_issued_to_agent_id" value="#encodeForHtml(issued_to_id)#" >
 												</div>
 												<div class="col-12 col-md-8 col-xl-4 ml-0 ml-xl-0 px-3 pl-xl-2 pr-xl-3">
 													<label for="bo_permit_contact_agent" class="data-entry-label mb-0 pt-0 mt-0">Contact Agent</label>
-													<input type="text" name="permit_contact_agent" id="bo_permit_contact_agent" class="data-entry-input" value="#permit_contact_agent#" placeholder="contact agent name" >
-													<input type="hidden" name="permit_contact_id" id="bo_permit_contact_agent_id" value="#permit_contact_id#" >
+													<input type="text" name="permit_contact_agent" id="bo_permit_contact_agent" class="data-entry-input" value="#encodeForHtml(permit_contact_agent)#" placeholder="contact agent name" >
+													<input type="hidden" name="permit_contact_id" id="bo_permit_contact_agent_id" value="#encodeForHtml(permit_contact_id)#" >
 												</div>
 												</div>
 											
@@ -2621,19 +2392,19 @@ limitations under the License.
 												</script>
 												<div class="col-md-12 mt-1">
 													<label for="borrow_restriction_summary" class="data-entry-label mb-0 pb-0">Restrictions <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="restriction_summary" class="data-entry-input" value="#restriction_summary#" id="borrow_restriction_summary">
+													<input type="text" name="restriction_summary" class="data-entry-input" value="#encodeForHtml(restriction_summary)#" id="borrow_restriction_summary">
 												</div>
 												<div class="col-12 col-md-6 mt-1">
 													<label for="borrow_benefits_summary" class="data-entry-label mb-0 pb-0">Benefits: All <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="benefits_summary" class="data-entry-input" value="#benefits_summary#" id="borrow_benefits_summary">
+													<input type="text" name="benefits_summary" class="data-entry-input" value="#encodeForHtml(benefits_summary)#" id="borrow_benefits_summary">
 												</div>
 												<div class="col-12 col-md-6 mt-1">
 													<label for="borrow_internal_benefits_summary" class="data-entry-label mb-0 pb-0">Benefits: Harvard <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="internal_benefits_summary" class="data-entry-input" value="#internal_benefits_summary#" id="borrow_internal_benefits_summary">
+													<input type="text" name="internal_benefits_summary" class="data-entry-input" value="#encodeForHtml(internal_benefits_summary)#" id="borrow_internal_benefits_summary">
 												</div>
 												<div class="col-md-12 mt-1">
 													<label for="borrow_benefits_provided" class="data-entry-label mb-0 pb-0">Benefits Provided <span class="small">(accepts substring, NULL, NOT NULL)</span></label>
-													<input type="text" name="benefits_provided" class="data-entry-input" value="#benefits_provided#" id="borrow_benefits_provided">
+													<input type="text" name="benefits_provided" class="data-entry-input" value="#encodeForHtml(benefits_provided)#" id="borrow_benefits_provided">
 												</div>
 												<div class="form-row px-3 mt-1">
 													<div class="coll-12 col-md-6">
@@ -2647,7 +2418,7 @@ limitations under the License.
 																<cfelse>
 																	<cfset selected="">
 																</cfif>
-																<option value="#ctpermit_type_borrow.permit_type#" #selected# >#ctpermit_type_borrow.permit_type# (#ctpermit_type_borrow.ct# borrows)</option>
+																<option value="#encodeForHtml(ctpermit_type_borrow.permit_type)#" #selected# >#ctpermit_type_borrow.permit_type# (#ctpermit_type_borrow.ct# borrows)</option>
 															</cfloop>
 														</select>
 													</div>
@@ -2661,7 +2432,7 @@ limitations under the License.
 																<cfelse>
 																	<cfset selected="">
 																</cfif>
-																<option value="#ctspecific_permit_type_borrow.specific_type#" #selected# >#ctspecific_permit_type_borrow.specific_type# (#ctspecific_permit_type_borrow.permit_type#) [#ctspecific_permit_type_borrow.ct# borrows)</option>
+																<option value="#encodeForHtml(ctspecific_permit_type_borrow.specific_type)#" #selected# >#ctspecific_permit_type_borrow.specific_type# (#ctspecific_permit_type_borrow.permit_type#) [#ctspecific_permit_type_borrow.ct# borrows)</option>
 															</cfloop>
 														</select>
 													</div>
@@ -4017,7 +3788,7 @@ $(document).ready(function() {
 	});
 
 	// If requested in uri, execute search immediately.
-	<cfif isdefined("execute")>
+	<cfif len(variables.execute) GT 0>
 		<cfswitch expression="#execute#">
 			<cfcase value="accn">
 				$('##accnSearchForm').submit();
@@ -4072,7 +3843,7 @@ function gridLoaded(gridId, searchType) {
 	if (searchType == "accn") { targetAction = "findAccessions"; }
 	if (searchType == "deacc") { targetAction = "findDeaccessions"; }
 	if (searchType == "borrow") { targetAction = "findBorrows"; }
-	<cfif isDefined("execute")>
+	<cfif len(variables.execute) GT 0>
 		// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 		setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 	</cfif>
