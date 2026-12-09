@@ -48,102 +48,20 @@ limitations under the License.
 	FROM cttrans_agent_role
 </cfquery>
 
+<cfset REQUEST_PARAMETERS = "agent_id,agent_type,anyName,author_collection,birth_date,collected_date,collector_collection,death_date,execute,first_name,last_name,middle_name,permit_agent_role,prefix,specificagent,suffix,to_birth_date,to_collected_date,to_death_date,trans_agent_collection,trans_agent_role">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+<cfset in_agent_type = variables.agent_type>
+<!--- transaction and permit roles of agents are only searchable by users who can see transactions --->
+<cfif NOT (isdefined("session.roles") AND listfindnocase(session.roles,"manage_transactions"))>
+	<cfset variables.trans_agent_collection = "">
+	<cfset variables.trans_agent_role = "">
+	<cfset variables.permit_agent_role = "">
+</cfif>
+
 <div id="overlaycontainer" style="position: relative;"> 
-	<!--- ensure fields have empty values present if not defined. --->
-	<cfif not isdefined("prefix")> 
-		<cfset prefix="">
-	</cfif>
-	<cfif not isdefined("suffix")> 
-		<cfset suffix="">
-	</cfif>
-	<cfif not isdefined("anyName")> 
-		<cfset anyName="">
-	</cfif>
-	<cfif not isdefined("agent_remarks")> 
-		<cfset agent_remarks="">
-	</cfif>
-	<cfif not isdefined("biography")> 
-		<cfset biography="">
-	</cfif>
-	<cfif not isdefined("remarks_biography")> 
-		<cfset remarks_biography="">
-	</cfif>
-	<cfif not isdefined("last_name")> 
-		<cfset last_name="">
-	</cfif>
-	<cfif not isdefined("middle_name")> 
-		<cfset middle_name="">
-	</cfif>
-	<cfif not isdefined("first_name")> 
-		<cfset first_name="">
-	</cfif>
-	<cfif not isdefined("birth_date")> 
-		<cfset birth_date="">
-	</cfif>
-	<cfif not isdefined("to_birth_date")> 
-		<cfset to_birth_date="">
-	</cfif>
-	<cfif not isdefined("death_date")> 
-		<cfset death_date="">
-	</cfif>
-	<cfif not isdefined("to_death_date")> 
-		<cfset to_death_date="">
-	</cfif>
-	<cfif not isdefined("collected_date")> 
-		<cfset collected_date="">
-	</cfif>
-	<cfif not isdefined("to_collected_date")> 
-		<cfset to_collected_date="">
-	</cfif>
-	<cfif NOT isDefined("agent_type")>
-		<cfset in_agent_type="">
-	<cfelse>
-		<cfset in_agent_type="#agent_type#">
-	</cfif>
-	<cfif not isdefined("agent_id")> 
-		<cfset agent_id="">
-	</cfif>
-	<cfif not isdefined("specificagent")> 
-		<cfset specificagent="">
-	</cfif>
-	<cfif not isdefined("address")> 
-		<cfset address="">
-	</cfif>
-	<cfif not isdefined("email")> 
-		<cfset email="">
-	</cfif>
-	<cfif not isdefined("phone")> 
-		<cfset phone="">
-	</cfif>
-	<cfif not isdefined("edited")> 
-		<cfset edited="">
-	</cfif>
-	<cfif not isdefined("ranking")> 
-		<cfset ranking="">
-	</cfif>
-	<cfif not isdefined("collector_collection")>
-		<cfset collector_collection = "">
-	</cfif>
-	<cfif not isdefined("author_collection")>
-		<cfset author_collection = "">
-	</cfif>
-	<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_transactions")>
-		<cfif not isdefined("trans_agent_collection")>
-			<cfset trans_agent_collection = "">
-		</cfif>
-		<cfif not isdefined("url.trans_agent_role")>
-			<cfset variables.trans_agent_role = "">
-		<cfelse>
-			<cfset variables.trans_agent_role = url.trans_agent_role>
-		</cfif>
-		<cfif not isdefined("permit_agent_role")>
-			<cfset permit_agent_role = "">
-		</cfif>
-	<cfelse>
-		<cfset trans_agent_collection = "">
-		<cfset variables.trans_agent_role = "">
-		<cfset permit_agent_role = "">
-	</cfif>
 	<style>
 		.data-entry-input {
 			padding-top: 0.035rem !important;
@@ -483,11 +401,11 @@ limitations under the License.
 															<label for="permit_agent_role">Permissions &amp; Rights</label>
 															<select id="permit_agent_role" name="permit_agent_role">
 																<option></option>
-																<cfif permit_agent_role EQ 'none'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
+																<cfif permit_agent_role EQ 'issued by'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
 																<option value="issued by" #sel# >Issued By</option>
-																<cfif permit_agent_role EQ 'none'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
+																<cfif permit_agent_role EQ 'issued to'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
 																<option value="issued to" #sel# >Issued To</option>
-																<cfif permit_agent_role EQ 'none'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
+																<cfif permit_agent_role EQ 'contact'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
 																<option value="contact" #sel# >Contact Agent</option>
 																<cfif permit_agent_role EQ 'any'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
 																<option value="any" #sel#>Any</option>
@@ -909,7 +827,7 @@ limitations under the License.
 				/* End Setup jqxgrid for Search ******************************/
 
 				// If requested in uri, execute search immediately.
-				<cfif isdefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					$('##searchForm').submit();
 				</cfif>
 			}); /* End document.ready */
@@ -937,7 +855,7 @@ limitations under the License.
 			</cfif>
 
 			function gridLoaded(gridId, searchType) { 
-				<cfif isDefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 					setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 				</cfif>
