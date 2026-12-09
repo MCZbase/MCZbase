@@ -70,6 +70,16 @@ limitations under the License.
 			<cfthrow message="Insufficient permissions to edit a named group of cataloged items.">
 		</cfif>
 	</cfcase>
+	<cfcase value="saveNew">
+		<cfif NOT isdefined("session.roles") OR NOT listfindnocase(session.roles,"manage_specimens")>
+			<cfthrow message="Insufficient permissions to add a new named group of cataloged items.">
+		</cfif>
+	</cfcase>
+	<cfcase value="delete">
+		<cfif NOT isdefined("session.roles") OR NOT listfindnocase(session.roles,"manage_specimens")>
+			<cfthrow message="Insufficient permissions to delete a named group of cataloged items.">
+		</cfif>
+	</cfcase>
 </cfswitch>
 <!---------------------------------------------------------------------------------->
 <!--- code table used across several actions --->
