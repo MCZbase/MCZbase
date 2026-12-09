@@ -28,26 +28,13 @@ limitations under the License.
 	<cfset defaultenablebrowserselection = "false">
 </cfif>	
 
+<cfset REQUEST_PARAMETERS = "end_year,execute,issn,journal_name,short_name,start_year">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+
 <div id="overlaycontainer" style="position: relative;"> 
-	<!--- ensure fields have empty values present if not defined. --->
-	<cfif not isdefined("journal_name")> 
-		<cfset journal_name="">
-	</cfif>
-	<cfif not isdefined("short_name")> 
-		<cfset short_name="">
-	</cfif>
-	<cfif not isdefined("issn")> 
-		<cfset issn="">
-	</cfif>
-	<cfif not isdefined("remarks")> 
-		<cfset remarks="">
-	</cfif>
-	<cfif not isdefined("start_year")> 
-		<cfset start_year="">
-	</cfif>
-	<cfif not isdefined("end_year")> 
-		<cfset end_year="">
-	</cfif>
 	<!--- Search Form ---> 
 	<cfoutput>
 		<main id="content">
@@ -348,7 +335,7 @@ limitations under the License.
 				/* End Setup jqxgrid for Search ******************************/
 
 				// If requested in uri, execute search immediately.
-				<cfif isdefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					$('##searchForm').submit();
 				</cfif>
 			}); /* End document.ready */
