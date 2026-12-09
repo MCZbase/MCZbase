@@ -307,7 +307,7 @@ limitations under the License.
 	GROUP BY ct.trans_agent_role
 	ORDER BY ct.trans_agent_role
 </cfquery>
-<cfset SEARCH_PARAMETERS = "accn_number,accn_status,accn_type,agent_1,agent_1_id,agent_2,agent_2_id,agent_3,agent_3_id,benefits_provided,benefits_summary,borrow_catalog_number,borrow_description,borrow_number,borrow_sci_name,borrow_spec_prep,borrow_status,borrow_type_status,closed_date,coll_obj_disposition,collection_id,collection_object_id,country_cde,date_entered,deacc_method,deacc_number,deacc_reason,deacc_status,deacc_type,due_date,estimated_count,foreign_shipments,formatted_addr,insurance_maintained_by,insurance_value,internal_benefits_summary,issued_by_id,issued_to_id,IssuedByAgent,IssuedToAgent,lenders_instructions,lenders_invoice_returned,lenders_trans_num_cde,loan_date,loan_description,loan_instructions,loan_number,loan_status,loan_type,nature_of_material,no_of_specimens,number,parent_loan_number,part_disp_oper,part_name,part_name_oper,permit_contact_agent,permit_contact_id,permit_id,permit_num,permit_specific_type,permit_type,project_id,rec_date,restriction_summary,return_acknowledged_date,return_due_date,shipment_count,sovereign_nation,specimen_guid,status,to_closed_date,to_date_entered,to_due_date,to_loan_date,to_rec_date,to_return_acknowledged_date,to_return_due_date,to_trans_date,trans_agent_role_1,trans_agent_role_2,trans_agent_role_3,trans_date,trans_remarks,value">
+<cfset SEARCH_PARAMETERS = "accn_number,accn_status,accn_type,agent_1,agent_1_id,agent_2,agent_2_id,agent_3,agent_3_id,benefits_provided,benefits_summary,borrow_catalog_number,borrow_description,borrow_number,borrow_sci_name,borrow_spec_prep,borrow_status,borrow_type_status,closed_date,coll_obj_disposition,collection_id,collection_object_id,country_cde,date_entered,deacc_method,deacc_number,deacc_reason,deacc_status,deacc_type,due_date,estimated_count,foreign_shipments,formatted_addr,insurance_maintained_by,insurance_value,internal_benefits_summary,issued_by_id,issued_to_id,IssuedByAgent,IssuedToAgent,lenders_instructions,lenders_invoice_returned,lenders_loan_date,lenders_trans_num_cde,loan_description,loan_instructions,loan_number,loan_status,loan_type,nature_of_material,no_of_specimens,number,parent_loan_number,part_disp_oper,part_name,part_name_oper,permit_contact_agent,permit_contact_id,permit_id,permit_num,permit_specific_type,permit_type,project_id,rec_date,received_date,restriction_summary,return_acknowledged_date,return_due_date,shipment_count,sovereign_nation,specimen_guid,status,to_closed_date,to_date_entered,to_due_date,to_lenders_loan_date,to_rec_date,to_received_date,to_return_acknowledged_date,to_return_due_date,to_trans_date,trans_agent_role_1,trans_agent_role_2,trans_agent_role_3,trans_date,trans_remarks,value">
 <cfloop list="#SEARCH_PARAMETERS#" index="parameterName">
 	<cfparam name="url.#parameterName#" default="">
 	<cfset variables[parameterName] = url[parameterName]>
@@ -1080,7 +1080,7 @@ limitations under the License.
 												</div>
 												<div class="col-md-7 mt-1">
 													<label for="loan_insurance_maintained_by" class="data-entry-label mb-0 pb-0">Insurance Maintained By <span class="small">(NULL, NOT NULL)</span></label>
-													<input type="text" name="insurance_maintained_by" class="data-entry-input" maintained_by="#insurance_maintained_by#" id="loan_insurance_maintained_by">
+													<input type="text" name="insurance_maintained_by" class="data-entry-input" value="#encodeForHtml(insurance_maintained_by)#" id="loan_insurance_maintained_by">
 												</div>
 											</div>
 										</div>
@@ -2218,10 +2218,10 @@ limitations under the License.
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 pt-1 px-0 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="borrow_rec_date">Received Date</label>
-												<input name="rec_date" id="borrow_rec_date" type="text" placeholder="start yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-5" value="#encodeForHtml(rec_date)#" aria-label="start of range for date received">
+												<input name="received_date" id="borrow_rec_date" type="text" placeholder="start yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-5" value="#encodeForHtml(received_date)#" aria-label="start of range for date received">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="borrow_to_rec_date">end of range for date received</label>
-												<input type="text" name="to_rec_date" id="borrow_to_rec_date" value="#encodeForHtml(to_rec_date)#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4">
+												<input type="text" name="to_received_date" id="borrow_to_rec_date" value="#encodeForHtml(to_received_date)#" placeholder="end yyyy-mm-dd or yyyy" class="datetimeinput data-entry-input col-4 col-xl-4">
 											</div>
 										</div>
 										<div class="col-md-4">
@@ -2236,10 +2236,10 @@ limitations under the License.
 										<div class="col-md-4">
 											<div class="date row bg-light border pb-2 mb-2 mb-md-0 pt-1 px-0 px-md-1 px-xl-1 mx-0 rounded justify-content-center">
 												<label class="data-entry-label px-4 px-md-4 mx-1 mb-0" for="lenders_loan_date">Lender's Loan Date</label>
-												<input name="lenders_loan_date" id="lenders_loan_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(loan_date)#" aria-label="start of range for date entered">
+												<input name="lenders_loan_date" id="lenders_loan_date" type="text" class="datetimeinput data-entry-input col-4 col-xl-5" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(lenders_loan_date)#" aria-label="start of range for date entered">
 												<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 												<label class="data-entry-label sr-only" for="lenders_to_loan_date">end of search range for date entered</label>		
-												<input type="text" name="to_loan_date" id="lenders_to_loan_date" value="#encodeForHtml(to_loan_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
+												<input type="text" name="to_lenders_loan_date" id="lenders_to_loan_date" value="#encodeForHtml(to_lenders_loan_date)#" class="datetimeinput col-4 col-xl-4 data-entry-input" placeholder="end yyyy-mm-dd or yyyy">
 											</div>
 										</div>
 									</div>
