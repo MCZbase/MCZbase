@@ -46,106 +46,15 @@ limitations under the License.
 	order by category, ordinal
 </cfquery>
 
+<cfset REQUEST_PARAMETERS = "accepted_for_cited_taxon,author_agent_id,author_agent_name,begin_page,citation_remarks,cited_named_group,cited_named_group_id,cited_taxon,cites_collection,cites_specimens,collection_object_id,doi,editor_agent_id,editor_agent_name,execute,is_peer_reviewed_fg,issue,journal_name,number,publication_attribute_type,publication_attribute_value,publication_id,publication_remarks,publication_title,publication_type,published_year,publisher,related_cataloged_item,taxon_publication,text,to_published_year,type_status,volume">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+<cfset in_publication_type = variables.publication_type>
+<cfset in_type_status = variables.type_status>
+
 <div id="overlaycontainer" style="position: relative;"> 
-	<!--- ensure fields have empty values present if not defined. --->
-	<cfif not isdefined("publication_title")> 
-		<cfset publication_title="">
-	</cfif>
-	<cfif not isdefined("text")> 
-		<cfset text="">
-	</cfif>
-	<cfif not isdefined("publication_remarks")> 
-		<cfset publication_remarks="">
-	</cfif>
-	<cfif not isdefined("publication_type")> 
-		<cfset publication_type="">
-	</cfif>
-	<cfif not isdefined("publication_id")> 
-		<cfset publication_id="">
-	</cfif>
-	<cfif not isdefined("publisher")> 
-		<cfset publisher="">
-	</cfif>
-	<cfif not isdefined("author_agent_name")>
-		<cfset author_agent_name="">
-	</cfif>
-	<cfif not isdefined("author_agent_id")>
-		<cfset author_agent_id="">
-	</cfif>
-	<cfif not isdefined("editor_agent_name")>
-		<cfset editor_agent_name="">
-	</cfif>
-	<cfif not isdefined("editor_agent_id")>
-		<cfset editor_agent_id="">
-	</cfif>
-	<cfif not isdefined("published_year")> 
-		<cfset published_year="">
-	</cfif>
-	<cfif not isdefined("to_published_year")> 
-		<cfset to_published_year="">
-	</cfif>
-	<cfif not isdefined("is_peer_reviewed_fg")> 
-		<cfset is_peer_reviewed_fg="">
-	</cfif>
-	<cfif not isdefined("volume")> 
-		<cfset volume="">
-	</cfif>
-	<cfif not isdefined("issue")> 
-		<cfset issue="">
-	</cfif>
-	<cfif not isdefined("number")> 
-		<cfset number="">
-	</cfif>
-	<cfif not isdefined("begin_page")> 
-		<cfset begin_page="">
-	</cfif>
-	<cfif not isdefined("journal_name")> 
-		<cfset journal_name="">
-	</cfif>
-	<cfif not isdefined("doi")> 
-		<cfset doi="">
-	</cfif>
-	<cfif not isdefined("related_cataloged_item")>
-		<cfset related_cataloged_item="">
-	</cfif>
-	<cfif not isdefined("collection_object_id")>
-		<cfset collection_object_id="">
-	</cfif>
-	<cfif not isdefined("citation_remarks")>
-		<cfset citation_remarks="">
-	</cfif>
-	<cfif not isdefined("cites_specimens")>
-		<cfset cites_specimens="">
-	</cfif>
-	<cfif not isdefined("cites_collection")>
-		<cfset cites_collection="">
-	</cfif>
-	<cfif not isdefined("cited_taxon")>
-		<cfset cited_taxon="">
-	</cfif>
-	<cfif not isdefined("accepted_for_cited_taxon")>
-		<cfset accepted_for_cited_taxon="">
-	</cfif>
-	<cfif not isdefined("publication_attribute_type")>
-		<cfset publication_attribute_type="">
-	</cfif>
-	<cfif not isdefined("publication_attribute_value")>
-		<cfset publication_attribute_value="">
-	</cfif>
-	<cfif not isdefined("cited_named_group")>
-		<cfset cited_named_group="">
-	</cfif>
-	<cfif not isdefined("cited_named_group_id")>
-		<cfset cited_named_group_id="">
-	</cfif>
-	<cfif not isdefined("taxon_publication")>
-		<cfset taxon_publication="">
-	</cfif>
-	<cfif not isdefined("type_status")>
-		<cfset type_status="">
-	</cfif>
-	<cfset in_publication_type="#publication_type#">
-	<cfset in_type_status="#type_status#">
 	<!--- Search Form ---> 
 	<cfoutput>
 		<main id="content">
@@ -416,7 +325,7 @@ limitations under the License.
 										<div class="form-row">
 											<div class="col-12 col-md-6 col-xl-4">
 												<input type="hidden" id="collection_object_id" name="cited_collection_object_id" value="#encodeForHtml(collection_object_id)#">
-												<cfif isDefined("collection_object_id") AND len(collection_object_id) GT 0>
+												<cfif len(variables.collection_object_id) GT 0>
 													<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
 														select distinct guid 
 														from 
@@ -901,7 +810,7 @@ limitations under the License.
 				/* End Setup jqxgrid for Search ******************************/
 
 				// If requested in uri, execute search immediately.
-				<cfif isdefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					$('##searchForm').submit();
 				</cfif>
 			}); /* End document.ready */
@@ -930,7 +839,7 @@ limitations under the License.
 			</cfif>
 
 			function gridLoaded(gridId, searchType) { 
-				<cfif isDefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 					setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 				</cfif>
