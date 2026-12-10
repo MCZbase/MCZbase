@@ -18,36 +18,23 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfset pageTitle = "Search Serial/Journal Names">
+<cfset variables.pageTitle = "Search Serial/Journal Names">
 <cfinclude template = "/shared/_header.cfm">
 
-<cfset defaultSelectionMode = "none">
-<cfif defaultSelectionMode EQ "none">
-	<cfset defaultenablebrowserselection = "true">
+<cfset variables.defaultSelectionMode = "none">
+<cfif variables.defaultSelectionMode EQ "none">
+	<cfset variables.defaultenablebrowserselection = "true">
 <cfelse>
-	<cfset defaultenablebrowserselection = "false">
+	<cfset variables.defaultenablebrowserselection = "false">
 </cfif>	
 
+<cfset variables.REQUEST_PARAMETERS = "end_year,execute,issn,journal_name,short_name,start_year">
+<cfloop list="#variables.REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = url[variables.parameterName]>
+</cfloop>
+
 <div id="overlaycontainer" style="position: relative;"> 
-	<!--- ensure fields have empty values present if not defined. --->
-	<cfif not isdefined("journal_name")> 
-		<cfset journal_name="">
-	</cfif>
-	<cfif not isdefined("short_name")> 
-		<cfset short_name="">
-	</cfif>
-	<cfif not isdefined("issn")> 
-		<cfset issn="">
-	</cfif>
-	<cfif not isdefined("remarks")> 
-		<cfset remarks="">
-	</cfif>
-	<cfif not isdefined("start_year")> 
-		<cfset start_year="">
-	</cfif>
-	<cfif not isdefined("end_year")> 
-		<cfset end_year="">
-	</cfif>
 	<!--- Search Form ---> 
 	<cfoutput>
 		<main id="content">
@@ -72,7 +59,7 @@ limitations under the License.
 													<button type="button" tabindex="-1" aria-hidden="true" class="btn-link border-0 p-0 bg-light" onclick="var e=document.getElementById('journal_name');e.value='$'+e.value;">$<span class="sr-only">prefix with dollarsign for sounds like search</span></button>)
 												</span>
 											</label>
-											<input type="text" id="journal_name" name="journal_name" class="data-entry-input" value="#encodeForHtml(journal_name)#" aria-labelledby="journal_name_label" >
+											<input type="text" id="journal_name" name="journal_name" class="data-entry-input" value="#encodeForHtml(variables.journal_name)#" aria-labelledby="journal_name_label" >
 										</div>
 										<script>
 											$(document).ready(function() {
@@ -89,7 +76,7 @@ limitations under the License.
 													<button type="button" tabindex="-1" aria-hidden="true" class="btn-link border-0 p-0 bg-light" onclick="var e=document.getElementById('short_name');e.value='$'+e.value;">$<span class="sr-only">prefix with dollarsign for sounds like search</span></button>)
 												</span>
 											</label>
-											<input type="text" id="short_name" name="short_name" class="data-entry-input" value="#encodeForHtml(short_name)#" aria-labelledby="short_name_label" >
+											<input type="text" id="short_name" name="short_name" class="data-entry-input" value="#encodeForHtml(variables.short_name)#" aria-labelledby="short_name_label" >
 										</div>
 									</div>
 									<div class="col-12 col-md-4">
@@ -101,7 +88,7 @@ limitations under the License.
 												<button type="button" tabindex="-1" aria-hidden="true" class="btn-link border-0 p-0 bg-light" onclick="var e=document.getElementById('issn');e.value='NOT NULL';">NOT NULL<span class="sr-only">use NOT NULL to find records with any value in issn</span></button>)
 											</span>
 										</label>
-										<input type="text" id="issn" name="issn" class="data-entry-input" value="#encodeForHtml(issn)#" aria-labelledby="issn_label" >
+										<input type="text" id="issn" name="issn" class="data-entry-input" value="#encodeForHtml(variables.issn)#" aria-labelledby="issn_label" >
 									</div>
 									<div class="col-12 col-md-4">
 										<div class="form-row mx-0 mb-2">
@@ -113,7 +100,7 @@ limitations under the License.
 													<button type="button" tabindex="-1" aria-hidden="true" class="btn-link border-0 p-0 bg-light" onclick="var e=document.getElementById('start_year');e.value='NOT NULL';">NOT NULL<span class="sr-only">use NOT NULL to find records with any value in start year</span></button>)
 												</span>
 											</label>
-											<input name="start_year" id="start_year" type="text" class="data-entry-input" placeholder="yyyy" value="#encodeForHtml(start_year)#" aria-label="start of range for publication year">
+											<input name="start_year" id="start_year" type="text" class="data-entry-input" placeholder="yyyy" value="#encodeForHtml(variables.start_year)#" aria-label="start of range for publication year">
 										</div>
 									</div>
 									<div class="col-12 col-md-4">
@@ -126,7 +113,7 @@ limitations under the License.
 													<button type="button" tabindex="-1" aria-hidden="true" class="btn-link border-0 p-0 bg-light" onclick="var e=document.getElementById('end_year');e.value='NOT NULL';">NOT NULL<span class="sr-only">use NOT NULL to find records with any value in start year</span></button>)
 												</span>
 											</label>
-											<input type="text" name="end_year" id="end_year" value="#encodeForHtml(end_year)#" class="data-entry-input" placeholder="yyyy" title="end of date range">
+											<input type="text" name="end_year" id="end_year" value="#encodeForHtml(variables.end_year)#" class="data-entry-input" placeholder="yyyy" title="end of date range">
 										</div>
 									</div>
 
@@ -186,16 +173,16 @@ limitations under the License.
 									</script>
 									<label class="data-entry-label d-inline w-auto mt-1" for="selectMode">Grid Select:</label>
 									<select class="data-entry-select d-inline w-auto mt-1" id="selectMode" onChange="changeSelectMode();">
-										<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="none">Text</option>
-										<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="singlecell">Single Cell</option>
-										<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="singlerow">Single Row</option>
-										<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-										<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+										<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="none">Text</option>
+										<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="singlecell">Single Cell</option>
+										<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="singlerow">Single Row</option>
+										<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+										<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 									</select>
 								</div>
 								<output id="actionFeedback" class="btn btn-xs btn-transparent my-2 px-2 pt-1 mx-1 border-0"></output>
@@ -303,8 +290,8 @@ limitations under the License.
 						autoshowloadelement: false,  // overlay acts as load element for form+results
 						columnsreorder: true,
 						groupable: true,
-						selectionmode: '#defaultSelectionMode#',
-						enablebrowserselection: #defaultenablebrowserselection#,
+						selectionmode: '#variables.defaultSelectionMode#',
+						enablebrowserselection: #variables.defaultenablebrowserselection#,
 						altrows: true,
 						showtoolbar: false,
 						columns: [
@@ -348,7 +335,7 @@ limitations under the License.
 				/* End Setup jqxgrid for Search ******************************/
 
 				// If requested in uri, execute search immediately.
-				<cfif isdefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					$('##searchForm').submit();
 				</cfif>
 			}); /* End document.ready */

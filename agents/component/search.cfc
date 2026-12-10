@@ -191,342 +191,353 @@ limitations under the License.
 					MCZBASE.GET_AGENTNAMEOFTYPE_EXISTS(agent.agent_id,'login') as login,
 				</cfif>
 				agentguid
-			FROM 
-				agent_name
-				left outer join preferred_agent_name ON agent_name.agent_id = preferred_agent_name.agent_id
-				LEFT OUTER JOIN agent ON agent_name.agent_id = agent.agent_id
-				LEFT OUTER JOIN person ON agent.agent_id = person.person_id
-				<cfif isdefined("collected_date") AND len(#collected_date#) gt 0>
-					LEFT OUTER JOIN collector ON agent.agent_id = collector.agent_id
-					LEFT OUTER JOIN cataloged_item on collector.collection_object_id = cataloged_item.collection_object_id
-					LEFT OUTER JOIN collecting_event on cataloged_item.collecting_event_id = collecting_event.collecting_event_id
-				</cfif>
-			WHERE
-				agent.agent_id > -1
-				<cfif isdefined("agent_type") AND len(#agent_type#) gt 0>
-					<cfif left(agent_type,1) is "!">
-						AND agent_type <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(agent_type,len(agent_type)-1)#">
-					<cfelse>
-						AND agent_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#agent_type#">
+			FROM
+				<!--- the search conditions select agent ids; the select list's functions then run once per agent, not once per agent name --->
+				(
+					SELECT DISTINCT agent_name.agent_id
+					FROM 
+						agent_name
+						left outer join preferred_agent_name ON agent_name.agent_id = preferred_agent_name.agent_id
+						LEFT OUTER JOIN agent ON agent_name.agent_id = agent.agent_id
+						LEFT OUTER JOIN person ON agent.agent_id = person.person_id
+					<cfif isdefined("collected_date") and len(collected_date) gt 0>
+						<!--- agents who collected in the date range, found once as a set --->
+						JOIN (
+							SELECT DISTINCT collector.agent_id
+							FROM collector
+								JOIN cataloged_item on collector.collection_object_id = cataloged_item.collection_object_id
+								JOIN collecting_event on cataloged_item.collecting_event_id = collecting_event.collecting_event_id
+							WHERE
+								collector.collector_role = 'c'
+								<cfif isdefined("knowntoyear") and knowntoyear EQ 'yes'>
+									AND (
+										(
+											began_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">
+											OR 
+											ended_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">
+										)
+										AND
+										(substr(began_date,0,4) = substr(ended_date,0,4))
+									)
+								<cfelse>
+									AND (
+										(began_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">)
+										OR (ended_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">)
+										OR (began_date <= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#"> and ended_date >= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and began_date <> '1700-01-01')
+									)
+								</cfif>
+						) collected_in_range ON agent_name.agent_id = collected_in_range.agent_id
 					</cfif>
-				</cfif>
-				<cfif isdefined("edited") AND len(#edited#) gt 0>
-					AND edited = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#edited#">
-				</cfif>
-				<cfif isdefined("first_name") AND len(first_name) gt 0>
-					<cfif left(first_name,2) is "==">
-						AND first_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(first_name,len(first_name)-2)#">
-					<cfelseif left(first_name,1) is "=">
-						AND upper(first_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(first_name,len(first_name)-1))#">
-					<cfelseif left(first_name,2) is "!!">
-						AND first_name <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(first_name,len(first_name)-2)#">
-					<cfelseif left(first_name,1) is "$">
-						AND soundex(first_name) = soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(first_name,len(first_name)-1))#">)
-					<cfelseif left(first_name,2) is "!$">
-						AND soundex(first_name) <> soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(first_name,len(first_name)-2))#">)
-					<cfelseif left(first_name,1) is "!">
-						AND upper(first_name) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(first_name,len(first_name)-1))#">
-					<cfelseif first_name is "NULL">
-						AND first_name is null
-					<cfelseif first_name is "NOT NULL">
-						AND first_name is not null
-					<cfelse>
-						<cfif find(',',first_name) GT 0>
-							AND upper(first_name) in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(first_name)#" list="yes"> )
+				WHERE
+					agent.agent_id > -1
+					<cfif isdefined("agent_type") AND len(#agent_type#) gt 0>
+						<cfif left(agent_type,1) is "!">
+							AND agent_type <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(agent_type,len(agent_type)-1)#">
 						<cfelse>
-							AND upper(first_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(first_name)#%">
+							AND agent_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#agent_type#">
 						</cfif>
 					</cfif>
-				</cfif>
-				<cfif isdefined("middle_name") AND len(middle_name) gt 0>
-					<cfif left(middle_name,2) is "==">
-						AND middle_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(middle_name,len(middle_name)-2)#">
-					<cfelseif left(middle_name,1) is "=">
-						AND upper(middle_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(middle_name,len(middle_name)-1))#">
-					<cfelseif left(middle_name,2) is "!!">
-						AND middle_name <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(middle_name,len(middle_name)-2)#">
-					<cfelseif left(middle_name,1) is "$">
-						AND soundex(middle_name) = soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(middle_name,len(middle_name)-1))#">)
-					<cfelseif left(middle_name,2) is "!$">
-						AND soundex(middle_name) <> soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(middle_name,len(middle_name)-2))#">)
-					<cfelseif left(middle_name,1) is "!">
-						AND upper(middle_name) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(middle_name,len(middle_name)-1))#">
-					<cfelseif middle_name is "NULL">
-						AND middle_name is null
-					<cfelseif middle_name is "NULL">
-						AND middle_name is null
-					<cfelseif middle_name is "NOT NULL">
-						AND middle_name is not null
-					<cfelse>
-						<cfif find(',',middle_name) GT 0>
-							AND upper(middle_name) in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(middle_name)#" list="yes"> )
+					<cfif isdefined("edited") AND len(#edited#) gt 0>
+						AND edited = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#edited#">
+					</cfif>
+					<cfif isdefined("first_name") AND len(first_name) gt 0>
+						<cfif left(first_name,2) is "==">
+							AND first_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(first_name,len(first_name)-2)#">
+						<cfelseif left(first_name,1) is "=">
+							AND upper(first_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(first_name,len(first_name)-1))#">
+						<cfelseif left(first_name,2) is "!!">
+							AND first_name <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(first_name,len(first_name)-2)#">
+						<cfelseif left(first_name,1) is "$">
+							AND soundex(first_name) = soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(first_name,len(first_name)-1))#">)
+						<cfelseif left(first_name,2) is "!$">
+							AND soundex(first_name) <> soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(first_name,len(first_name)-2))#">)
+						<cfelseif left(first_name,1) is "!">
+							AND upper(first_name) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(first_name,len(first_name)-1))#">
+						<cfelseif first_name is "NULL">
+							AND first_name is null
+						<cfelseif first_name is "NOT NULL">
+							AND first_name is not null
 						<cfelse>
-							AND upper(middle_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(middle_name)#%">
-						</cfif>
-					</cfif>
-				</cfif>
-				<cfif isdefined("last_name") AND len(last_name) gt 0>
-					<cfif left(last_name,2) is "==">
-						AND last_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(last_name,len(last_name)-2)#">
-					<cfelseif left(last_name,1) is "=">
-						AND upper(last_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(last_name,len(last_name)-1))#">
-					<cfelseif left(last_name,2) is "!!">
-						AND last_name <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(last_name,len(last_name)-2)#">
-					<cfelseif left(last_name,1) is "$">
-						AND soundex(last_name) = soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(last_name,len(last_name)-1)#">)
-					<cfelseif left(last_name,2) is "!$">
-						AND soundex(last_name) <> soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(last_name,len(last_name)-2)#">)
-					<cfelseif left(last_name,1) is "!">
-						AND upper(last_name) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(last_name,len(last_name)-1))#">
-					<cfelseif last_name is "NULL">
-						AND last_name is null
-					<cfelseif last_name is "NOT NULL">
-						AND last_name is not null
-					<cfelse>
-						<cfif find(',',last_name) GT 0>
-							AND upper(last_name) in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(last_name)#" list="yes"> )
-						<cfelse>
-							AND upper(last_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(last_name)#%">
-						</cfif>
-					</cfif>
-				</cfif>
-				<cfif isdefined("prefix") AND len(#prefix#) gt 0>
-					<cfif left(prefix,1) is "!">
-						AND upper(prefix) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(prefix,len(prefix)-1))#">
-					<cfelseif prefix is "NULL">
-						AND prefix is null
-					<cfelseif prefix is "NOT NULL">
-						AND prefix is not null
-					<cfelse>
-						AND prefix = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#prefix#">
-					</cfif>
-				</cfif>
-				<cfif isdefined("suffix") AND len(#suffix#) gt 0>
-					<cfif left(suffix,1) is "!">
-						AND upper(suffix) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(suffix,len(suffix)-1))#">
-					<cfelseif suffix is "NULL">
-						AND suffix is null
-					<cfelseif suffix is "NOT NULL">
-						AND suffix is not null
-					<cfelse>
-						AND suffix = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#suffix#">
-					</cfif>
-				</cfif>
-				<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-					<cfif isdefined("birth_date") AND len(#birth_date#) gt 0>
-						<cfif birth_date IS "NULL">
-							AND birth_date IS NULL
-						<cfelseif birth_date IS "NOT NULL">
-							AND birth_date IS NOT NULL
-						<cfelse>
-							<cfset bdate = dateformat(birth_date,'yyyy-mm-dd')>
-							<cfset to_bdate = dateformat(to_birth_date,'yyyy-mm-dd')>
-							AND birth_date >= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#bdate#">
-							AND birth_date <= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_bdate#">
-						</cfif>
-					</cfif>
-				</cfif>
-				<cfif isdefined("death_date") AND len(#death_date#) gt 0>
-					<cfif death_date IS "NULL">
-						AND death_date IS NULL
-					<cfelseif death_date IS "NOT NULL">
-						AND death_date IS NOT NULL
-					<cfelse>
-						<cfset ddate = dateformat(death_date,'yyyy-mm-dd')>
-						<cfset to_ddate = dateformat(to_death_date,'yyyy-mm-dd')>
-						AND death_date >= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ddate#">
-						AND death_date <= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_ddate#">
-					</cfif>
-				</cfif>
-				<cfif isdefined("collected_date") and len(collected_date) gt 0>
-					AND collector_role = 'c'
-					<cfif isdefined("knowntoyear") and knowntoyear EQ 'yes'>
-						AND (
-							(
-								began_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">
-								OR 
-								ended_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">
-							)
-							AND
-							(substr(began_date,0,4) = substr(ended_date,0,4))
-						)
-					<cfelse>
-						AND (
-							(began_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">)
-							OR (ended_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">)
-							OR (began_date <= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#"> and ended_date >= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and began_date <> '1700-01-01')
-						)
-					</cfif>
-				</cfif>
-				<cfif isdefined("anyName") AND len(anyName) gt 0>
-					<cfif left(anyName,1) is "=">
-						AND upper(agent_name.agent_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(anyName,len(anyName)-1))#">
-					<cfelseif left(anyName,1) is "~">
-						AND utl_match.jaro_winkler(agent_name.agent_name, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(anyName,len(anyName)-1)#">) >= 0.80
-					<cfelseif left(anyName,1) is "!~">
-						AND utl_match.jaro_winkler(agent_name.agent_name, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(anyName,len(anyName)-1)#">) < 0.80
-					<cfelseif left(anyName,1) is "!">
-						AND upper(agent_name.agent_name) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(anyName,len(anyName)-1))#">
-					<cfelseif anyName is "NULL">
-						AND agent_name.agent_name is null
-					<cfelseif anyName is "NOT NULL">
-						AND agent_name.agent_name is not null
-					<cfelse>
-						<cfif find(',',anyName) GT 0>
-							AND upper(agent_name.agent_name) in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(anyName)#" list="yes"> )
-						<cfelse>
-							AND (
-								upper(agent_name.agent_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(anyName)#%"> OR
-								upper(person.last_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(anyName)#%"> OR
-								upper(person.middle_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(anyName)#%"> OR
-								upper(person.first_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(anyName)#%">
-								)
-						</cfif>
-					</cfif>
-				</cfif>
-				<cfif isdefined("agent_id") AND isnumeric(#agent_id#)>
-					AND agent_name.agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#">
-				<cfelseif isdefined("agent_id") AND FindNoCase(",",agent_id) GT 0>
-					AND agent_name.agent_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#" list="yes">)
-				</cfif>
-				<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-					<cfif isdefined("agent_remarks") AND len(agent_remarks) GT 0>
-						<cfif agent_remarks is "NULL">
-							AND agent_remarks is null
-						<cfelseif agent_remarks is "NOT NULL">
-							AND agent_remarks is not null
-						<cfelse>
-							AND upper(agent.agent_remarks) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(agent_remarks)#%">
-						</cfif>
-					</cfif>
-					<cfif isdefined("biography") AND len(biography) GT 0>
-						<cfif biography is "NULL">
-							AND biography is null
-						<cfelseif biography is "NOT NULL">
-							AND biography is not null
-						<cfelse>
-							AND upper(agent.biography) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(biography)#%">
-						</cfif>
-					</cfif>
-					<cfif isdefined("remarks_biography") AND len(remarks_biography) GT 0>
-						AND (
-							upper(agent.agent_remarks) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(remarks_biography)#%"> 
-							OR 
-							upper(agent.biography) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(remarks_biography)#%"> 
-							)
-					</cfif>
-					<cfif isdefined("address") AND len(#address#) gt 0>
-						AND agent.agent_id IN (
-							select agent_id from addr where upper(formatted_addr) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(address)#%">
-						)
-					</cfif>
-					<cfif isdefined("email") AND len(#email#) gt 0>
-						AND agent.agent_id IN (
-							select agent_id from electronic_address 
-							where upper(address) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(email)#%">
-								and address_type = 'email'
-						)
-					</cfif>
-					<cfif isdefined("phone") AND len(#phone#) gt 0>
-						AND agent.agent_id IN (
-							select agent_id from electronic_address 
-							where upper(address) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(phone)#%">
-								and address_type <> 'email'
-						)
-					</cfif>
-				</cfif>
-				<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_transactions")>
-					<cfif isdefined("ranking") AND len(#ranking#) gt 0>
-						<cfif ranking EQ "any">
-							AND MCZBASE.get_worstagentrank(agent.agent_id) <> 'A'
-						<cfelseif ranking EQ "none">
-							AND MCZBASE.get_worstagentrank(agent.agent_id) = 'A'
-					 	</cfif>
-					</cfif>
-				</cfif>
-				<cfif isdefined("collector_collection") AND len(#collector_collection#) gt 0>
-					AND agent.agent_id 
-						<cfif collector_collection EQ "NULL">NOT</cfif>
-					IN (
-						select agent_id 
-						from collector
-							join <cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat on collector.collection_object_id = flat.collection_object_id
-						<cfif collector_collection NEQ "NOT NULL" AND collector_collection NEQ "NULL">
-							where flat.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collector_collection#">
-						</cfif>
-					)
-				</cfif>
-				<cfif isdefined("author_collection") AND len(#author_collection#) gt 0>
-					AND agent.agent_id 
-						<cfif author_collection EQ "NULL">NOT</cfif>
-						IN (
-						select agent_name.agent_id 
-						from 
-							publication_author_name 
-							join agent_name on publication_author_name.agent_name_id = agent_name.agent_name_id
-							join citation on publication_author_name.publication_id = citation.PUBLICATION_ID
-							join <cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat on citation.collection_object_id = flat.collection_object_id
-						<cfif author_collection NEQ "NOT NULL" AND author_collection NEQ "NULL">
-							where flat.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#author_collection#">
-						</cfif>
-					)
-				</cfif>
-				<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_transactions")>
-					<cfif isdefined("trans_agent_collection") AND len(#trans_agent_collection#) gt 0>
-						AND agent.agent_id 
-						<cfif trans_agent_collection EQ "NULL">NOT</cfif>
-						IN (
-							SELECT agent_id 
-							FROM trans_agent
-								join trans on trans_agent.transaction_id = trans.transaction_id
-							<cfif trans_agent_collection NEQ "NOT NULL" AND trans_agent_collection NEQ "NULL">
-								WHERE trans.collection_id =  <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#trans_agent_collection#">
-							</cfif>
-						)
-					</cfif>
-					<cfif isdefined("arguments.trans_agent_role") AND len(#arguments.trans_agent_role#) gt 0>
-						AND agent.agent_id 
-						<cfif trans_agent_role EQ "NULL">NOT</cfif>
-						IN (
-							SELECT agent_id 
-							FROM trans_agent
-							<cfif left(arguments.trans_agent_role,1) EQ "!" >
-								WHERE trans_agent.trans_agent_role =  <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#mid(arguments.trans_agent_role,2,len(arguments.trans_agent_role))#">
+							<cfif find(',',first_name) GT 0>
+								AND upper(first_name) in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(first_name)#" list="yes"> )
 							<cfelse>
-								WHERE trans_agent.trans_agent_role =  <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.trans_agent_role#">
+								AND upper(first_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(first_name)#%">
 							</cfif>
-						)
+						</cfif>
 					</cfif>
-					<cfif isdefined("permit_agent_role") AND len(#permit_agent_role#) gt 0>
-						<cfif permit_agent_role EQ "any">
-							AND agent.agent_id IN (
-								select distinct agent_id from (
-									select issued_by_agent_id as agent_id from permit
-									union
-									select issued_to_agent_id as agent_id from permit
-									union
-									select contact_agent_id as agent_id from permit
+					<cfif isdefined("middle_name") AND len(middle_name) gt 0>
+						<cfif left(middle_name,2) is "==">
+							AND middle_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(middle_name,len(middle_name)-2)#">
+						<cfelseif left(middle_name,1) is "=">
+							AND upper(middle_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(middle_name,len(middle_name)-1))#">
+						<cfelseif left(middle_name,2) is "!!">
+							AND middle_name <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(middle_name,len(middle_name)-2)#">
+						<cfelseif left(middle_name,1) is "$">
+							AND soundex(middle_name) = soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(middle_name,len(middle_name)-1))#">)
+						<cfelseif left(middle_name,2) is "!$">
+							AND soundex(middle_name) <> soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(middle_name,len(middle_name)-2))#">)
+						<cfelseif left(middle_name,1) is "!">
+							AND upper(middle_name) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(middle_name,len(middle_name)-1))#">
+						<cfelseif middle_name is "NULL">
+							AND middle_name is null
+						<cfelseif middle_name is "NULL">
+							AND middle_name is null
+						<cfelseif middle_name is "NOT NULL">
+							AND middle_name is not null
+						<cfelse>
+							<cfif find(',',middle_name) GT 0>
+								AND upper(middle_name) in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(middle_name)#" list="yes"> )
+							<cfelse>
+								AND upper(middle_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(middle_name)#%">
+							</cfif>
+						</cfif>
+					</cfif>
+					<cfif isdefined("last_name") AND len(last_name) gt 0>
+						<cfif left(last_name,2) is "==">
+							AND last_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(last_name,len(last_name)-2)#">
+						<cfelseif left(last_name,1) is "=">
+							AND upper(last_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(last_name,len(last_name)-1))#">
+						<cfelseif left(last_name,2) is "!!">
+							AND last_name <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(last_name,len(last_name)-2)#">
+						<cfelseif left(last_name,1) is "$">
+							AND soundex(last_name) = soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(last_name,len(last_name)-1)#">)
+						<cfelseif left(last_name,2) is "!$">
+							AND soundex(last_name) <> soundex(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(last_name,len(last_name)-2)#">)
+						<cfelseif left(last_name,1) is "!">
+							AND upper(last_name) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(last_name,len(last_name)-1))#">
+						<cfelseif last_name is "NULL">
+							AND last_name is null
+						<cfelseif last_name is "NOT NULL">
+							AND last_name is not null
+						<cfelse>
+							<cfif find(',',last_name) GT 0>
+								AND upper(last_name) in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(last_name)#" list="yes"> )
+							<cfelse>
+								AND upper(last_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(last_name)#%">
+							</cfif>
+						</cfif>
+					</cfif>
+					<cfif isdefined("prefix") AND len(#prefix#) gt 0>
+						<cfif left(prefix,1) is "!">
+							AND upper(prefix) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(prefix,len(prefix)-1))#">
+						<cfelseif prefix is "NULL">
+							AND prefix is null
+						<cfelseif prefix is "NOT NULL">
+							AND prefix is not null
+						<cfelse>
+							AND prefix = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#prefix#">
+						</cfif>
+					</cfif>
+					<cfif isdefined("suffix") AND len(#suffix#) gt 0>
+						<cfif left(suffix,1) is "!">
+							AND upper(suffix) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(suffix,len(suffix)-1))#">
+						<cfelseif suffix is "NULL">
+							AND suffix is null
+						<cfelseif suffix is "NOT NULL">
+							AND suffix is not null
+						<cfelse>
+							AND suffix = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#suffix#">
+						</cfif>
+					</cfif>
+					<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
+						<cfif isdefined("birth_date") AND len(#birth_date#) gt 0>
+							<cfif birth_date IS "NULL">
+								AND birth_date IS NULL
+							<cfelseif birth_date IS "NOT NULL">
+								AND birth_date IS NOT NULL
+							<cfelse>
+								<cfset bdate = dateformat(birth_date,'yyyy-mm-dd')>
+								<cfset to_bdate = dateformat(to_birth_date,'yyyy-mm-dd')>
+								AND birth_date >= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#bdate#">
+								AND birth_date <= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_bdate#">
+							</cfif>
+						</cfif>
+					</cfif>
+					<cfif isdefined("death_date") AND len(#death_date#) gt 0>
+						<cfif death_date IS "NULL">
+							AND death_date IS NULL
+						<cfelseif death_date IS "NOT NULL">
+							AND death_date IS NOT NULL
+						<cfelse>
+							<cfset ddate = dateformat(death_date,'yyyy-mm-dd')>
+							<cfset to_ddate = dateformat(to_death_date,'yyyy-mm-dd')>
+							AND death_date >= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ddate#">
+							AND death_date <= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_ddate#">
+						</cfif>
+					</cfif>
+					<cfif isdefined("anyName") AND len(anyName) gt 0>
+						<cfif left(anyName,1) is "=">
+							AND upper(agent_name.agent_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(anyName,len(anyName)-1))#">
+						<cfelseif left(anyName,1) is "~">
+							AND utl_match.jaro_winkler(agent_name.agent_name, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(anyName,len(anyName)-1)#">) >= 0.80
+						<cfelseif left(anyName,1) is "!~">
+							AND utl_match.jaro_winkler(agent_name.agent_name, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#right(anyName,len(anyName)-1)#">) < 0.80
+						<cfelseif left(anyName,1) is "!">
+							AND upper(agent_name.agent_name) <> <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(right(anyName,len(anyName)-1))#">
+						<cfelseif anyName is "NULL">
+							AND agent_name.agent_name is null
+						<cfelseif anyName is "NOT NULL">
+							AND agent_name.agent_name is not null
+						<cfelse>
+							<cfif find(',',anyName) GT 0>
+								AND upper(agent_name.agent_name) in (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(anyName)#" list="yes"> )
+							<cfelse>
+								AND (
+									upper(agent_name.agent_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(anyName)#%"> OR
+									upper(person.last_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(anyName)#%"> OR
+									upper(person.middle_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(anyName)#%"> OR
+									upper(person.first_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(anyName)#%">
+									)
+							</cfif>
+						</cfif>
+					</cfif>
+					<cfif isdefined("agent_id") AND isnumeric(#agent_id#)>
+						AND agent_name.agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#">
+					<cfelseif isdefined("agent_id") AND FindNoCase(",",agent_id) GT 0>
+						AND agent_name.agent_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#agent_id#" list="yes">)
+					</cfif>
+					<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
+						<cfif isdefined("agent_remarks") AND len(agent_remarks) GT 0>
+							<cfif agent_remarks is "NULL">
+								AND agent_remarks is null
+							<cfelseif agent_remarks is "NOT NULL">
+								AND agent_remarks is not null
+							<cfelse>
+								AND upper(agent.agent_remarks) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(agent_remarks)#%">
+							</cfif>
+						</cfif>
+						<cfif isdefined("biography") AND len(biography) GT 0>
+							<cfif biography is "NULL">
+								AND biography is null
+							<cfelseif biography is "NOT NULL">
+								AND biography is not null
+							<cfelse>
+								AND upper(agent.biography) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(biography)#%">
+							</cfif>
+						</cfif>
+						<cfif isdefined("remarks_biography") AND len(remarks_biography) GT 0>
+							AND (
+								upper(agent.agent_remarks) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(remarks_biography)#%"> 
+								OR 
+								upper(agent.biography) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(remarks_biography)#%"> 
 								)
-								where agent_id is not null
-							)
-						<cfelseif permit_agent_role EQ "issued by">
+						</cfif>
+						<cfif isdefined("address") AND len(#address#) gt 0>
 							AND agent.agent_id IN (
-								select issued_by_agent_id from permit
-								where issued_by_agent_id is not null
+								select agent_id from addr where upper(formatted_addr) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(address)#%">
 							)
-						<cfelseif permit_agent_role EQ "issued to">
+						</cfif>
+						<cfif isdefined("email") AND len(#email#) gt 0>
 							AND agent.agent_id IN (
-								select issued_to_agent_id from permit
-								where issued_to_agent_id is not null
+								select agent_id from electronic_address 
+								where upper(address) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(email)#%">
+									and address_type = 'email'
 							)
-						<cfelseif permit_agent_role EQ "contact">
+						</cfif>
+						<cfif isdefined("phone") AND len(#phone#) gt 0>
 							AND agent.agent_id IN (
-								select contact_agent_id from permit
-								where contact_agent_id is not null
+								select agent_id from electronic_address 
+								where upper(address) like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(phone)#%">
+									and address_type <> 'email'
 							)
 						</cfif>
 					</cfif>
-				</cfif>
+					<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_transactions")>
+						<cfif isdefined("ranking") AND len(#ranking#) gt 0>
+							<cfif ranking EQ "any">
+								AND MCZBASE.get_worstagentrank(agent.agent_id) <> 'A'
+							<cfelseif ranking EQ "none">
+								AND MCZBASE.get_worstagentrank(agent.agent_id) = 'A'
+						 	</cfif>
+						</cfif>
+					</cfif>
+					<cfif isdefined("collector_collection") AND len(#collector_collection#) gt 0>
+						AND agent.agent_id 
+							<cfif collector_collection EQ "NULL">NOT</cfif>
+						IN (
+							select agent_id 
+							from collector
+								join <cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat on collector.collection_object_id = flat.collection_object_id
+							<cfif collector_collection NEQ "NOT NULL" AND collector_collection NEQ "NULL">
+								where flat.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collector_collection#">
+							</cfif>
+						)
+					</cfif>
+					<cfif isdefined("author_collection") AND len(#author_collection#) gt 0>
+						AND agent.agent_id 
+							<cfif author_collection EQ "NULL">NOT</cfif>
+							IN (
+							select agent_name.agent_id 
+							from 
+								publication_author_name 
+								join agent_name on publication_author_name.agent_name_id = agent_name.agent_name_id
+								join citation on publication_author_name.publication_id = citation.PUBLICATION_ID
+								join <cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat on citation.collection_object_id = flat.collection_object_id
+							<cfif author_collection NEQ "NOT NULL" AND author_collection NEQ "NULL">
+								where flat.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#author_collection#">
+							</cfif>
+						)
+					</cfif>
+					<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_transactions")>
+						<cfif isdefined("trans_agent_collection") AND len(#trans_agent_collection#) gt 0>
+							AND agent.agent_id 
+							<cfif trans_agent_collection EQ "NULL">NOT</cfif>
+							IN (
+								SELECT agent_id 
+								FROM trans_agent
+									join trans on trans_agent.transaction_id = trans.transaction_id
+								<cfif trans_agent_collection NEQ "NOT NULL" AND trans_agent_collection NEQ "NULL">
+									WHERE trans.collection_id =  <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#trans_agent_collection#">
+								</cfif>
+							)
+						</cfif>
+						<cfif isdefined("arguments.trans_agent_role") AND len(#arguments.trans_agent_role#) gt 0>
+							AND agent.agent_id 
+							<cfif trans_agent_role EQ "NULL">NOT</cfif>
+							IN (
+								SELECT agent_id 
+								FROM trans_agent
+								<cfif left(arguments.trans_agent_role,1) EQ "!" >
+									WHERE trans_agent.trans_agent_role =  <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#mid(arguments.trans_agent_role,2,len(arguments.trans_agent_role))#">
+								<cfelse>
+									WHERE trans_agent.trans_agent_role =  <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.trans_agent_role#">
+								</cfif>
+							)
+						</cfif>
+						<cfif isdefined("permit_agent_role") AND len(#permit_agent_role#) gt 0>
+							<cfif permit_agent_role EQ "any">
+								AND agent.agent_id IN (
+									select distinct agent_id from (
+										select issued_by_agent_id as agent_id from permit
+										union
+										select issued_to_agent_id as agent_id from permit
+										union
+										select contact_agent_id as agent_id from permit
+									)
+									where agent_id is not null
+								)
+							<cfelseif permit_agent_role EQ "issued by">
+								AND agent.agent_id IN (
+									select issued_by_agent_id from permit
+									where issued_by_agent_id is not null
+								)
+							<cfelseif permit_agent_role EQ "issued to">
+								AND agent.agent_id IN (
+									select issued_to_agent_id from permit
+									where issued_to_agent_id is not null
+								)
+							<cfelseif permit_agent_role EQ "contact">
+								AND agent.agent_id IN (
+									select contact_agent_id from permit
+									where contact_agent_id is not null
+								)
+							</cfif>
+						</cfif>
+					</cfif>
+				) matched_agent
+				JOIN agent ON matched_agent.agent_id = agent.agent_id
+				LEFT OUTER JOIN preferred_agent_name ON agent.agent_id = preferred_agent_name.agent_id
+				LEFT OUTER JOIN person ON agent.agent_id = person.person_id
 			ORDER BY 
 				preferred_agent_name.agent_name
 		</cfquery>

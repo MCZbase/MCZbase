@@ -18,14 +18,14 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfset pageTitle = "Search Publications">
+<cfset variables.pageTitle = "Search Publications">
 <cfinclude template = "/shared/_header.cfm">
 
-<cfset defaultSelectionMode = "none">
-<cfif defaultSelectionMode EQ "none">
-	<cfset defaultenablebrowserselection = "true">
+<cfset variables.defaultSelectionMode = "none">
+<cfif variables.defaultSelectionMode EQ "none">
+	<cfset variables.defaultenablebrowserselection = "true">
 <cfelse>
-	<cfset defaultenablebrowserselection = "false">
+	<cfset variables.defaultenablebrowserselection = "false">
 </cfif>	
 
 <cfquery name="ctpublication_type" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" timeout="#Application.short_timeout#">
@@ -46,106 +46,15 @@ limitations under the License.
 	order by category, ordinal
 </cfquery>
 
+<cfset variables.REQUEST_PARAMETERS = "accepted_for_cited_taxon,author_agent_id,author_agent_name,begin_page,citation_remarks,cited_named_group,cited_named_group_id,cited_taxon,cites_collection,cites_specimens,collection_object_id,doi,editor_agent_id,editor_agent_name,execute,is_peer_reviewed_fg,issue,journal_name,number,publication_attribute_type,publication_attribute_value,publication_id,publication_remarks,publication_title,publication_type,published_year,publisher,related_cataloged_item,taxon_publication,text,to_published_year,type_status,volume">
+<cfloop list="#variables.REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = url[variables.parameterName]>
+</cfloop>
+<cfset variables.in_publication_type = variables.publication_type>
+<cfset variables.in_type_status = variables.type_status>
+
 <div id="overlaycontainer" style="position: relative;"> 
-	<!--- ensure fields have empty values present if not defined. --->
-	<cfif not isdefined("publication_title")> 
-		<cfset publication_title="">
-	</cfif>
-	<cfif not isdefined("text")> 
-		<cfset text="">
-	</cfif>
-	<cfif not isdefined("publication_remarks")> 
-		<cfset publication_remarks="">
-	</cfif>
-	<cfif not isdefined("publication_type")> 
-		<cfset publication_type="">
-	</cfif>
-	<cfif not isdefined("publication_id")> 
-		<cfset publication_id="">
-	</cfif>
-	<cfif not isdefined("publisher")> 
-		<cfset publisher="">
-	</cfif>
-	<cfif not isdefined("author_agent_name")>
-		<cfset author_agent_name="">
-	</cfif>
-	<cfif not isdefined("author_agent_id")>
-		<cfset author_agent_id="">
-	</cfif>
-	<cfif not isdefined("editor_agent_name")>
-		<cfset editor_agent_name="">
-	</cfif>
-	<cfif not isdefined("editor_agent_id")>
-		<cfset editor_agent_id="">
-	</cfif>
-	<cfif not isdefined("published_year")> 
-		<cfset published_year="">
-	</cfif>
-	<cfif not isdefined("to_published_year")> 
-		<cfset to_published_year="">
-	</cfif>
-	<cfif not isdefined("is_peer_reviewed_fg")> 
-		<cfset is_peer_reviewed_fg="">
-	</cfif>
-	<cfif not isdefined("volume")> 
-		<cfset volume="">
-	</cfif>
-	<cfif not isdefined("issue")> 
-		<cfset issue="">
-	</cfif>
-	<cfif not isdefined("number")> 
-		<cfset number="">
-	</cfif>
-	<cfif not isdefined("begin_page")> 
-		<cfset begin_page="">
-	</cfif>
-	<cfif not isdefined("journal_name")> 
-		<cfset journal_name="">
-	</cfif>
-	<cfif not isdefined("doi")> 
-		<cfset doi="">
-	</cfif>
-	<cfif not isdefined("related_cataloged_item")>
-		<cfset related_cataloged_item="">
-	</cfif>
-	<cfif not isdefined("collection_object_id")>
-		<cfset collection_object_id="">
-	</cfif>
-	<cfif not isdefined("citation_remarks")>
-		<cfset citation_remarks="">
-	</cfif>
-	<cfif not isdefined("cites_specimens")>
-		<cfset cites_specimens="">
-	</cfif>
-	<cfif not isdefined("cites_collection")>
-		<cfset cites_collection="">
-	</cfif>
-	<cfif not isdefined("cited_taxon")>
-		<cfset cited_taxon="">
-	</cfif>
-	<cfif not isdefined("accepted_for_cited_taxon")>
-		<cfset accepted_for_cited_taxon="">
-	</cfif>
-	<cfif not isdefined("publication_attribute_type")>
-		<cfset publication_attribute_type="">
-	</cfif>
-	<cfif not isdefined("publication_attribute_value")>
-		<cfset publication_attribute_value="">
-	</cfif>
-	<cfif not isdefined("cited_named_group")>
-		<cfset cited_named_group="">
-	</cfif>
-	<cfif not isdefined("cited_named_group_id")>
-		<cfset cited_named_group_id="">
-	</cfif>
-	<cfif not isdefined("taxon_publication")>
-		<cfset taxon_publication="">
-	</cfif>
-	<cfif not isdefined("type_status")>
-		<cfset type_status="">
-	</cfif>
-	<cfset in_publication_type="#publication_type#">
-	<cfset in_type_status="#type_status#">
 	<!--- Search Form ---> 
 	<cfoutput>
 		<main id="content">
@@ -168,15 +77,15 @@ limitations under the License.
 										<div class="form-row">
 											<div class="col-12 col-md-5">
 												<label for="text">Any Part of Citation</label>
-												<input type="text" id="text" name="text" value="#encodeForHtml(text)#">
+												<input type="text" id="text" name="text" value="#encodeForHtml(variables.text)#">
 											</div>
 											<div class="col-12 col-md-5">
 												<label for="publication_title">Title</label>
-												<input type="text" id="publication_title" name="publication_title" value="#encodeForHtml(publication_title)#">
+												<input type="text" id="publication_title" name="publication_title" value="#encodeForHtml(variables.publication_title)#">
 											</div>
 											<div class="col-12 col-md-2">
 												<label for="publication_id">Publication ID</label>
-												<input type="text" id="publication_id" name="publication_id" value="#encodeForHtml(publication_id)#" pattern="[0-9]+">
+												<input type="text" id="publication_id" name="publication_id" value="#encodeForHtml(variables.publication_id)#" pattern="[0-9]+">
 											</div>
 										</div>
 									</fieldset>
@@ -188,18 +97,18 @@ limitations under the License.
 												<select id="publication_type" name="publication_type">
 													<option></option>
 													<cfloop query="ctpublication_type">
-														<cfif in_publication_type EQ ctpublication_type.publication_type><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-														<option value="#ctpublication_type.publication_type#" #selected#>#ctpublication_type.publication_type#</option>
+														<cfif variables.in_publication_type EQ ctpublication_type.publication_type><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+														<option value="#ctpublication_type.publication_type#" #variables.selected#>#ctpublication_type.publication_type#</option>
 													</cfloop>
 													<cfloop query="ctpublication_type">
-														<cfif in_publication_type EQ "!#ctpublication_type.publication_type#"><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-														<option value="!#ctpublication_type.publication_type#" #selected#>not #ctpublication_type.publication_type#</option>
+														<cfif variables.in_publication_type EQ "!#ctpublication_type.publication_type#"><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+														<option value="!#ctpublication_type.publication_type#" #variables.selected#>not #ctpublication_type.publication_type#</option>
 													</cfloop>
 												</select>
 											</div>
 											<div class="col-12 col-md-4">
 												<label for="journal_name">Journal</label>
-												<input type="text" id="journal_name" name="journal_name" value="#encodeForHtml(journal_name)#">
+												<input type="text" id="journal_name" name="journal_name" value="#encodeForHtml(variables.journal_name)#">
 											<script>
 													$(document).ready(function() {
 														makeJournalAutocomplete("journal_name");
@@ -225,7 +134,7 @@ limitations under the License.
 														aria-label="Set volume to any value">
 														Any
 													</button><span class="text-secondary small">)</span>
-												<input type="text" id="volume" name="volume" value="#encodeForHtml(volume)#">
+												<input type="text" id="volume" name="volume" value="#encodeForHtml(variables.volume)#">
 											</div>
 											<div class="col-12 col-md-2">
 												<label for="issue">Issue </label>
@@ -245,7 +154,7 @@ limitations under the License.
 													aria-label="Set volume to NOT NULL for any volume">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="issue" name="issue" value="#encodeForHtml(issue)#">
+												<input type="text" id="issue" name="issue" value="#encodeForHtml(variables.issue)#">
 											</div>
 											<div class="col-12 col-md-2">
 												<label for="number">Number </label>
@@ -265,11 +174,11 @@ limitations under the License.
 													aria-label="Set number to NOT NULL for any number">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="number" name="number" value="#encodeForHtml(number)#">
+												<input type="text" id="number" name="number" value="#encodeForHtml(variables.number)#">
 											</div>
 											<div class="col-12 col-md-4 col-xl-2">
 												<label for="doi">Digital Object Identifier (DOI)</label>
-												<input type="text" name="doi" id="doi" value="#encodeForHtml(doi)#">
+												<input type="text" name="doi" id="doi" value="#encodeForHtml(variables.doi)#">
 												<script>
 													$(document).ready(function() {
 														makeDOIAutocomplete("doi");
@@ -278,17 +187,17 @@ limitations under the License.
 											</div>
 											<div class="col-12 col-md-4 col-xl-2">
 												<label for="publication_remarks">Publication Remarks</label>
-												<input type="text" id="publication_remarks" name="publication_remarks" value="#encodeForHtml(publication_remarks)#">
+												<input type="text" id="publication_remarks" name="publication_remarks" value="#encodeForHtml(variables.publication_remarks)#">
 											</div>
 											<div class="col-12 col-md-4 col-xl-2">
 												<label for="published_year">Publication Year Start</label>
 												<input name="published_year" id="published_year" type="text"
-													placeholder="start yyyy" value="#encodeForHtml(published_year)#" 
+													placeholder="start yyyy" value="#encodeForHtml(variables.published_year)#" 
 													aria-label="start yyyy">
 											</div>
 											<div class="col-12 col-md-4 col-xl-2">
 												<label for="to_published_year">Publication Year End</label>
-												<input type="text" name="to_published_year" id="to_published_year" value="#encodeForHtml(to_published_year)#" 
+												<input type="text" name="to_published_year" id="to_published_year" value="#encodeForHtml(variables.to_published_year)#" 
 													placeholder="end yyyy" 
 													aria-label="end yyyy">
 											</div>
@@ -313,19 +222,19 @@ limitations under the License.
 															Any
 														</button><span class="text-secondary small">)</span>
 													</div>
-													<cfset selectedpublication_attribute_type= "#publication_attribute_type#">
+													<cfset variables.selectedpublication_attribute_type= "#variables.publication_attribute_type#">
 													<select id="publication_attribute_type" name="publication_attribute_type" class="col-6 py-0">
 														<option></option>
 														<cfloop query="ctpublication_attribute">
-															<cfif selectedpublication_attribute_type EQ ctpublication_attribute.publication_attribute>
-																<cfset selected="selected='true'">
+															<cfif variables.selectedpublication_attribute_type EQ ctpublication_attribute.publication_attribute>
+																<cfset variables.selected="selected='true'">
 															<cfelse>
-																<cfset selected="">
+																<cfset variables.selected="">
 															</cfif>
-															<option value="#publication_attribute#" #selected#>#publication_attribute#</option>
+															<option value="#ctpublication_attribute.publication_attribute#" #variables.selected#>#ctpublication_attribute.publication_attribute#</option>
 														</cfloop>
 													</select>
-													<input type="text" id="publication_attribute_value" name="publication_attribute_value" class="col-6 py-0" value="#encodeForHtml(publication_attribute_value)#">
+													<input type="text" id="publication_attribute_value" name="publication_attribute_value" class="col-6 py-0" value="#encodeForHtml(variables.publication_attribute_value)#">
 												</div>
 											</div>
 											<div class="col-12 col-md-4 col-xl-3">
@@ -337,14 +246,14 @@ limitations under the License.
 														<div class="input-group-prepend">
 															<span class="input-group-text smaller bg-lightgreen" id="author_agent_name_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
 														</div>
-														<input type="text" name="author_agent_name" id="author_agent_name" class="w-auto h-auto form-control rounded-right data-entry-input form-control-sm" aria-label="Agent Name" value="#encodeForHtml(author_agent_name)#">
-														<input type="hidden" name="author_agent_id" id="author_agent_id" value="#encodeForHtml(author_agent_id)#">
+														<input type="text" name="author_agent_name" id="author_agent_name" class="w-auto h-auto form-control rounded-right data-entry-input form-control-sm" aria-label="Agent Name" value="#encodeForHtml(variables.author_agent_name)#">
+														<input type="hidden" name="author_agent_id" id="author_agent_id" value="#encodeForHtml(variables.author_agent_id)#">
 													</div>
 												</div>
 											</div>
 											<script>
 												$(document).ready(function() {
-													$(makeConstrainedRichAgentPickerConfig('author_agent_name', 'author_agent_id', 'author_agent_name_icon', 'author_agent_view', '#author_agent_id#','author',false));
+													$(makeConstrainedRichAgentPickerConfig('author_agent_name', 'author_agent_id', 'author_agent_name_icon', 'author_agent_view', '#variables.author_agent_id#','author',false));
 												});
 											</script>
 											<div class="col-12 col-md-4 col-xl-3">
@@ -356,8 +265,8 @@ limitations under the License.
 														<div class="input-group-prepend">
 															<span class="input-group-text smaller bg-lightgreen" id="editor_agent_name_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
 														</div>
-														<input type="text" name="editor_agent_name" id="editor_agent_name" class="w-auto h-auto form-control rounded-right data-entry-input form-control-sm" aria-label="Agent Name" value="#encodeForHtml(editor_agent_name)#">
-														<input type="hidden" name="editor_agent_id" id="editor_agent_id" value="#encodeForHtml(editor_agent_id)#">
+														<input type="text" name="editor_agent_name" id="editor_agent_name" class="w-auto h-auto form-control rounded-right data-entry-input form-control-sm" aria-label="Agent Name" value="#encodeForHtml(variables.editor_agent_name)#">
+														<input type="hidden" name="editor_agent_id" id="editor_agent_id" value="#encodeForHtml(variables.editor_agent_id)#">
 													</div>
 												</div>
 											</div>
@@ -376,12 +285,12 @@ limitations under the License.
 													aria-label="Set begin page to NOT NULL for any match">
 													Any
 												</button><span class="text-secondary small">)</span>
-													<input type="text" id="begin_page" name="begin_page" value="#encodeForHtml(begin_page)#">
+													<input type="text" id="begin_page" name="begin_page" value="#encodeForHtml(variables.begin_page)#">
 												</div>
 											</div>
 											<script>
 												$(document).ready(function() {
-													$(makeConstrainedRichAgentPickerConfig('editor_agent_name', 'editor_agent_id', 'editor_agent_name_icon', 'editor_agent_view', '#editor_agent_id#','editor',false));
+													$(makeConstrainedRichAgentPickerConfig('editor_agent_name', 'editor_agent_id', 'editor_agent_name_icon', 'editor_agent_view', '#variables.editor_agent_id#','editor',false));
 												});
 											</script>
 											<div class="col-12 col-md-6 col-xl-2">
@@ -398,15 +307,15 @@ limitations under the License.
 													aria-label="set publisher to NOT NULL for any match">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="publisher" name="publisher" value="#encodeForHtml(publisher)#" >
+												<input type="text" id="publisher" name="publisher" value="#encodeForHtml(variables.publisher)#" >
 											</div>
 											<div class="col-12 col-md-6 col-xl-2">
 												<label for="is_peer_reviewed_fg" class="data-entry-label">Peer Reviewed</label>
 												<select name="is_peer_reviewed_fg" id="is_peer_reviewed_fg" size="1" class="data-entry-select">
 													<option value=""></option>
 													<!--- Note, only including No option, as flag field has not null constraint, but is very seldom set, so may be missleading if yes is selected --->
-													<cfif is_peer_reviewed_fg EQ 0 ><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-													<option value="0" #selected#>No</option>
+													<cfif variables.is_peer_reviewed_fg EQ 0 ><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+													<option value="0" #variables.selected#>No</option>
 												</select>
 											</div>
 										</div>
@@ -415,23 +324,22 @@ limitations under the License.
 										<legend class="h6 mb-0 px-3 border-default field-set-legend w-auto bg-teal">Citation Details</legend>
 										<div class="form-row">
 											<div class="col-12 col-md-6 col-xl-4">
-												<input type="hidden" id="collection_object_id" name="cited_collection_object_id" value="#encodeForHtml(collection_object_id)#">
-												<cfif isDefined("collection_object_id") AND len(collection_object_id) GT 0>
-													<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
+												<cfif len(variables.collection_object_id) GT 0>
+													<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup_result">
 														select distinct guid 
 														from 
 															<cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat 
 															left join specimen_part on flat.collection_object_id = specimen_part.derived_from_cat_item
 														where 
-															specimen_part.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
-														OR flat.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+															specimen_part.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
+														OR flat.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 													</cfquery>
 													<cfloop query="guidLookup">
-														<cfif not listContains(related_cataloged_item,guidLookup.guid)>
-															<cfif len(related_cataloged_item) EQ 0>
-																<cfset related_cataloged_item = guidLookup.guid>
+														<cfif not listFind(variables.related_cataloged_item,guidLookup.guid)>
+															<cfif len(variables.related_cataloged_item) EQ 0>
+																<cfset variables.related_cataloged_item = guidLookup.guid>
 															<cfelse>
-																<cfset related_cataloged_item = related_cataloged_item & "," & guidLookup.guid>
+																<cfset variables.related_cataloged_item = variables.related_cataloged_item & "," & guidLookup.guid>
 															</cfif>
 														</cfif>
 													</cfloop>
@@ -446,15 +354,15 @@ limitations under the License.
 													aria-label="Set cited cataloged item to not null for any match">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" name="related_cataloged_item" value="#encodeForHtml(related_cataloged_item)#" id="related_cataloged_item" placeholder="MCZ:Coll:nnnnn" onchange="$('##collection_object_id').val('');" aria-label="MCZ:Coll:nnnnn">
+												<input type="text" name="related_cataloged_item" value="#encodeForHtml(variables.related_cataloged_item)#" id="related_cataloged_item" placeholder="MCZ:Coll:nnnnn">
 											</div>
 											<div class="col-12 col-md-6 col-xl-2">
 												<label for="type_status">Citation Type Status</label>
 												<select name="type_status" id="type_status" size="1">
 													<option value=""></option>
 													<cfloop query="ctcitation_type_status">
-														<cfif in_type_status EQ ctcitation_type_status.type_status><cfset selected=" selected "><cfelse><cfset selected=""></cfif>
-														<option value="#ctcitation_type_status.type_status#"#selected#>#ctcitation_type_status.type_status#</option>
+														<cfif variables.in_type_status EQ ctcitation_type_status.type_status><cfset variables.selected=" selected "><cfelse><cfset variables.selected=""></cfif>
+														<option value="#ctcitation_type_status.type_status#"#variables.selected#>#ctcitation_type_status.type_status#</option>
 													</cfloop>
 												</select>
 											</div>
@@ -467,18 +375,18 @@ limitations under the License.
 													<option value=""></option>
 													<option value="NOT NULL">any collection</option>
 													<cfloop query="ctcollection">
-														<cfif ctcollection.collection_cde eq cites_collection >
-															<cfset selected="selected">
+														<cfif ctcollection.collection_cde eq variables.cites_collection >
+															<cfset variables.selected="selected">
 														<cfelse>
-															<cfset selected="">
+															<cfset variables.selected="">
 														</cfif>
-														<option value="#ctcollection.collection_cde#" #selected#>#ctcollection.collection#</option>
+														<option value="#ctcollection.collection_cde#" #variables.selected#>#ctcollection.collection#</option>
 													</cfloop>
 												</select>
 											</div>
 											<div class="col-12 col-md-6 col-xl-2">
 												<label for="cited_taxon">Cited Scientific Name</label>
-												<input type="text" id="cited_taxon" name="cited_taxon" value="#encodeForHtml(cited_taxon)#" >
+												<input type="text" id="cited_taxon" name="cited_taxon" value="#encodeForHtml(variables.cited_taxon)#" >
 												<script>
 													$(document).ready(function() {
 														makeScientificNameAutocomplete("cited_taxon","false","cited");
@@ -487,7 +395,7 @@ limitations under the License.
 											</div>
 											<div class="col-12 col-md-6 col-xl-2">
 												<label for="accepted_for_cited_taxon">Current Scientific Name</label>
-												<input type="text" id="accepted_for_cited_taxon" name="accepted_for_cited_taxon" value="#encodeForHtml(accepted_for_cited_taxon)#" >
+												<input type="text" id="accepted_for_cited_taxon" name="accepted_for_cited_taxon" value="#encodeForHtml(variables.accepted_for_cited_taxon)#" >
 												<script>
 													$(document).ready(function() {
 														makeScientificNameAutocomplete("accepted_for_cited_taxon","false","");
@@ -501,22 +409,22 @@ limitations under the License.
 													aria-label="prefix citation remarks with NOT">!</button>,
 												<button type="button" class="rules" onclick="var e=document.getElementById('citation_remarks');e.value='NULL';" aria-label="set citation remarks to NULL">NULL</button>,
 												<button type="button" class="rules" onclick="var e=document.getElementById('citation_remarks');e.value='NOT NULL'" aria-label="set citation remarks to NOT null for any citation remark">Any</button><span class="text-secondary small">)</span>
-												<input type="text" id="citation_remarks" name="citation_remarks" value="#encodeForHtml(citation_remarks)#" >
+												<input type="text" id="citation_remarks" name="citation_remarks" value="#encodeForHtml(variables.citation_remarks)#" >
 											</div>
 											<div class="col-12 col-md-6 col-xl-2">
 												<label for="cites_specimens">Cites Specimens</label>
 												<select name="cites_specimens" id="cites_specimens" size="1">
 													<option value=""></option>
-													<cfif cites_specimens EQ "true"><cfset selected=" selected "><cfelse><cfset selected=""></cfif>
-													<option value="true"#selected#>Yes</option>
-													<cfif cites_specimens EQ "false"><cfset selected=" selected "><cfelse><cfset selected=""></cfif>
-													<option value="false"#selected#>No</option>
+													<cfif variables.cites_specimens EQ "true"><cfset variables.selected=" selected "><cfelse><cfset variables.selected=""></cfif>
+													<option value="true"#variables.selected#>Yes</option>
+													<cfif variables.cites_specimens EQ "false"><cfset variables.selected=" selected "><cfelse><cfset variables.selected=""></cfif>
+													<option value="false"#variables.selected#>No</option>
 												</select>
 											</div>
 											<div class="col-12 col-md-6 col-xl-3">
 												<label for="cited_named_group">Citation for Named Group </label><span class="text-secondary small"> (type and pick)</span>
-												<input type="text" id="cited_named_group" name="cited_named_group" value="#encodeForHtml(cited_named_group)#" >
-												<input type="hidden" id="cited_named_group_id" name="cited_named_group_id" value="#encodeForHtml(cited_named_group_id)#" >
+												<input type="text" id="cited_named_group" name="cited_named_group" value="#encodeForHtml(variables.cited_named_group)#" >
+												<input type="hidden" id="cited_named_group_id" name="cited_named_group_id" value="#encodeForHtml(variables.cited_named_group_id)#" >
 												<script>
 													$(document).ready(function() {
 														makeNamedCollectionPicker("cited_named_group","cited_named_group_id",false);
@@ -539,7 +447,7 @@ limitations under the License.
 														aria-label="set citation for taxon to NOT NULL for Any citation for taxon">
 														Any
 													</button><span class="text-secondary small">)</span>
-												<input type="text" id="taxon_publication" name="taxon_publication" value="#encodeForHtml(taxon_publication)#" >
+												<input type="text" id="taxon_publication" name="taxon_publication" value="#encodeForHtml(variables.taxon_publication)#" >
 												<script>
 													$(document).ready(function() {
 														makeScientificNameAutocomplete("taxon_publication","false","taxonomy_publication");
@@ -604,16 +512,16 @@ limitations under the License.
 									</script>
 									<label class="data-entry-label d-inline w-auto" for="selectMode">Grid Select:</label>
 									<select class="data-entry-select d-inline w-auto mt-2" id="selectMode" onChange="changeSelectMode();">
-										<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="none">Text</option>
-										<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="singlecell">Single Cell</option>
-										<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="singlerow">Single Row</option>
-										<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-										<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-										<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+										<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="none">Text</option>
+										<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="singlecell">Single Cell</option>
+										<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="singlerow">Single Row</option>
+										<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+										<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+										<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 									</select>
 								</div>
 								<output id="actionFeedback" class="btn btn-xs btn-transparent my-2 px-2 pt-1 mx-1 border-0"></output>
@@ -840,8 +748,8 @@ limitations under the License.
 						autoshowloadelement: false,  // overlay acts as load element for form+results
 						columnsreorder: true,
 						groupable: true,
-						selectionmode: '#defaultSelectionMode#',
-						enablebrowserselection: #defaultenablebrowserselection#,
+						selectionmode: '#variables.defaultSelectionMode#',
+						enablebrowserselection: #variables.defaultenablebrowserselection#,
 						altrows: true,
 						showtoolbar: false,
 						columns: [
@@ -901,7 +809,7 @@ limitations under the License.
 				/* End Setup jqxgrid for Search ******************************/
 
 				// If requested in uri, execute search immediately.
-				<cfif isdefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					$('##searchForm').submit();
 				</cfif>
 			}); /* End document.ready */
@@ -930,7 +838,7 @@ limitations under the License.
 			</cfif>
 
 			function gridLoaded(gridId, searchType) { 
-				<cfif isDefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 					setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 				</cfif>
@@ -1114,7 +1022,7 @@ limitations under the License.
 	</div>
 </div><!--- overlay container --->
 <script src="/shared/js/wikiDrawer.js"></script>
-<cfset action = "search">
-<cfset targetWikiPage = "Publication Search">
-<cfoutput>#renderWikiDrawer(action, targetWikiPage)#</cfoutput>
+<cfset variables.action = "search">
+<cfset variables.targetWikiPage = "Publication Search">
+<cfoutput>#renderWikiDrawer(variables.action, variables.targetWikiPage)#</cfoutput>
 <cfinclude template = "/shared/_footer.cfm">
