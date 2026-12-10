@@ -20,45 +20,45 @@ limitations under the License.
 --->
 
 <!--- action and underscore_collection_id come from links (search, new, edit) or from the posted new and delete forms (saveNew, delete) --->
-<cfset REQUEST_PARAMETERS = "action,underscore_collection_id">
-<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
-	<cfparam name="url.#parameterName#" default="">
-	<cfparam name="form.#parameterName#" default="">
-	<cfset variables[parameterName] = url[parameterName]>
-	<cfif len(form[parameterName]) GT 0>
-		<cfset variables[parameterName] = form[parameterName]>
+<cfset variables.REQUEST_PARAMETERS = "action,underscore_collection_id">
+<cfloop list="#variables.REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfparam name="form.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = url[variables.parameterName]>
+	<cfif len(form[variables.parameterName]) GT 0>
+		<cfset variables[variables.parameterName] = form[variables.parameterName]>
 	</cfif>
 </cfloop>
 <cfif len(variables.action) EQ 0>
 	<cfset variables.action = "search">
 </cfif>
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
-		<cfset pageTitle = "Search Named Groups">
+		<cfset variables.pageTitle = "Search Named Groups">
 	</cfcase>
 	<cfcase value="new">
-		<cfset pageTitle = "Create Named Group">
+		<cfset variables.pageTitle = "Create Named Group">
 	</cfcase>
 	<cfcase value="edit">
-		<cfset pageTitle = "Edit Named Group">
+		<cfset variables.pageTitle = "Edit Named Group">
 	</cfcase>
 	<cfdefaultcase>
-		<cfset pageTitle = "Named Group of Cataloged Items">
+		<cfset variables.pageTitle = "Named Group of Cataloged Items">
 	</cfdefaultcase>
 </cfswitch>
 <!---------------------------------------------------------------------------------->
-<cfset includeJQXEditor='true'>
+<cfset variables.includeJQXEditor='true'>
 <cfinclude template = "/shared/_header.cfm">
 
-<cfset defaultSelectionMode = "none">
-<cfif defaultSelectionMode EQ "none">
-	<cfset defaultenablebrowserselection = "true">
+<cfset variables.defaultSelectionMode = "none">
+<cfif variables.defaultSelectionMode EQ "none">
+	<cfset variables.defaultenablebrowserselection = "true">
 <cfelse>
-	<cfset defaultenablebrowserselection = "false">
+	<cfset variables.defaultenablebrowserselection = "false">
 </cfif>	
 
 <!---------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<!--- Check for finer granularity permissions than rolecheck called in _header.cfm provides --->
 	<cfcase value="new">
 		<cfif NOT isdefined("session.roles") OR NOT listfindnocase(session.roles,"manage_specimens")>
@@ -88,19 +88,19 @@ limitations under the License.
 	FROM ctunderscore_collection_type
 </cfquery>
 <!---------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 		<cfquery name="colls" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="colls_result" timeout="#Application.short_timeout#">
 			select collection_id, collection_cde, collection from collection
 		</cfquery>
 		<div id="overlaycontainer" style="position: relative;"> 
 			<!--- collection_name is the name of the named group, collection_id the departmental collection --->
-			<cfset SEARCH_PARAMETERS = "collection_id,collection_name,description,execute,guid,mask_fg,underscore_agent_id,underscore_agent_name,underscore_collection_type">
-			<cfloop list="#SEARCH_PARAMETERS#" index="parameterName">
-				<cfparam name="url.#parameterName#" default="">
-				<cfset variables[parameterName] = url[parameterName]>
+			<cfset variables.SEARCH_PARAMETERS = "collection_id,collection_name,description,execute,guid,mask_fg,underscore_agent_id,underscore_agent_name,underscore_collection_type">
+			<cfloop list="#variables.SEARCH_PARAMETERS#" index="parameterName">
+				<cfparam name="url.#variables.parameterName#" default="">
+				<cfset variables[variables.parameterName] = url[variables.parameterName]>
 			</cfloop>
-			<cfset pcollection_id = variables.collection_id>
+			<cfset variables.pcollection_id = variables.collection_id>
 			<cfif len(variables.underscore_agent_id) EQ 0>
 				<cfset variables.underscore_agent_name = "">
 			</cfif>
@@ -119,7 +119,7 @@ limitations under the License.
 										<div class="form-row mt-1 mb-2">
 											<div class="col-md-5">
 												<label for="collection_name" class="data-entry-label" id="collection_name_label">Name for the group of cataloged items</label>
-												<input type="text" id="collection_name" name="collection_name" class="data-entry-input" value="#encodeForHtml(collection_name)#" aria-labelledby="collection_name_label" >
+												<input type="text" id="collection_name" name="collection_name" class="data-entry-input" value="#encodeForHtml(variables.collection_name)#" aria-labelledby="collection_name_label" >
 												<script>
 													$(document).ready(function() {
 														makeNamedCollectionPicker('collection_name',null,false);
@@ -128,51 +128,51 @@ limitations under the License.
 											</div>
 											<div class="col-md-3">
 												<label for="description" class="data-entry-label" id="description_label">Overview</label>
-												<input type="text" id="description" name="description" class="data-entry-input" value="#encodeForHtml(description)#" aria-labelledby="description_label" >
+												<input type="text" id="description" name="description" class="data-entry-input" value="#encodeForHtml(variables.description)#" aria-labelledby="description_label" >
 											</div>
 											<div class="col-md-2">
-												<cfset current_type = "#underscore_collection_type#">
+												<cfset variables.current_type = "#variables.underscore_collection_type#">
 												<label for="underscore_collection_type" class="data-entry-label" id="underscore_collection_type_label">Type</label>
 												<select name="underscore_collection_type" id="underscore_collection_type" class="data-entry-select">
-													<cfif len(current_type) EQ 0><cfset sel = ""><cfelse><cfset sel='selected="selected"'></cfif>
-													<option value="" #sel#></option>
+													<cfif len(variables.current_type) EQ 0><cfset variables.sel = ""><cfelse><cfset variables.sel='selected="selected"'></cfif>
+													<option value="" #variables.sel#></option>
 													<cfloop query="ctunderscore_collection_type">
-														<cfif current_type EQ ctunderscore_collection_type.underscore_collection_type>
-															<cfset sel='selected="selected"'>
+														<cfif variables.current_type EQ ctunderscore_collection_type.underscore_collection_type>
+															<cfset variables.sel='selected="selected"'>
 														<cfelse>
-															<cfset sel = "">
+															<cfset variables.sel = "">
 														</cfif> 
-														<option value="#ctunderscore_collection_type.underscore_collection_type#" #sel#>#ctunderscore_collection_type.underscore_collection_type#</option>
+														<option value="#ctunderscore_collection_type.underscore_collection_type#" #variables.sel#>#ctunderscore_collection_type.underscore_collection_type#</option>
 													</cfloop>
 												</select>
 											</div>
 											<div class="col-md-2">
 												<label for="mask_fg" class="data-entry-label">Record Visibility</label>
 												<select name="mask_fg" id="mask_fg" class="data-entry-select">
-													<cfset masknullselect = 'selected="selected"'>
-													<cfset mask0select = "">
-													<cfset mask1select = "">
-													<cfif len(mask_fg) GT 0>
-														<cfif mask_fg EQ 0>
-															<cfset masknullselect = "">
-															<cfset mask0select = 'selected="selected"'>
-															<cfset mask1select = "">
-														<cfelseif mask_fg EQ 1>
-															<cfset masknullselect = "">
-															<cfset mask0select = "">
-															<cfset mask1select = 'selected="selected"'>
+													<cfset variables.masknullselect = 'selected="selected"'>
+													<cfset variables.mask0select = "">
+													<cfset variables.mask1select = "">
+													<cfif len(variables.mask_fg) GT 0>
+														<cfif variables.mask_fg EQ 0>
+															<cfset variables.masknullselect = "">
+															<cfset variables.mask0select = 'selected="selected"'>
+															<cfset variables.mask1select = "">
+														<cfelseif variables.mask_fg EQ 1>
+															<cfset variables.masknullselect = "">
+															<cfset variables.mask0select = "">
+															<cfset variables.mask1select = 'selected="selected"'>
 														</cfif>
 													</cfif>
-													<option value="" #masknullselect#></option>
-													<option value="0" #mask0select#>Public</option>
-													<option value="1" #mask1select#>Hidden</option>
+													<option value="" #variables.masknullselect#></option>
+													<option value="0" #variables.mask0select#>Public</option>
+													<option value="1" #variables.mask1select#>Hidden</option>
 												</select>
 											</div>
 										</div>
 										<div class="form-row mb-2">
 											<div class="col-12 mt-1 col-md-6">
 												<label for="guid" class="data-entry-label" id="guid_label">A cataloged item in the named group (NULL returns items with no group)</label>
-												<input type="text" id="guid" name="guid" class="data-entry-input" value="#encodeForHtml(guid)#" aria-labelledby="guid_label" placeholder="MCZ:Coll:nnnnn" >
+												<input type="text" id="guid" name="guid" class="data-entry-input" value="#encodeForHtml(variables.guid)#" aria-labelledby="guid_label" placeholder="MCZ:Coll:nnnnn" >
 											</div>
 											<div class="col-12 mt-1 col-md-2">
 												<label for="coll" class="data-entry-label" id="coll_label">Collection holding cataloged items</label>
@@ -180,12 +180,12 @@ limitations under the License.
 													<!--- NOTE: current UI support is for just one collection, though backing method can take list of collection_id values --->
 													<option value=""></option>
 													<cfloop query="colls">
-														<cfif pcollection_id eq "#colls.collection_id#" >
-															<cfset selected="selected">
+														<cfif variables.pcollection_id eq "#colls.collection_id#" >
+															<cfset variables.selected="selected">
 														<cfelse>
-															<cfset selected="">
+															<cfset variables.selected="">
 														</cfif>
-														<option value="#colls.collection_id#" #selected# >#colls.collection#</option>
+														<option value="#colls.collection_id#" #variables.selected# >#colls.collection#</option>
 													</cfloop>
 												</select>
 											</div>
@@ -197,13 +197,13 @@ limitations under the License.
 													<div class="input-group-prepend">
 														<span class="input-group-text smaller bg-lightgreen" id="underscore_agent_name_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
 													</div>
-													<input type="text" name="underscore_agent_name" id="underscore_agent_name" class="form-control rounded-right data-entry-input form-control-sm" aria-label="Agent Name" aria-describedby="underscore_agent_name_label" value="#encodeForHtml(underscore_agent_name)#">
-													<input type="hidden" name="underscore_agent_id" id="underscore_agent_id" value="#encodeForHtml(underscore_agent_id)#">
+													<input type="text" name="underscore_agent_name" id="underscore_agent_name" class="form-control rounded-right data-entry-input form-control-sm" aria-label="Agent Name" aria-describedby="underscore_agent_name_label" value="#encodeForHtml(variables.underscore_agent_name)#">
+													<input type="hidden" name="underscore_agent_id" id="underscore_agent_id" value="#encodeForHtml(variables.underscore_agent_id)#">
 												</div>
 											</div>
 											<script>
 												$(document).ready(function() {
-													$(makeRichAgentPicker('underscore_agent_name', 'underscore_agent_id', 'underscore_agent_name_icon', 'underscore_agent_view', '#encodeForJavaScript(underscore_agent_id)#'));
+													$(makeRichAgentPicker('underscore_agent_name', 'underscore_agent_id', 'underscore_agent_name_icon', 'underscore_agent_view', '#encodeForJavaScript(variables.underscore_agent_id)#'));
 												});
 											</script>
 										</div>
@@ -250,16 +250,16 @@ limitations under the License.
 											</script>
 											<label class="data-entry-label d-inline w-auto mt-1" for="selectMode">Grid Select:</label>
 											<select class="data-entry-select d-inline w-auto mt-1" id="selectMode" onChange="changeSelectMode();">
-												<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="none">Text</option>
-												<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="singlecell">Single Cell</option>
-												<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="singlerow">Single Row</option>
-												<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-												<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+												<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="none">Text</option>
+												<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="singlecell">Single Cell</option>
+												<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="singlerow">Single Row</option>
+												<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+												<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 											</select>
 										</div>
 									</div>
@@ -274,7 +274,7 @@ limitations under the License.
 					</section>
 				</main>
 		
-				<cfset cellRenderClasses = "ml-1">
+				<cfset variables.cellRenderClasses = "ml-1">
 				<script>
 					window.columnHiddenSettings = new Object();
 					<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
@@ -283,13 +283,13 @@ limitations under the License.
 
 					var linkIdCellRenderer = function (row, columnfield, value, defaulthtml, columnproperties) {
 						var rowData = jQuery("##searchResultsGrid").jqxGrid('getrowdata',row);
-						return '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/grouping/showNamedCollection.cfm?underscore_collection_id=' + rowData['UNDERSCORE_COLLECTION_ID'] + '">'+value+'</a></span>';
+						return '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/grouping/showNamedCollection.cfm?underscore_collection_id=' + rowData['UNDERSCORE_COLLECTION_ID'] + '">'+value+'</a></span>';
 					};
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_specimens")>
 						var editCellRenderer = function (row, columnfield, value, defaulthtml, columnproperties) {
 							var rowData = jQuery("##searchResultsGrid").jqxGrid('getrowdata',row);
 							return '<span class="cellRenderClasses" style="margin: 6px; display:block; float: ' + columnproperties.cellsalign + '; "><a target="_blank" class="px-2 btn-xs btn-outline-primary" href="/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=' + rowData['UNDERSCORE_COLLECTION_ID'] + '">Edit</a></span>';
-							return '<span class="#cellRenderClasses#" style="margin: 6px; display:block; float: ' + columnproperties.cellsalign + '; "><a target="_blank" class="px-2 btn-xs btn-outline-primary" href="#Application.serverRootUrl#/taxonomy/Taxonomy.cfm?action=edit&taxon_name_id=' + value + '">Edit</a></span>';
+							return '<span class="#variables.cellRenderClasses#" style="margin: 6px; display:block; float: ' + columnproperties.cellsalign + '; "><a target="_blank" class="px-2 btn-xs btn-outline-primary" href="#Application.serverRootUrl#/taxonomy/Taxonomy.cfm?action=edit&taxon_name_id=' + value + '">Edit</a></span>';
 						};
 					</cfif>
 
@@ -363,8 +363,8 @@ limitations under the License.
 								autoshowloadelement: false,  // overlay acts as load element for form+results
 								columnsreorder: true,
 								groupable: true,
-								selectionmode: '#defaultSelectionMode#',
-								enablebrowserselection: #defaultenablebrowserselection#,
+								selectionmode: '#variables.defaultSelectionMode#',
+								enablebrowserselection: #variables.defaultenablebrowserselection#,
 								altrows: true,
 								showtoolbar: false,
 								columns: [
@@ -625,21 +625,21 @@ limitations under the License.
 		<cfparam name="form.description" default="">
 		<cfparam name="form.html_description" default="">
 		<cfparam name="form.displayed_media_id" default="">
-		<cfset collection_name = form.collection_name>
-		<cfset link_name = trim(form.link_name)>
-		<cfset underscore_collection_type = form.underscore_collection_type>
-		<cfset mask_fg = form.mask_fg>
-		<cfset description = form.description>
-		<cfset html_description = form.html_description>
-		<cfset displayed_media_id = form.displayed_media_id>
+		<cfset variables.collection_name = form.collection_name>
+		<cfset variables.link_name = trim(form.link_name)>
+		<cfset variables.underscore_collection_type = form.underscore_collection_type>
+		<cfset variables.mask_fg = form.mask_fg>
+		<cfset variables.description = form.description>
+		<cfset variables.html_description = form.html_description>
+		<cfset variables.displayed_media_id = form.displayed_media_id>
 		<cftry>
-			<cfif len(trim(collection_name)) EQ 0 >
+			<cfif len(trim(variables.collection_name)) EQ 0 >
 				<cfthrow type="Application" message="Error: No value provided for required value collection_name">
 			</cfif>
-			<cfif len(link_name) EQ 0 >
+			<cfif len(variables.link_name) EQ 0 >
 				<cfthrow type="Application" message="Error: No value provided for required value link_name">
 			</cfif>
-			<cfif REFind("^[A-Za-z0-9_]+$", link_name) NEQ 1>
+			<cfif REFind("^[A-Za-z0-9_]+$", variables.link_name) NEQ 1>
 				<cfthrow type="Application" message="Error: link_name may contain only letters, numbers, and underscores.">
 			</cfif>
 			<!--- link_name has no unique constraint at the database level yet, so check for a
@@ -647,7 +647,7 @@ limitations under the License.
 			<cfquery name="checkLinkNameInUse" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="checkLinkNameInUse_result">
 				SELECT underscore_collection_id
 				FROM underscore_collection
-				WHERE link_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#link_name#">
+				WHERE link_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.link_name#">
 			</cfquery>
 			<cfif checkLinkNameInUse.recordcount GT 0>
 				<cfthrow type="Application" message="Error: This link name is already used by another named group. Choose a different one.">
@@ -658,34 +658,34 @@ limitations under the License.
 					underscore_collection_type,
 					mask_fg,
 					link_name
-					<cfif len(description) GT 0>
+					<cfif len(variables.description) GT 0>
 						,description
 					</cfif>
-					<cfif len(html_description) GT 0>
+					<cfif len(variables.html_description) GT 0>
 						,html_description
 					</cfif>
-					<cfif len(displayed_media_id) GT 0 >
+					<cfif len(variables.displayed_media_id) GT 0 >
 						,displayed_media_id
 					</cfif>
 				) values (
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection_name#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#underscore_collection_type#">,
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mask_fg#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#link_name#">
-					<cfif len(description) GT 0>
-						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#">
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.collection_name#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.underscore_collection_type#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.mask_fg#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.link_name#">
+					<cfif len(variables.description) GT 0>
+						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.description#">
 					</cfif>
-					<cfif len(html_description) GT 0>
-						,<cfqueryparam cfsqltype="CF_SQL_CLOB" value="#html_description#">
+					<cfif len(variables.html_description) GT 0>
+						,<cfqueryparam cfsqltype="CF_SQL_CLOB" value="#variables.html_description#">
 					</cfif>
-					<cfif len(displayed_media_id) GT 0 >
-						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#displayed_media_id#">
+					<cfif len(variables.displayed_media_id) GT 0 >
+						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.displayed_media_id#">
 					</cfif>
 				)
 			</cfquery>
 			<cfquery name="savePK" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="pkResult">
 					select underscore_collection_id from underscore_collection 
-					where ROWIDTOCHAR(rowid) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#insertResult.GENERATEDKEY#">
+					where ROWIDTOCHAR(rowid) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.insertResult.GENERATEDKEY#">
 			</cfquery>
 			<cflocation url="/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=#savePK.underscore_collection_id#" addtoken="false">
 			<cfcatch>
@@ -695,7 +695,7 @@ limitations under the License.
 	</cfcase>
 	<!---------------------------------------------------------------------------------->
 	<cfcase value="edit">
-		<cfif len(underscore_collection_id) EQ 0>
+		<cfif len(variables.underscore_collection_id) EQ 0>
 			<cfthrow type="Application" message="Error: No value provided for underscore_collection_id">
 		<cfelse>
 			<cfinclude template="/grouping/component/functions.cfc" runOnce="true">
@@ -711,38 +711,38 @@ limitations under the License.
 				FROM underscore_collection
 					left join media on underscore_collection.displayed_media_id = media.media_id
 				WHERE
-					underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+					underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 			</cfquery>
-			<cfif undColl_result.recordcount EQ 0>
-				<cfthrow message="No such named group found (underscore_collection_id=[#encodeForHtml(underscore_collection_id)#])" >
+			<cfif variables.undColl_result.recordcount EQ 0>
+				<cfthrow message="No such named group found (underscore_collection_id=[#encodeForHtml(variables.underscore_collection_id)#])" >
 			</cfif>
 			<!--- editability of link_name is decided once here, at page load, from the value and role
 				current as of this render -- not re-evaluated reactively in JS as the form is edited --->
-			<cfset linkNameEditable = false>
-			<cfif len(trim(undColl.link_name)) EQ 0 OR trim(undColl.link_name) EQ trim(underscore_collection_id)>
-				<cfset linkNameEditable = true>
+			<cfset variables.linkNameEditable = false>
+			<cfif len(trim(undColl.link_name)) EQ 0 OR trim(undColl.link_name) EQ trim(variables.underscore_collection_id)>
+				<cfset variables.linkNameEditable = true>
 			<cfelseif isdefined("session.roles") AND listfindnocase(session.roles,"global_admin")>
-				<cfset linkNameEditable = true>
+				<cfset variables.linkNameEditable = true>
 			</cfif>
 			<cfoutput query="undColl">
-				<cfset collname = collection_name>
+				<cfset variables.collname = undColl.collection_name>
 				<!--- save name for later use outside this output section --->
 				<main id="content" class="pb-5">
 					<section class="container pt-3">
 						<h1 class="h2" id="formheading">
 							Edit Named Group of Cataloged Items: 
-							<a href="/grouping/showNamedCollection.cfm?underscore_collection_id=#underscore_collection_id#"><span id="headingNameOfCollection">#collection_name#</span></a>
+							<a href="/grouping/showNamedCollection.cfm?underscore_collection_id=#undColl.underscore_collection_id#"><span id="headingNameOfCollection">#undColl.collection_name#</span></a>
 						</h1>
 					<div class="row border rounded py-3" aria-labelledby="formheading">
 						<div class="col-12 px-3">
 							<form name="editUndColl" id="editUndColl">
-								<input type="hidden" id="underscore_collection_id" name="underscore_collection_id" value="#encodeForHtml(underscore_collection_id)#" >
+								<input type="hidden" id="underscore_collection_id" name="underscore_collection_id" value="#encodeForHtml(undColl.underscore_collection_id)#" >
 								<input type="hidden" id="method" name="method" value="saveUndColl" >
 								<div class="form-row mb-2">
 									<div class="col-12 col-md-9">
 										<label for="collection_name" id="collection_name_label" class="data-entry-label">Name for the Group of cataloged items</label>
 										<input type="text" id="collection_name" name="collection_name" class="data-entry-input reqdClr" 
-												required value="#encodeForHtml(collection_name)#" aria-labelledby="collection_name_label" >
+												required value="#encodeForHtml(undColl.collection_name)#" aria-labelledby="collection_name_label" >
 									</div>
 									<div class="col-md-3">
 										<label for="mask_fg" class="data-entry-label">Record Visibility</label>
@@ -757,24 +757,24 @@ limitations under the License.
 										</select>
 									</div>
 								</div>
-								<cfset permalinkColClass = "col-md-8">
-								<cfset linkCharLimit = 100>
-								<cfif linkNameEditable>
-									<cfset permalinkColClass = "col-md-3">
-									<cfset linkCharLimit = 30>
+								<cfset variables.permalinkColClass = "col-md-8">
+								<cfset variables.linkCharLimit = 100>
+								<cfif variables.linkNameEditable>
+									<cfset variables.permalinkColClass = "col-md-3">
+									<cfset variables.linkCharLimit = 30>
 								</cfif>
 								<div class="form-row mb-2">
-									<cfif linkNameEditable>
+									<cfif variables.linkNameEditable>
 										<div class="col-12 col-md-6 col-l-7">
 											<label for="link_name" id="link_name_label" class="data-entry-label">Link Name (used in the /namedGroup/{link_name} permalink)</label>
 											<input type="text" id="link_name" name="link_name" class="data-entry-input reqdClr"
-												required maxlength="200" disabled value="#encodeForHtml(link_name)#" aria-labelledby="link_name_label"
-												oninput="updateNamedGroupPermalinkPreview('link_name','link_name_permalink_display','#encodeForJavaScript(Application.serverRootUrl)#',#linkCharLimit#); disableNamedGroupLinkNameToggleUntilSaved('link_name_toggle_btn');" >
+												required maxlength="200" disabled value="#encodeForHtml(undColl.link_name)#" aria-labelledby="link_name_label"
+												oninput="updateNamedGroupPermalinkPreview('link_name','link_name_permalink_display','#encodeForJavaScript(Application.serverRootUrl)#',#variables.linkCharLimit#); disableNamedGroupLinkNameToggleUntilSaved('link_name_toggle_btn');" >
 										</div>
 										<div class="col-12 col-md-3 col-l-2">
 											<button type="button" id="link_name_toggle_btn" class="btn btn-xs btn-secondary mt-3" aria-pressed="false"
 												onclick="toggleNamedGroupLinkNameEdit('link_name','link_name_toggle_btn','link_name_generate_btn');">Edit</button>
-											<cfif isNumeric(trim(link_name))>
+											<cfif isNumeric(trim(undColl.link_name))>
 												<button type="button" id="link_name_generate_btn" class="btn btn-xs btn-secondary mt-3 ml-1" disabled
 													onclick="generateNamedGroupLinkName('collection_name','link_name');">Generate</button>
 											</cfif>
@@ -783,20 +783,20 @@ limitations under the License.
 										<div class="col-12 col-md-4">
 											<label for="link_name" id="link_name_label" class="data-entry-label">Link Name</label>
 											<input type="text" id="link_name" class="data-entry-input bg-light"
-												readonly value="#encodeForHtml(link_name)#" aria-labelledby="link_name_label"
+												readonly value="#encodeForHtml(undColl.link_name)#" aria-labelledby="link_name_label"
 												aria-describedby="link_name_readonly_note">
 										</div>
 									</cfif>
-									<div class="col-12 #permalinkColClass#">
+									<div class="col-12 #variables.permalinkColClass#">
 										<span class="data-entry-label d-block">Permalink:</span>
 										<div id="link_name_permalink_display">
-											<cfif len(trim(link_name)) GT 0>
-												<cfif len(trim(link_name)) LT linkCharLimit>
-													<a id="link_name_permalink" href="#Application.serverRootUrl#/namedGroup/#encodeForUrl(link_name)#" target="_blank">/namedGroup/#encodeForHtml(link_name)#</a>
+											<cfif len(trim(undColl.link_name)) GT 0>
+												<cfif len(trim(undColl.link_name)) LT variables.linkCharLimit>
+													<a id="link_name_permalink" href="#Application.serverRootUrl#/namedGroup/#encodeForUrl(undColl.link_name)#" target="_blank">/namedGroup/#encodeForHtml(undColl.link_name)#</a>
 												<cfelse>
 													<a id="link_name_permalink" class="px-1 text-muted" target="_blank"
-															href="#Application.serverRootUrl#/namedGroup/#encodeForUrl(link_name)#"
-															aria-label="Permalink: #Application.serverRootUrl#/namedGroup/#encodeForHtml(link_name)#">
+															href="#Application.serverRootUrl#/namedGroup/#encodeForUrl(undColl.link_name)#"
+															aria-label="Permalink: #Application.serverRootUrl#/namedGroup/#encodeForHtml(undColl.link_name)#">
 														<i class="fas fa-link" aria-hidden="true"></i>
 													</a>
 												</cfif>
@@ -809,7 +809,7 @@ limitations under the License.
 										<label for="description" id="description_label" class="data-entry-label">Overview (<span id="length_description"></span>)</label>
 										<textarea id="description" name="description" class="reqdClr data-entry-textarea mt-0 autogrow"
 												onkeyup="countCharsLeft('description',4000,'length_description');"
-												rows="3" aria-labelledby="description_label" >#encodeForHtml(description)#</textarea>
+												rows="3" aria-labelledby="description_label" >#encodeForHtml(undColl.description)#</textarea>
 									</div>
 									<script>
 										// make selected textareas autogrow as text is entered.
@@ -821,16 +821,16 @@ limitations under the License.
 										});
 									</script>
 									<div class="col-12 col-md-3">
-										<cfset current_type = "#underscore_collection_type#">
+										<cfset variables.current_type = "#undColl.underscore_collection_type#">
 										<label for="underscore_collection_type" class="reqClr data-entry-label" id="underscore_collection_type_label">Type</label>
 										<select name="underscore_collection_type" id="underscore_collection_type" class="reqdClr data-entry-select">
 											<cfloop query="ctunderscore_collection_type">
-												<cfif current_type EQ ctunderscore_collection_type.underscore_collection_type>
-													<cfset sel='selected="selected"'>
+												<cfif variables.current_type EQ ctunderscore_collection_type.underscore_collection_type>
+													<cfset variables.sel='selected="selected"'>
 												<cfelse>
-													<cfset sel = "">
+													<cfset variables.sel = "">
 												</cfif> 
-												<option value="#ctunderscore_collection_type.underscore_collection_type#" #sel#>#ctunderscore_collection_type.underscore_collection_type#</option>
+												<option value="#ctunderscore_collection_type.underscore_collection_type#" #variables.sel#>#ctunderscore_collection_type.underscore_collection_type#</option>
 											</cfloop>
 										</select>
 									</div>
@@ -843,18 +843,18 @@ limitations under the License.
 									<script>
 										$(document).ready(function () {
 											$('##html_description').jqxEditor({lineBreak:"p"});
-											$('##html_description').jqxEditor("val","#encodeForJavaScript(trim(html_description))#");
+											$('##html_description').jqxEditor("val","#encodeForJavaScript(trim(undColl.html_description))#");
 										});
 									</script>
 								</div>
 								<div class="form-row mb-0">
 									<div class="col-12 col-md-4">
 										<label for="displayed_media_filename" id="displayed_media_filename_label" class="data-entry-label">Filename of first specimen image</label>
-										<input type="text" id="displayed_media_filename" class="data-entry-input" aria-labelledby="displayed_media_filename_label" value="#displayed_media_filename#" >
+										<input type="text" id="displayed_media_filename" class="data-entry-input" aria-labelledby="displayed_media_filename_label" value="#undColl.displayed_media_filename#" >
 									</div>
 									<div class="col-12 col-md-4">
 										<label for="displayed_media_id" id="displayed_media_id_label" class="data-entry-label">MediaID of first specimen image</label>
-										<input type="text" id="displayed_media_id" name="displayed_media_id" class="data-entry-input bg-light" aria-labelledby="displayed_media_id_label" value="#displayed_media_id#" readonly >
+										<input type="text" id="displayed_media_id" name="displayed_media_id" class="data-entry-input bg-light" aria-labelledby="displayed_media_id_label" value="#undColl.displayed_media_id#" readonly >
 									</div>
 									<script>
 										$(document).ready(function() {
@@ -877,7 +877,7 @@ limitations under the License.
 										$('##description').on("change",changed);
 									});
 									function updateFromSave() {
-										$('##headingNameOfCollection').html($('#collection_name#').val());
+										$('##headingNameOfCollection').html($('#undColl.collection_name#').val());
 										// a pending link_name edit is now saved, so re-allow locking it again
 										$('##link_name_toggle_btn').prop('disabled', false);
 									}
@@ -898,22 +898,22 @@ limitations under the License.
 							</form>
 							<script>
 								function reloadAgentBlock() { 
-									loadAgentDivHTML("#underscore_collection_id#","agentBlock"); 
+									loadAgentDivHTML("#undColl.underscore_collection_id#","agentBlock"); 
 								}
 								function reloadCitationBlock() { 
-									loadCitationDivHTML("#underscore_collection_id#","citationBlock"); 
+									loadCitationDivHTML("#undColl.underscore_collection_id#","citationBlock"); 
 								}
 							</script>
 							<div class="form-row mb-0 mt-1 border">
-								<cfset agentBlockContent = getAgentDivHTML(underscore_collection_id = "#underscore_collection_id#")>
+								<cfset variables.agentBlockContent = getAgentDivHTML(undColl.underscore_collection_id = "#undColl.underscore_collection_id#")>
 								<div class="col-12" id="agentBlockHeading">
 									<h2 class="h3">Agents with Roles in this Named Group</h2>
 								</div>
-								<div class="col-12" id="agentBlock">#agentBlockContent#</div>
+								<div class="col-12" id="agentBlock">#variables.agentBlockContent#</div>
 								<div class="col-12 pb-1">
 									<script>
 										function showAddDialog() { 
-											openlinkagenttogroupingdialog("agentDialogDiv", "#underscore_collection_id#", "#collection_name#", reloadAgentBlock);
+											openlinkagenttogroupingdialog("agentDialogDiv", "#undColl.underscore_collection_id#", "#undColl.collection_name#", reloadAgentBlock);
 										}
 									</script>
 									<button id="add_agent_button" class="btn btn-xs btn-secondary" aria-label="add a new agent to this named grouping." onclick="showAddDialog();">Add Agent</button>
@@ -921,15 +921,15 @@ limitations under the License.
 								<div id="agentDialogDiv"></div>
 							</div>
 							<div class="form-row mb-0 mt-1 border">
-								<cfset citationBlockContent = getCitationDivHTML(underscore_collection_id = "#underscore_collection_id#")>
+								<cfset variables.citationBlockContent = getCitationDivHTML(undColl.underscore_collection_id = "#undColl.underscore_collection_id#")>
 								<div class="col-12" id="citationBlockHeading">
 									<h2 class="h3">Publications related to this Named Group</h2>
 								</div>
-								<div class="col-12" id="citationBlock">#citationBlockContent#</div>
+								<div class="col-12" id="citationBlock">#variables.citationBlockContent#</div>
 								<div class="col-12 pb-1">
 									<script>
 										function showAddCitationDialog() { 
-											opencitenamedgroupingdialog("citationDialogDiv", "#underscore_collection_id#", "#collection_name#", reloadCitationBlock);
+											opencitenamedgroupingdialog("citationDialogDiv", "#undColl.underscore_collection_id#", "#undColl.collection_name#", reloadCitationBlock);
 										}
 									</script>
 									<button id="add_citation_button" class="btn btn-xs btn-secondary" aria-label="add a new citation to this named grouping." onclick="showAddCitationDialog();">Add Publication</button>
@@ -943,7 +943,7 @@ limitations under the License.
 						<h2 class="h3">Add Catalog Items to Named Group</h2>
 						<div class="row border rounded mb-2 pb-2" >
 							<form name="addCollObjectsUndColl" id="addCollObjectsUndColl" class="col-12">
-							<input type="hidden" id="underscore_collection_id" name="underscore_collection_id" value="#underscore_collection_id#" >
+							<input type="hidden" id="underscore_collection_id" name="underscore_collection_id" value="#undColl.underscore_collection_id#" >
 							<input type="hidden" id="method" name="method" value="addObjectsToUndColl" >
 							<div class="form-row mx-0 my-2">
 								<div class="col-12 col-md-10">
@@ -988,7 +988,7 @@ limitations under the License.
 					<cfquery name="undCollRelationsSum" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="undCollRelationsSum_result">
 						SELECT count(*) as ct
 						FROM underscore_relation 
-						where underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+						where underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#undColl.underscore_collection_id#">
 					</cfquery>
 					<cfif undCollRelationsSum.ct EQ 0>
 						<section class="container-fluid" id="deleteSection">
@@ -999,13 +999,13 @@ limitations under the License.
 											<h2 class="h3" id="existingvalues">There are no cataloged items in this named group.</h2>
 											<form action="/grouping/NamedCollection.cfm" method="post" id="deleteForm">
 												<input type="hidden" name="action" value="delete">
-												<input type="hidden" name="underscore_collection_id" value="#underscore_collection_id#">
+												<input type="hidden" name="underscore_collection_id" value="#undColl.underscore_collection_id#">
 												<button class="btn btn-xs btn-danger mx-3 my-2" id="deleteButton" aria-label="Delete this named group.">Delete This Named Group</button>
 												<script>
 													$(document).ready(function() {
 														$('##deleteButton').bind('click', function(evt){
 															evt.preventDefault();
-															confirmDialog('Delete the #collname# named group? ', 'Delete?', function(){ $('##deleteForm').submit(); }); 
+															confirmDialog('Delete the #variables.collname# named group? ', 'Delete?', function(){ $('##deleteForm').submit(); }); 
 														});
 													});
 												</script>
@@ -1025,7 +1025,7 @@ limitations under the License.
 									<div class="row mt-1 mb-0 pb-0 jqx-widget-header border px-2">
 										<h2 class="h3">
 											Cataloged items in this named group
-											<a href="/Specimens.cfm?execute=true&action=fixedSearch&underscore_coll_id=#encodeForURL(underscore_collection_id)#&underscore_collection=#encodeForUrl(undColl.collection_name)#" target="_blank">(#undCollRelationsSum.ct#)</a>
+											<a href="/Specimens.cfm?execute=true&action=fixedSearch&underscore_coll_id=#encodeForURL(undColl.underscore_collection_id)#&underscore_collection=#encodeForUrl(undColl.collection_name)#" target="_blank">(#undCollRelationsSum.ct#)</a>
 										</h2>
 										<div id="columnPickDialog">
 											<div class="container-fluid">
@@ -1055,16 +1055,16 @@ limitations under the License.
 											</script>
 											<label class="data-entry-label d-inline w-auto mt-1" for="selectMode">Grid Select:</label>
 											<select class="data-entry-select d-inline w-auto mt-1" id="selectMode" onChange="changeSelectMode();">
-												<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="none">Text</option>
-												<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="singlecell">Single Cell</option>
-												<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="singlerow">Single Row</option>
-												<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-												<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+												<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="none">Text</option>
+												<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="singlecell">Single Cell</option>
+												<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="singlerow">Single Row</option>
+												<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+												<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 											</select>
 										</div>
 									</div>
@@ -1140,7 +1140,7 @@ limitations under the License.
 									{ name: 'family', type: 'string' },
 									{ name: 'full_taxon_name', type: 'string' }
 								],
-								url: '/grouping/component/search.cfc?method=getSpecimensInGroup&returnallrecords=true&underscore_collection_id=#underscore_collection_id#',
+								url: '/grouping/component/search.cfc?method=getSpecimensInGroup&returnallrecords=true&underscore_collection_id=#undColl.underscore_collection_id#',
 								timeout: #Application.ajax_timeout#000,  // units not specified, miliseconds? 
 								loadError: function(jqXHR, textStatus, error) { 
 									handleFail(jqXHR,textStatus,error,"retrieving cataloged items in named group");
@@ -1176,8 +1176,8 @@ limitations under the License.
 								autoshowloadelement: true, 
 								columnsreorder: true,
 								groupable: true,
-								selectionmode: '#defaultSelectionMode#',
-								enablebrowserselection: #defaultenablebrowserselection#,
+								selectionmode: '#variables.defaultSelectionMode#',
+								enablebrowserselection: #variables.defaultenablebrowserselection#,
 								altrows: true,
 								showtoolbar: false,
 								ready: function () {
