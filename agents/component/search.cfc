@@ -196,11 +196,6 @@ limitations under the License.
 				left outer join preferred_agent_name ON agent_name.agent_id = preferred_agent_name.agent_id
 				LEFT OUTER JOIN agent ON agent_name.agent_id = agent.agent_id
 				LEFT OUTER JOIN person ON agent.agent_id = person.person_id
-				<cfif isdefined("collected_date") AND len(#collected_date#) gt 0>
-					LEFT OUTER JOIN collector ON agent.agent_id = collector.agent_id
-					LEFT OUTER JOIN cataloged_item on collector.collection_object_id = cataloged_item.collection_object_id
-					LEFT OUTER JOIN collecting_event on cataloged_item.collecting_event_id = collecting_event.collecting_event_id
-				</cfif>
 			WHERE
 				agent.agent_id > -1
 				<cfif isdefined("agent_type") AND len(#agent_type#) gt 0>
@@ -339,24 +334,32 @@ limitations under the License.
 					</cfif>
 				</cfif>
 				<cfif isdefined("collected_date") and len(collected_date) gt 0>
-					AND collector_role = 'c'
-					<cfif isdefined("knowntoyear") and knowntoyear EQ 'yes'>
-						AND (
-							(
-								began_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">
-								OR 
-								ended_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">
-							)
-							AND
-							(substr(began_date,0,4) = substr(ended_date,0,4))
-						)
-					<cfelse>
-						AND (
-							(began_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">)
-							OR (ended_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">)
-							OR (began_date <= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#"> and ended_date >= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and began_date <> '1700-01-01')
-						)
-					</cfif>
+					<!--- a subquery rather than joins, so the select list's functions run once per agent name, not once per collected item --->
+					AND agent.agent_id IN (
+						SELECT collector.agent_id
+						FROM collector
+							JOIN cataloged_item on collector.collection_object_id = cataloged_item.collection_object_id
+							JOIN collecting_event on cataloged_item.collecting_event_id = collecting_event.collecting_event_id
+						WHERE
+							collector.collector_role = 'c'
+							<cfif isdefined("knowntoyear") and knowntoyear EQ 'yes'>
+								AND (
+									(
+										began_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">
+										OR 
+										ended_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">
+									)
+									AND
+									(substr(began_date,0,4) = substr(ended_date,0,4))
+								)
+							<cfelse>
+								AND (
+									(began_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">)
+									OR (ended_date between <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#">)
+									OR (began_date <= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#to_collected_date#"> and ended_date >= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collected_date#"> and began_date <> '1700-01-01')
+								)
+							</cfif>
+					)
 				</cfif>
 				<cfif isdefined("anyName") AND len(anyName) gt 0>
 					<cfif left(anyName,1) is "=">
