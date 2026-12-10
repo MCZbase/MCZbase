@@ -998,7 +998,7 @@ limitations under the License.
 													<!--- if we were given part collection object id values, look up the catalog numbers for them and display for the user --->
 													<!--- used in call from specimen details to find loans from parts. --->
 													<cfif len(variables.collection_object_id) GT 0>
-														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
+														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup_result">
 															select distinct guid 
 															from #session.flatTableName# flat 
 																left join specimen_part on flat.collection_object_id = specimen_part.derived_from_cat_item
@@ -1006,11 +1006,11 @@ limitations under the License.
 																specimen_part.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
 														</cfquery>
 														<cfloop query="guidLookup">
-															<cfif not listContains(specimen_guid,guidLookup.guid)>
+															<cfif not listFind(specimen_guid,guidLookup.guid)>
 																<cfif len(specimen_guid) EQ 0>
 																	<cfset specimen_guid = guidLookup.guid>
 																<cfelse>
-																	<cfset specimen_guid = specimen_guid & "," & guidSearch.guid>
+																	<cfset specimen_guid = specimen_guid & "," & guidLookup.guid>
 																</cfif>
 															</cfif>
 														</cfloop>
@@ -1417,7 +1417,7 @@ limitations under the License.
 													<!--- if we were given part collection object id values, look up the catalog numbers for them and display for the user --->
 													<!--- used in call from specimen details to find loans from parts. --->
 													<cfif len(variables.collection_object_id) GT 0>
-														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
+														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup_result">
 															select distinct guid 
 															from #session.flatTableName# flat 
 																left join specimen_part on flat.collection_object_id = specimen_part.derived_from_cat_item
@@ -1425,11 +1425,11 @@ limitations under the License.
 																specimen_part.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
 														</cfquery>
 														<cfloop query="guidLookup">
-															<cfif not listContains(specimen_guid,guidLookup.guid)>
+															<cfif not listFind(specimen_guid,guidLookup.guid)>
 																<cfif len(specimen_guid) EQ 0>
 																	<cfset specimen_guid = guidLookup.guid>
 																<cfelse>
-																	<cfset specimen_guid = specimen_guid & "," & guidSearch.guid>
+																	<cfset specimen_guid = specimen_guid & "," & guidLookup.guid>
 																</cfif>
 															</cfif>
 														</cfloop>
@@ -1904,7 +1904,7 @@ limitations under the License.
 													<!--- if we were given part collection object id values, look up the catalog numbers for them and display for the user --->
 													<!--- used in call from specimen details to find loans from parts. --->
 													<cfif len(variables.collection_object_id) GT 0>
-														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
+														<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup_result">
 															select distinct guid 
 															from #session.flatTableName# flat 
 																left join specimen_part on flat.collection_object_id = specimen_part.derived_from_cat_item
@@ -1913,11 +1913,11 @@ limitations under the License.
 																OR flat.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
 														</cfquery>
 														<cfloop query="guidLookup">
-															<cfif not listContains(specimen_guid,guidLookup.guid)>
+															<cfif not listFind(specimen_guid,guidLookup.guid)>
 																<cfif len(specimen_guid) EQ 0>
 																	<cfset specimen_guid = guidLookup.guid>
 																<cfelse>
-																	<cfset specimen_guid = specimen_guid & "," & guidSearch.guid>
+																	<cfset specimen_guid = specimen_guid & "," & guidLookup.guid>
 																</cfif>
 															</cfif>
 														</cfloop>
