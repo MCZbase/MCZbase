@@ -324,9 +324,8 @@ limitations under the License.
 										<legend class="h6 mb-0 px-3 border-default field-set-legend w-auto bg-teal">Citation Details</legend>
 										<div class="form-row">
 											<div class="col-12 col-md-6 col-xl-4">
-												<input type="hidden" id="collection_object_id" name="cited_collection_object_id" value="#encodeForHtml(variables.collection_object_id)#">
 												<cfif len(variables.collection_object_id) GT 0>
-													<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
+													<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup_result">
 														select distinct guid 
 														from 
 															<cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat 
@@ -355,7 +354,7 @@ limitations under the License.
 													aria-label="Set cited cataloged item to not null for any match">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" name="related_cataloged_item" value="#encodeForHtml(variables.related_cataloged_item)#" id="related_cataloged_item" placeholder="MCZ:Coll:nnnnn" onchange="$('##collection_object_id').val('');" aria-label="MCZ:Coll:nnnnn">
+												<input type="text" name="related_cataloged_item" value="#encodeForHtml(variables.related_cataloged_item)#" id="related_cataloged_item" placeholder="MCZ:Coll:nnnnn">
 											</div>
 											<div class="col-12 col-md-6 col-xl-2">
 												<label for="type_status">Citation Type Status</label>
