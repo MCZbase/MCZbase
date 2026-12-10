@@ -3018,7 +3018,7 @@ $(document).ready(function() {
 		var result = "";
 		var transaction_id = rowData['transaction_id'];
 		if (value != "0") {
-			result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/SpecimenResults.cfm?loan_trans_id='+transaction_id+'" target="_blank">'+value+'</a></span>';
+			result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/Specimens.cfm?execute=true&action=fixedSearch&loan_trans_id='+transaction_id+'" target="_blank">'+value+'</a></span>';
 		} else { 
 			result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">'+value+'</span>';
 		}
@@ -3029,7 +3029,7 @@ $(document).ready(function() {
 		var result = "";
 		var transaction_id = rowData['transaction_id'];
 		if (value != "0") {
-			result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/SpecimenResults.cfm?type_status=any&loan_trans_id='+transaction_id+'" target="_blank">'+value+'</a></span>';
+			result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; "><a href="/Specimens.cfm?execute=true&action=fixedSearch&type_status=any&loan_trans_id='+transaction_id+'" target="_blank">'+value+'</a></span>';
 		} else { 
 			result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">'+value+'</span>';
 		}
