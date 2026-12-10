@@ -18,15 +18,15 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfset pageTitle = "Search Agents">
+<cfset variables.pageTitle = "Search Agents">
 
 <cfinclude template = "/shared/_header.cfm">
 
-<cfset defaultSelectionMode = "none">
-<cfif defaultSelectionMode EQ "none">
-	<cfset defaultenablebrowserselection = "true">
+<cfset variables.defaultSelectionMode = "none">
+<cfif variables.defaultSelectionMode EQ "none">
+	<cfset variables.defaultenablebrowserselection = "true">
 <cfelse>
-	<cfset defaultenablebrowserselection = "false">
+	<cfset variables.defaultenablebrowserselection = "false">
 </cfif>	
 
 
@@ -48,12 +48,12 @@ limitations under the License.
 	FROM cttrans_agent_role
 </cfquery>
 
-<cfset REQUEST_PARAMETERS = "agent_id,agent_type,anyName,author_collection,birth_date,collected_date,collector_collection,death_date,execute,first_name,last_name,middle_name,permit_agent_role,prefix,specificagent,suffix,to_birth_date,to_collected_date,to_death_date,trans_agent_collection,trans_agent_role">
-<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
-	<cfparam name="url.#parameterName#" default="">
-	<cfset variables[parameterName] = url[parameterName]>
+<cfset variables.REQUEST_PARAMETERS = "agent_id,agent_type,anyName,author_collection,birth_date,collected_date,collector_collection,death_date,execute,first_name,last_name,middle_name,permit_agent_role,prefix,specificagent,suffix,to_birth_date,to_collected_date,to_death_date,trans_agent_collection,trans_agent_role">
+<cfloop list="#variables.REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = url[variables.parameterName]>
 </cfloop>
-<cfset in_agent_type = variables.agent_type>
+<cfset variables.in_agent_type = variables.agent_type>
 <!--- transaction and permit roles of agents are only searchable by users who can see transactions --->
 <cfif NOT (isdefined("session.roles") AND listfindnocase(session.roles,"manage_transactions"))>
 	<cfset variables.trans_agent_collection = "">
@@ -73,7 +73,7 @@ limitations under the License.
 		<main id="content">
 			<section class="container-fluid" role="search">
 				<cftry>
-					<cfoutput>#renderWikiButtons(buttonClass="btn btn-xs btn-dark help-btnSp-SearchWiki btnSp-shim mr-4 border-0")#</cfoutput>
+					<cfoutput>#renderWikiButtons(variables.buttonClass="btn btn-xs btn-dark help-btnSp-SearchWiki btnSp-shim mr-4 border-0")#</cfoutput>
 					<cfcatch><cfoutput>Error calling renderWikiButtons: #cfcatch.message#</cfoutput></cfcatch>
 				</cftry>
 				<div class="d-flex flex-wrap mx-0 mb-4 mr-md-3 ml-xl-3 mr-xl-4">
@@ -112,14 +112,14 @@ limitations under the License.
 												~
 											</button>,
 											<span class="text-secondary small">comma separated list)</span>
-											<input type="text" id="anyName" name="anyName" value="#encodeForHtml(anyName)#">
+											<input type="text" id="anyName" name="anyName" value="#encodeForHtml(variables.anyName)#">
 										</div>
 										<div class="col-12 col-md-12 col-lg-8 col-xl-7 pb-0 mb-0 mt-0">
 											<div class="form-row mb-0">
 												<div class="col-12 col-md-7 col-xl-8 pr-md-0 mb-0 pb-0">
 													<label for="specificagent">Specific Agent</label>
 													<small id="agentPick_help" class="text-secondary">(select from pick list that appears as you type)</small>
-													<input type="text" id="specificagent" name="specificagent" value="#encodeForHtml(specificagent)#" aria-describedby="agentPick_help">
+													<input type="text" id="specificagent" name="specificagent" value="#encodeForHtml(variables.specificagent)#" aria-describedby="agentPick_help">
 													<script>
 														$(document).ready(function() {
 															makeAgentAutocompleteMeta("specificagent", "agent_id", true);
@@ -128,19 +128,19 @@ limitations under the License.
 												</div>
 												<div class="col-6 col-md-2 col-xl-2 mb-1 mb-0 pb-0">
 													<label for="specificagent">Agent ID</label>
-													<input type="text" id="agent_id" name="agent_id" value="#encodeForHtml(agent_id)#">
+													<input type="text" id="agent_id" name="agent_id" value="#encodeForHtml(variables.agent_id)#">
 												</div>
 												<div class="col-6 col-md-3 col-xl-2 mb-0 pb-0">
 													<label for="agent_type">Agent Type</label>
 													<select id="agent_type" name="agent_type">
 														<option></option>
 														<cfloop query="ctagent_type">
-															<cfif in_agent_type EQ ctagent_type.agent_type><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-															<option value="#ctagent_type.agent_type#" #selected#>#ctagent_type.agent_type#</option>
+															<cfif variables.in_agent_type EQ ctagent_type.agent_type><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+															<option value="#ctagent_type.agent_type#" #variables.selected#>#ctagent_type.agent_type#</option>
 														</cfloop>
 														<cfloop query="ctagent_type">
-															<cfif in_agent_type EQ "!#ctagent_type.agent_type#"><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-															<option value="!#ctagent_type.agent_type#" #selected#>not #ctagent_type.agent_type#</option>
+															<cfif variables.in_agent_type EQ "!#ctagent_type.agent_type#"><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+															<option value="!#ctagent_type.agent_type#" #variables.selected#>not #ctagent_type.agent_type#</option>
 														</cfloop>
 													</select>
 												</div>
@@ -159,17 +159,17 @@ limitations under the License.
 												<select id="prefix" name="prefix">
 													<option></option>
 													<cfloop query="dist_prefix">
-														<cfif prefix EQ dist_prefix.dist_prefix><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-														<option value="#dist_prefix.dist_prefix#" #selected#>#dist_prefix.dist_prefix#</option>
+														<cfif variables.prefix EQ dist_prefix.dist_prefix><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+														<option value="#dist_prefix.dist_prefix#" #variables.selected#>#dist_prefix.dist_prefix#</option>
 													</cfloop>
 													<cfloop query="dist_prefix">
-														<cfif prefix EQ "!#dist_prefix.dist_prefix#"><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-														<option value="!#dist_prefix.dist_prefix#" #selected#>not #dist_prefix.dist_prefix#</option>
+														<cfif variables.prefix EQ "!#dist_prefix.dist_prefix#"><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+														<option value="!#dist_prefix.dist_prefix#" #variables.selected#>not #dist_prefix.dist_prefix#</option>
 													</cfloop>
-													<cfif prefix EQ "NULL"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-													<option value="NULL" #sel# >NULL</option>
-													<cfif prefix EQ "NOT NULL"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-													<option value="NOT NULL" #sel# >NOT NULL</option>
+													<cfif variables.prefix EQ "NULL"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+													<option value="NULL" #variables.sel# >NULL</option>
+													<cfif variables.prefix EQ "NOT NULL"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+													<option value="NOT NULL" #variables.sel# >NOT NULL</option>
 												</select>
 											</div>
 										</div>
@@ -195,7 +195,7 @@ limitations under the License.
 												aria-label="set not null to first name for any first name">
 												Any
 											</button><span class="small text-secondary">)</span>
-											<input type="text" id="first_name" name="first_name" value="#encodeForHtml(first_name)#">
+											<input type="text" id="first_name" name="first_name" value="#encodeForHtml(variables.first_name)#">
 										</div>
 										<div class="col-12 col-md-4 col-lg-3 col-xl-3 mb-0 mb-md-1 pb-0">
 											<label for="middle_name">Middle</label>
@@ -217,7 +217,7 @@ limitations under the License.
 											<button type="button" class="rules" onclick="var e=document.getElementById('middle_name');e.value='NOT NULL';"
 												aria-label="set to NOT NULL for any middle name">Any
 											</button><span class="text-secondary small">)</span>
-											<input type="text" id="middle_name" name="middle_name" value="#encodeForHtml(middle_name)#" aria-labelledby="middle_name_label" >
+											<input type="text" id="middle_name" name="middle_name" value="#encodeForHtml(variables.middle_name)#" aria-labelledby="middle_name_label" >
 										</div>
 										<div class="col-12 col-md-8 col-lg-3 col-xl-3 mb-0 mb-md-1 pb-0">
 											<label for="last_name">Last</label> 
@@ -239,7 +239,7 @@ limitations under the License.
 												aria-label="set last name to not null for any last name">
 												Any
 											</button><span class="text-secondary small">)</span>
-											<input type="text" id="last_name" name="last_name" value="#encodeForHtml(last_name)#">
+											<input type="text" id="last_name" name="last_name" value="#encodeForHtml(variables.last_name)#">
 										</div>
 										<div class="col-12 col-md-4 col-lg-1 col-xl-1 pb-0 mb-1 mb-md-0">
 											<div class="mb-0 pb-2">
@@ -247,17 +247,17 @@ limitations under the License.
 												<select id="suffix" name="suffix">
 													<option></option>
 													<cfloop query="dist_suffix">
-														<cfif suffix EQ dist_suffix.dist_suffix><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-														<option value="#dist_suffix.dist_suffix#" #selected#>#dist_suffix.dist_suffix#</option>
+														<cfif variables.suffix EQ dist_suffix.dist_suffix><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+														<option value="#dist_suffix.dist_suffix#" #variables.selected#>#dist_suffix.dist_suffix#</option>
 													</cfloop>
 													<cfloop query="dist_suffix">
-														<cfif suffix EQ "!#dist_suffix.dist_suffix#"><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-														<option value="!#dist_suffix.dist_suffix#" #selected#>not #dist_suffix.dist_suffix#</option>
+														<cfif variables.suffix EQ "!#dist_suffix.dist_suffix#"><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+														<option value="!#dist_suffix.dist_suffix#" #variables.selected#>not #dist_suffix.dist_suffix#</option>
 													</cfloop>
-													<cfif suffix EQ "NULL"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-													<option value="NULL" #sel#>NULL</option>
-													<cfif suffix EQ "NOT NULL"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-													<option value="NOT NULL" #sel#>NOT NULL</option>
+													<cfif variables.suffix EQ "NULL"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+													<option value="NULL" #variables.sel#>NULL</option>
+													<cfif variables.suffix EQ "NOT NULL"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+													<option value="NOT NULL" #variables.sel#>NOT NULL</option>
 												</select>
 											</div>
 										</div>
@@ -267,11 +267,11 @@ limitations under the License.
 
 							<!--- ========== SECTION 3: Dates ========== --->
 								<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-									<cfset dateWord = "Date">
-									<cfset dateplaceholder = "yyyy-mm-dd or yyyy">
+									<cfset variables.dateWord = "Date">
+									<cfset variables.dateplaceholder = "yyyy-mm-dd or yyyy">
 								<cfelse>
-									<cfset dateWord = "Year">
-									<cfset dateplaceholder = "yyyy">
+									<cfset variables.dateWord = "Year">
+									<cfset variables.dateplaceholder = "yyyy">
 								</cfif>
 								<fieldset class="mt-2 px-2 border-right border-top border-bottom border-left rounded pb-1 field-set">
 									<legend class="h6 my-1 px-3 border-top border-right border-bottom border-left field-set-legend w-auto bg-teal font-weight-bold">Dates</legend>
@@ -281,11 +281,11 @@ limitations under the License.
 											<div class="col-12 col-md-4 px-0 mt-0">
 												<div class="pt-0 pb-1 pb-xl-0 mb-0">
 													<div class="date d-flex flex-wrap bg-light border pb-2 mb-2 mt-0 mb-md-0 mr-md-1 pt-1 mx-0 rounded justify-content-center">
-														<label class="data-entry-label px-3 px-xl-4 mx-1 mb-0" for="birth_date">#dateWord# Of Birth</label>
-														<input type="text" name="birth_date" id="birth_date" class="datetimeinput data-entry-input w-100 col-5 px-1 py-0" placeholder="start #dateplaceholder#" value="#encodeForHtml(birth_date)#" aria-label="start of range for #dateWord# of birth">
+														<label class="data-entry-label px-3 px-xl-4 mx-1 mb-0" for="birth_date">#variables.dateWord# Of Birth</label>
+														<input type="text" name="birth_date" id="birth_date" class="datetimeinput data-entry-input w-100 col-5 px-1 py-0" placeholder="start #variables.dateplaceholder#" value="#encodeForHtml(variables.birth_date)#" aria-label="start of range for #variables.dateWord# of birth">
 														<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 														<label class="data-entry-label sr-only" for="to_birth_date">end of search range for date of birth</label>
-														<input type="text" name="to_birth_date" id="to_birth_date" value="#encodeForHtml(to_birth_date)#" class="datetimeinput data-entry-input w-100 col-5" placeholder="end #dateplaceholder#" title="end of date range">
+														<input type="text" name="to_birth_date" id="to_birth_date" value="#encodeForHtml(variables.to_birth_date)#" class="datetimeinput data-entry-input w-100 col-5" placeholder="end #variables.dateplaceholder#" title="end of date range">
 													</div>
 												</div>
 											</div>
@@ -294,11 +294,11 @@ limitations under the License.
 											<!--- Death range, always shown --->
 											<div class="pt-0 pb-1 mb-0">
 												<div class="date d-flex flex-wrap bg-light border pb-2 mb-2 mb-md-0 pt-1 mx-md-1 mx-0 rounded justify-content-center">
-													<label class="data-entry-label px-3 px-xl-4 mx-1 mb-0" for="death_date">#dateWord# Of Death</label>
-													<input name="death_date" id="death_date" type="text" class="datetimeinput data-entry-input w-100 col-5 px-1 py-0" placeholder="start #dateplaceholder#" value="#encodeForHtml(death_date)#" aria-label="start of range for #dateWord# of death">
+													<label class="data-entry-label px-3 px-xl-4 mx-1 mb-0" for="death_date">#variables.dateWord# Of Death</label>
+													<input name="death_date" id="death_date" type="text" class="datetimeinput data-entry-input w-100 col-5 px-1 py-0" placeholder="start #variables.dateplaceholder#" value="#encodeForHtml(variables.death_date)#" aria-label="start of range for #variables.dateWord# of death">
 													<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
-													<label for="to_death_date" class="sr-only">end of search range for #dateWord# of death</label>	
-													<input type="text" name="to_death_date" id="to_death_date" value="#encodeForHtml(to_death_date)#" class="datetimeinput w-100 col-5 data-entry-input px-1 py-0" placeholder="end #dateplaceholder#" title="end of date range">
+													<label for="to_death_date" class="sr-only">end of search range for #variables.dateWord# of death</label>	
+													<input type="text" name="to_death_date" id="to_death_date" value="#encodeForHtml(variables.to_death_date)#" class="datetimeinput w-100 col-5 data-entry-input px-1 py-0" placeholder="end #variables.dateplaceholder#" title="end of date range">
 												</div>
 											</div>
 										</div>
@@ -307,10 +307,10 @@ limitations under the License.
 											  <div class="pt-0 mb-0 pb-1">
 												<div class="date d-flex flex-wrap bg-light border pb-2 mb-2 mb-md-0 mt-xl-0 mx-md-1 pt-1 mx-0 rounded justify-content-center">
 													<label class="data-entry-label px-3 px-xl-4 mx-1 mb-0" for="collected_date">Dates Collected</label>
-													<input name="collected_date" id="collected_date" type="text" class="datetimeinput data-entry-input w-100 col-5 px-1 py-0" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(collected_date)#" aria-label="start of range for dates collected">
+													<input name="collected_date" id="collected_date" type="text" class="datetimeinput data-entry-input w-100 col-5 px-1 py-0" placeholder="start yyyy-mm-dd or yyyy" value="#encodeForHtml(variables.collected_date)#" aria-label="start of range for dates collected">
 													<div class="col-1 col-xl-1 text-center px-0"><small> to</small></div>
 													<label class="sr-only" for="to_collected_date">end of search range for dates collected</label>
-													<input type="text" name="to_collected_date" id="to_collected_date" value="#encodeForHtml(to_collected_date)#"  class="datetimeinput w-100 col-5 data-entry-input px-1 py-0" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
+													<input type="text" name="to_collected_date" id="to_collected_date" value="#encodeForHtml(variables.to_collected_date)#"  class="datetimeinput w-100 col-5 data-entry-input px-1 py-0" placeholder="end yyyy-mm-dd or yyyy" title="end of date range">
 												</div>
 											</div>
 										</div>
@@ -332,13 +332,13 @@ limitations under the License.
 														<label for="collector_collection" id="edited_label">Collector in Collection</label>
 														<select id="collector_collection" name="collector_collection">
 															<option></option>
-															<cfif collector_collection EQ "NULL"><cfset selected = "selected='true'"><cfelse><cfset selected = ""></cfif>
-															<option value="NULL" #selected#>Not a Collector</option>
-															<cfif collector_collection EQ "NOT NULL"><cfset selected = "selected='true'"><cfelse><cfset selected = ""></cfif>
-															<option value="NOT NULL" #selected#>Collector (any collection)</option>
+															<cfif variables.collector_collection EQ "NULL"><cfset variables.selected = "selected='true'"><cfelse><cfset variables.selected = ""></cfif>
+															<option value="NULL" #variables.selected#>Not a Collector</option>
+															<cfif variables.collector_collection EQ "NOT NULL"><cfset variables.selected = "selected='true'"><cfelse><cfset variables.selected = ""></cfif>
+															<option value="NOT NULL" #variables.selected#>Collector (any collection)</option>
 															<cfloop query="collections">
-																<cfif collector_collection EQ collections.collection_id ><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-																<option value="#collections.collection_id#" #sel# >#collections.institution_acronym#:#collections.collection#</option>
+																<cfif variables.collector_collection EQ collections.collection_id ><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+																<option value="#collections.collection_id#" #variables.sel# >#collections.institution_acronym#:#collections.collection#</option>
 															</cfloop>
 														</select>
 													</div>
@@ -348,13 +348,13 @@ limitations under the License.
 														<label for="author_collection">Author in Collection </label>
 														<select id="author_collection" name="author_collection">
 															<option></option>
-															<cfif author_collection EQ "NULL"><cfset selected = "selected='true'"><cfelse><cfset selected = ""></cfif>
-															<option value="NULL" #selected#>Not an Author</option>
-															<cfif author_collection EQ "NOT NULL"><cfset selected = "selected='true'"><cfelse><cfset selected = ""></cfif>
-															<option value="NOT NULL" #selected#>Author (any collection)</option>
+															<cfif variables.author_collection EQ "NULL"><cfset variables.selected = "selected='true'"><cfelse><cfset variables.selected = ""></cfif>
+															<option value="NULL" #variables.selected#>Not an Author</option>
+															<cfif variables.author_collection EQ "NOT NULL"><cfset variables.selected = "selected='true'"><cfelse><cfset variables.selected = ""></cfif>
+															<option value="NOT NULL" #variables.selected#>Author (any collection)</option>
 															<cfloop query="collections">
-																<cfif author_collection EQ collections.collection_id ><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-																<option value="#collections.collection_id#" #sel# >#collections.institution_acronym#:#collections.collection#</option>
+																<cfif variables.author_collection EQ collections.collection_id ><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+																<option value="#collections.collection_id#" #variables.sel# >#collections.institution_acronym#:#collections.collection#</option>
 															</cfloop>
 														</select>
 													</div>
@@ -365,13 +365,13 @@ limitations under the License.
 															<label for="trans_agent_collection">Collection Transactions</label>
 															<select id="trans_agent_collection" name="trans_agent_collection">
 																<option></option>
-																<cfif trans_agent_collection EQ "NULL"><cfset selected = "selected='true'"><cfelse><cfset selected = ""></cfif>
-																<option value="NULL" #selected#>No Transaction Roles</option>
-																<cfif trans_agent_collection EQ "NOT NULL"><cfset selected = "selected='true'"><cfelse><cfset selected = ""></cfif>
-																<option value="NOT NULL" #selected#>Transaction in some collection</option>
+																<cfif variables.trans_agent_collection EQ "NULL"><cfset variables.selected = "selected='true'"><cfelse><cfset variables.selected = ""></cfif>
+																<option value="NULL" #variables.selected#>No Transaction Roles</option>
+																<cfif variables.trans_agent_collection EQ "NOT NULL"><cfset variables.selected = "selected='true'"><cfelse><cfset variables.selected = ""></cfif>
+																<option value="NOT NULL" #variables.selected#>Transaction in some collection</option>
 																<cfloop query="collections">
-																	<cfif trans_agent_collection EQ collections.collection_id ><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-																	<option value="#collections.collection_id#" #sel# >#collections.institution_acronym#:#collections.collection#</option>
+																	<cfif variables.trans_agent_collection EQ collections.collection_id ><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+																	<option value="#collections.collection_id#" #variables.sel# >#collections.institution_acronym#:#collections.collection#</option>
 																</cfloop>
 															</select>
 														</div>
@@ -381,17 +381,17 @@ limitations under the License.
 															<label for="trans_agent_role">Transaction Role</label>
 															<select id="trans_agent_role" name="trans_agent_role">
 																<option></option>
-																<cfif variables.trans_agent_role EQ "NULL"><cfset selected = "selected='true'"><cfelse><cfset selected = ""></cfif>
-																<option value="NULL" #selected#>No Transaction Roles</option>
-																<cfif variables.trans_agent_role EQ "NOT NULL"><cfset selected = "selected='true'"><cfelse><cfset selected = ""></cfif>
-																<option value="NOT NULL" #selected#>Some Transaction Role</option>
+																<cfif variables.trans_agent_role EQ "NULL"><cfset variables.selected = "selected='true'"><cfelse><cfset variables.selected = ""></cfif>
+																<option value="NULL" #variables.selected#>No Transaction Roles</option>
+																<cfif variables.trans_agent_role EQ "NOT NULL"><cfset variables.selected = "selected='true'"><cfelse><cfset variables.selected = ""></cfif>
+																<option value="NOT NULL" #variables.selected#>Some Transaction Role</option>
 																<cfloop query="ctTransAgentRole">
 																	<cfif variables.trans_agent_role EQ ctTransAgentRole.trans_agent_role >
-																		<cfset selected = "selected='true'">
+																		<cfset variables.selected = "selected='true'">
 																	<cfelse>
-																		<cfset selected = "">
+																		<cfset variables.selected = "">
 																	</cfif>
-																	<option value="#ctTransAgentRole.trans_agent_role#" #selected# >#ctTransAgentRole.trans_agent_role#</option>
+																	<option value="#ctTransAgentRole.trans_agent_role#" #variables.selected# >#ctTransAgentRole.trans_agent_role#</option>
 																</cfloop>
 															</select>
 														</div>
@@ -401,14 +401,14 @@ limitations under the License.
 															<label for="permit_agent_role">Permissions &amp; Rights</label>
 															<select id="permit_agent_role" name="permit_agent_role">
 																<option></option>
-																<cfif permit_agent_role EQ 'issued by'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-																<option value="issued by" #sel# >Issued By</option>
-																<cfif permit_agent_role EQ 'issued to'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-																<option value="issued to" #sel# >Issued To</option>
-																<cfif permit_agent_role EQ 'contact'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-																<option value="contact" #sel# >Contact Agent</option>
-																<cfif permit_agent_role EQ 'any'><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-																<option value="any" #sel#>Any</option>
+																<cfif variables.permit_agent_role EQ 'issued by'><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+																<option value="issued by" #variables.sel# >Issued By</option>
+																<cfif variables.permit_agent_role EQ 'issued to'><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+																<option value="issued to" #variables.sel# >Issued To</option>
+																<cfif variables.permit_agent_role EQ 'contact'><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+																<option value="contact" #variables.sel# >Contact Agent</option>
+																<cfif variables.permit_agent_role EQ 'any'><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+																<option value="any" #variables.sel#>Any</option>
 															</select>
 														</div>
 													</div>
@@ -483,16 +483,16 @@ limitations under the License.
 									</script>
 									<label class="data-entry-label d-inline w-auto my-0" for="selectMode">Grid Select:
 										<select class="data-entry-select d-inline w-auto" id="selectMode" onChange="changeSelectMode();">
-											<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="none">Text</option>
-											<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="singlecell">Single Cell</option>
-											<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="singlerow">Single Row</option>
-											<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-											<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+											<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="none">Text</option>
+											<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="singlecell">Single Cell</option>
+											<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="singlerow">Single Row</option>
+											<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+											<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 										</select>
 									</label>
 								</div>
@@ -729,8 +729,8 @@ limitations under the License.
 						autoshowloadelement: false,  // overlay acts as load element for form+results
 						columnsreorder: true,
 						groupable: true,
-						selectionmode: '#defaultSelectionMode#',
-						enablebrowserselection: #defaultenablebrowserselection#,
+						selectionmode: '#variables.defaultSelectionMode#',
+						enablebrowserselection: #variables.defaultenablebrowserselection#,
 						altrows: true,
 						showtoolbar: false,
 						columns: [
@@ -1031,8 +1031,8 @@ limitations under the License.
 </div><!--- overlay container --->
 
 <script src="/shared/js/wikiDrawer.js"></script>
-<cfset action = "search">
-<cfset targetWikiPage = "Agent_Search">
-<cfoutput>#renderWikiDrawer(action, targetWikiPage)#</cfoutput>
+<cfset variables.action = "search">
+<cfset variables.targetWikiPage = "Agent_Search">
+<cfoutput>#renderWikiDrawer(variables.action, variables.targetWikiPage)#</cfoutput>
 
 <cfinclude template = "/shared/_footer.cfm">
