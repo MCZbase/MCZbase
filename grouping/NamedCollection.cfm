@@ -905,7 +905,7 @@ limitations under the License.
 								}
 							</script>
 							<div class="form-row mb-0 mt-1 border">
-								<cfset variables.agentBlockContent = getAgentDivHTML(undColl.underscore_collection_id = "#undColl.underscore_collection_id#")>
+								<cfset variables.agentBlockContent = getAgentDivHTML(underscore_collection_id = "#undColl.underscore_collection_id#")>
 								<div class="col-12" id="agentBlockHeading">
 									<h2 class="h3">Agents with Roles in this Named Group</h2>
 								</div>
@@ -921,7 +921,7 @@ limitations under the License.
 								<div id="agentDialogDiv"></div>
 							</div>
 							<div class="form-row mb-0 mt-1 border">
-								<cfset variables.citationBlockContent = getCitationDivHTML(undColl.underscore_collection_id = "#undColl.underscore_collection_id#")>
+								<cfset variables.citationBlockContent = getCitationDivHTML(underscore_collection_id = "#undColl.underscore_collection_id#")>
 								<div class="col-12" id="citationBlockHeading">
 									<h2 class="h3">Publications related to this Named Group</h2>
 								</div>
