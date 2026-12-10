@@ -336,7 +336,7 @@ limitations under the License.
 														OR flat.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
 													</cfquery>
 													<cfloop query="guidLookup">
-														<cfif not listContains(related_cataloged_item,guidLookup.guid)>
+														<cfif not listFind(related_cataloged_item,guidLookup.guid)>
 															<cfif len(related_cataloged_item) EQ 0>
 																<cfset related_cataloged_item = guidLookup.guid>
 															<cfelse>
