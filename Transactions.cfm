@@ -16,7 +16,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<!--- the page is only reached by GET; each search form posts by ajax to transactions/component/search.cfc --->
+<!--- the page is only reached by GET, obtain variables from URL scope; each search form posts by ajax to transactions/component/search.cfc --->
 <cfset REQUEST_PARAMETERS = "action,execute">
 <cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
 	<cfparam name="url.#parameterName#" default="">
