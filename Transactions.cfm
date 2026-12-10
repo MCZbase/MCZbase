@@ -1785,9 +1785,9 @@ limitations under the License.
 										</div>
 										<script>
 									$(document).ready(function() {
-										$(makeConstrainedAgentPicker('deacc_agent_1','accn_agent_1_id','transaction_agent'));
-										$(makeConstrainedAgentPicker('deacc_agent_2','accn_agent_2_id','transaction_agent'));
-										$(makeConstrainedAgentPicker('deacc_agent_3','accn_agent_3_id','transaction_agent'));
+										$(makeConstrainedAgentPicker('deacc_agent_1','deacc_agent_1_id','transaction_agent'));
+										$(makeConstrainedAgentPicker('deacc_agent_2','deacc_agent_2_id','transaction_agent'));
+										$(makeConstrainedAgentPicker('deacc_agent_3','deacc_agent_3_id','transaction_agent'));
 									});
 									</script> 
 									</div>
