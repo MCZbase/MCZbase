@@ -73,7 +73,7 @@ limitations under the License.
 		<main id="content">
 			<section class="container-fluid" role="search">
 				<cftry>
-					<cfoutput>#renderWikiButtons(variables.buttonClass="btn btn-xs btn-dark help-btnSp-SearchWiki btnSp-shim mr-4 border-0")#</cfoutput>
+					<cfoutput>#renderWikiButtons(buttonClass="btn btn-xs btn-dark help-btnSp-SearchWiki btnSp-shim mr-4 border-0")#</cfoutput>
 					<cfcatch><cfoutput>Error calling renderWikiButtons: #cfcatch.message#</cfoutput></cfcatch>
 				</cftry>
 				<div class="d-flex flex-wrap mx-0 mb-4 mr-md-3 ml-xl-3 mr-xl-4">
