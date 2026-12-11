@@ -57,6 +57,8 @@ other values for some methods.  busy means another batch for the same user is st
 <!--- Media on this server: files under the web directory are checked on disk rather than over http. --->
 <cfset variables.LOCAL_URI_PREFIX = "https://mczbase.mcz.harvard.edu/">
 <cfset variables.LOCAL_IMAGE_URI_PREFIX = "https://mczbase.mcz.harvard.edu/specimen_images/">
+<!--- Camera raw formats the IIIF server can not read, so given no IIIF preview. --->
+<cfset variables.IIIF_UNREADABLE_MIME_TYPES = "image/x-nikon-nef,image/dng">
 <!--- Files larger than these are not read into memory to find their size or hash. --->
 <cfset variables.MAX_BYTES_FOR_CFIMAGE = 31457280><!--- 30 MB --->
 <cfset variables.MAX_BYTES_FOR_HASH_IN_MEMORY = 3145728><!--- 3 MB --->
@@ -1662,6 +1664,7 @@ other values for some methods.  busy means another batch for the same user is st
 		AND len(arguments.rows.height[rowIndex]) GT 0
 		AND len(arguments.rows.width[rowIndex]) GT 0
 		AND arguments.rows.media_type[rowIndex] EQ "image"
+		AND ListFindNoCase(variables.IIIF_UNREADABLE_MIME_TYPES, arguments.rows.mime_type[rowIndex]) EQ 0
 		AND left(arguments.rows.media_uri[rowIndex], len(variables.LOCAL_IMAGE_URI_PREFIX)) EQ variables.LOCAL_IMAGE_URI_PREFIX
 		AND Val(arguments.rows.width[rowIndex]) GTE 400>
 		<!--- Generate a thumbnail link on the iiif server --->

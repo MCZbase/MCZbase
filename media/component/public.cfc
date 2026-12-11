@@ -26,6 +26,8 @@ limitations under the License.
       Set to false to temporarily disable direct use of these image servers without
       changing any calling code. --->
 <cfset MCZ_IMAGE_SERVERS_ENABLED = true>
+<!--- Camera raw formats the IIIF server can not read. --->
+<cfset variables.IIIF_UNREADABLE_MIME_TYPES = "image/x-nikon-nef,image/dng">
 
 <!--- function getMediaBlockHtml safely (with use of is_media_encumbered) display an html block
  serving as an arbitrary media display widget on any MCZbase page in a conistent manner.
@@ -210,7 +212,7 @@ include this function and use it.
 					<cfset iiifFull = "">
 					<cfset xzoom = "">
 					<cfif host EQ "mczbase.mcz.harvard.edu" AND enableIIIF>
-						<cfif media_type EQ 'image' AND left(media.mime_type,6) EQ 'image/' AND media.mime_type NEQ 'image/x-nikon-nef'>
+						<cfif media_type EQ 'image' AND left(media.mime_type,6) EQ 'image/' AND ListFindNoCase(variables.IIIF_UNREADABLE_MIME_TYPES, media.mime_type) EQ 0>
 							<cfset iiifSchemeServerPrefix = "#Application.protocol#://iiif.mcz.harvard.edu/iiif/3/">
 							<cfset iiifIdentifier = "#encodeForURL(media_id)#">
 							<!---cfset iiifFull = "#iiifSchemeServerPrefix##iiifIdentifier#/full/max/0/default.jpg"--->
