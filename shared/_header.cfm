@@ -295,7 +295,7 @@ limitations under the License.
 	<cfset session.institutionlinkcolor = Application.institutionlinkcolor>
 </cfif>
 <header id="header" class="border-bottom">
-	<a href="##content" class="sr-only sr-only-focusable btn-link mx-3 d-block px-2 py-1" aria-label="Skip to main content" title="skip navigation">Skip to main content</a>
+	<a href="##content" class="sr-only sr-only-focusable btn-link mx-3 d-block px-2 py-1">Skip to main content</a>
 	
 	<div class="branding clearfix bg-black">
 		<a href="http://www.harvard.edu/" aria-label="Harvard University HARVARD.EDU">
@@ -309,10 +309,14 @@ limitations under the License.
 		<!---  WARNING: Styles set on these elements must not set the color, this is set in a server or user specific variable --->
 		<ul class="navbar col-11 col-sm-7 col-md-7 col-lg-8 p-0 m-0" style="background-color: #Session.header_color#; ">
 			<li class="nav-item mcz2"> <a href="#Session.institution_url#" target="_blank" rel="noreferrer" style="color: #Session.institutionlinkcolor#;" >#Session.institution_link_text#</a> </li>
-			<li class="nav-item mczbase my-1 py-0"> <a href="/" target="_blank" style="color: #Session.collectionlinkcolor#" >#session.collection_link_text#</a> </li>
+			<li class="nav-item mczbase my-1 py-0"><a href="/" style="color: #Session.collectionlinkcolor#" >#session.collection_link_text#</a> </li>
 		</ul>
 		<ul class="navbar col-12 col-sm-5 col-md-5 col-lg-4 p-0 m-0 d-flex justify-content-end">
-			<li class="nav-item d-flex align-content-end"> <a href="#Session.institution_url#" aria-label="link to MCZ website"> <img class="#Session.header_image_class#" src="#Session.header_image#" width="160" alt="#Session.header_image_alt#"></a> </li>
+			<li class="nav-item d-flex align-content-end">
+				<a href="#Session.institution_url#">
+					<img class="#Session.header_image_class#" src="#Session.header_image#" width="160" alt="#Session.header_image_alt#">
+				</a>
+			</li>
 		</ul>
 	</div>
 	<noscript>
@@ -321,7 +325,7 @@ limitations under the License.
 			<div class="col-12 pb-2">
 				<h1 class="h2 text-center text-danger mt-5 mt-md-3">MCZbase requires Javascript to function.</h1>
 				<cfif isdefined("session.username") and len(#session.username#) gt 0>
-					<a href="/login.cfm?action=signOut" class="btn btn-outline-success py-0 px-2" aria-label="log out username (Last login: date)">Log out #session.username#
+					<a href="/login.cfm?action=signOut" class="btn btn-outline-success py-0 px-2">Log out #session.username#
 					<cfif isdefined("session.last_login") and len(#session.last_login#)gt 0>
 						<small>(Last login: #dateformat(session.last_login, "dd-mmm-yyyy, hh:mm")#)</small>
 					</cfif>
@@ -333,7 +337,7 @@ limitations under the License.
 							<label for="username" class="sr-only"> Username:</label>
 							<input type="text" name="username" id="username" placeholder="username" autocomplete="username" class="loginButtons" style="width:100px;">
 							<label for="password" class="mr-1 sr-only"> Password:</label>
-							<input type="password" id="password" name="password" autocomplete="off" placeholder="password" class="loginButtons" style="width: 80px;">
+							<input type="password" id="password" name="password" autocomplete="current-password" placeholder="password" class="loginButtons" style="width: 80px;">
 							<input type="submit" value="Log In" id="login" class="btn-primary loginButtons">
 						</div>
 					</form>
@@ -365,14 +369,14 @@ limitations under the License.
 			<cfset targetMenu = "production">
 		</cfif>
 		<script>
-			// Keyboard shortcut for Search
-			document.addEventListener ("keydown", function (evt) {
-				if (evt.altKey && evt.key === "m") {
+			// Alt+M opens the Search menu and puts focus on its first item.
+			document.addEventListener("keydown", function (evt) {
+				if (evt.altKey && evt.key.toLowerCase() === "m") {
 					evt.preventDefault();
 					evt.stopPropagation();
-					$('##searchDropdown').click();	
-					$('##specimenMenuItem').focus();	
-					return false;
+					var $toggle = $('##searchDropdown1');
+					$toggle.dropdown('show');
+					$toggle.next('.dropdown-menu').find('.dropdown-item').first().trigger('focus');
 				}
 			});
 		</script>
@@ -383,7 +387,7 @@ limitations under the License.
 				<ul class="navbar-nav nav-fill mr-auto">
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"public")>
 					<li class="nav-item dropdown"> 
-						<a class="nav-link dropdown-toggle px-3 text-left" href="##" id="searchDropdown1" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Search shorcut=alt+m" title="Search (Alt+m)" >Search</a>
+						<a class="nav-link dropdown-toggle px-3 text-left" href="##" id="searchDropdown1" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-keyshortcuts="Alt+M" title="Search (Alt+M)">Search</a>
 						<ul class="dropdown-menu border-0 shadow" aria-labelledby="searchDropdown1">
 							<li> 	
 								<a class="dropdown-item " href="/Specimens.cfm">Specimens</a>
@@ -409,7 +413,7 @@ limitations under the License.
 					</cfif>
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"public")>
 						<li class="nav-item dropdown"> 
-							<a class="nav-link dropdown-toggle px-3 text-left" href="##" id="searchDropdown2" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Search shorcut=alt+m" title="Search (Alt+m)" >Browse</a>
+							<a class="nav-link dropdown-toggle px-3 text-left" href="##" id="searchDropdown2" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Browse</a>
 							<ul class="dropdown-menu border-0 shadow" aria-labelledby="searchDropdown2" style="min-width: 14em; border-radius: .2rem;">
 								<li> 	
 									<a class="dropdown-item" href="/specimens/browseSpecimens.cfm">Browse Specimens</a>
@@ -430,7 +434,7 @@ limitations under the License.
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"coldfusion_user")>
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"data_entry")>
 						<li class="nav-item dropdown">
-							<a class="nav-link dropdown-toggle px-3 text-left" href="" id="aboutDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Data Entry</a>
+							<a class="nav-link dropdown-toggle px-3 text-left" href="##" id="aboutDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Data Entry</a>
 							<ul class="dropdown-menu border-0 shadow" aria-labelledby="aboutDropdown">
 								<li class="d-md-flex align-items-start justify-content-start">
 									<div>
@@ -479,7 +483,7 @@ limitations under the License.
 					</cfif>	
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_specimens")>
 						<li class="nav-item dropdown">
-							<a class="nav-link dropdown-toggle px-3 text-left" href="" id="manageDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Manage Data</a>
+							<a class="nav-link dropdown-toggle px-3 text-left" href="##" id="manageDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Manage Data</a>
 							<ul class="dropdown-menu border-0 shadow" aria-labelledby="manageDropdown">	
 								<li class="d-md-flex align-items-start justify-content-start">		
 									<div>
@@ -560,7 +564,7 @@ limitations under the License.
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_specimens")>
 						<!--- TODO: Review roles and permissions --->
 						<li class="nav-item dropdown">
-							<a class="nav-link dropdown-toggle px-3 text-left" href="" id="curationDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Curation</a>
+							<a class="nav-link dropdown-toggle px-3 text-left" href="##" id="curationDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Curation</a>
 							<ul class="dropdown-menu border-0 shadow" aria-labelledby="curationDropdown">		
 								<li class="d-md-flex align-items-start justify-content-start">		
 									<div>
@@ -604,7 +608,7 @@ limitations under the License.
 					</cfif>
 					<cfif isdefined("session.roles") and ( listcontainsnocase(session.roles,"manage_transactions") or listcontainsnocase(session.roles,"manage_permits") or listcontainsnocase(session.roles,"admin_transactions") or listcontainsnocase(session.roles,"admin_permits") )>
 						<li class="nav-item dropdown">
-							<a class="nav-link dropdown-toggle px-3 text-left" href="" id="transactionDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Transactions</a>
+							<a class="nav-link dropdown-toggle px-3 text-left" href="##" id="transactionDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Transactions</a>
 							<ul class="dropdown-menu border-0 shadow" aria-labelledby="transactionDropdown">
 									<li class="d-md-flex align-items-start justify-content-start">		
 									<div>
@@ -631,29 +635,29 @@ limitations under the License.
 							</ul>
 						</li>
 					</cfif>
-					<li class="nav-item dropdown"> <a class="nav-link dropdown-toggle px-3 text-left" href="" id="reportDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Review Data</a>
-							<ul class="dropdown-menu border-0 shadow" aria-labelledby="reportDropdown">			
-									<li class="d-md-flex align-items-start justify-content-start">		
-									<div>
-										<div class="h5 dropdown-header px-4 text-danger">Reports &amp; Statistics</div>
-										<a class="dropdown-item" href="/reporting/Reports.cfm">List of Reports</a>
-										<a class="dropdown-item" href="/tools/findGap.cfm">Catalog Number Gaps</a>
-										<cfif isdefined("session.roles") and ( listfindnocase(session.roles,"collops") or listfindnocase(session.roles,"curatorial_associate") or listfindnocase(session.roles,"global_admin") )>
-											<a class="dropdown-item" href="/info/queryStats.cfm">Query Statistics</a>
-										</cfif>
-										<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_specimens")>
-											<a class="dropdown-item" href="/metrics/Dashboard.cfm">Reporting Metrics</a>
-											<a class="dropdown-item" href="/metrics/AgentRoles.cfm">Visualize Data</a>
-										</cfif>
-									</div>
-									<div>
-										<div class="h5 dropdown-header px-4 text-danger">Aggregators</div>
-										<a class="dropdown-item" target="_blank" href="https://www.gbif.org/occurrence/map?dataset_key=4bfac3ea-8763-4f4b-a71a-76a6f5f243d3">View MCZ data in GBIF</a>
-										<a class="dropdown-item" target="_blank" href="https://portal.idigbio.org/portal/search?rq={%22recordset%22:%22271a9ce9-c6d3-4b63-a722-cb0adc48863f%22}">View MCZ data in iDigBio</a>
-									</div>
-								</li>
-							</ul>
-						</li>
+					<li class="nav-item dropdown"> <a class="nav-link dropdown-toggle px-3 text-left" href="##" id="reportDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Review Data</a>
+						<ul class="dropdown-menu border-0 shadow" aria-labelledby="reportDropdown">
+							<li class="d-md-flex align-items-start justify-content-start">
+								<div>
+									<div class="h5 dropdown-header px-4 text-danger">Reports &amp; Statistics</div>
+									<a class="dropdown-item" href="/reporting/Reports.cfm">List of Reports</a>
+									<a class="dropdown-item" href="/tools/findGap.cfm">Catalog Number Gaps</a>
+									<cfif isdefined("session.roles") and ( listfindnocase(session.roles,"collops") or listfindnocase(session.roles,"curatorial_associate") or listfindnocase(session.roles,"global_admin") )>
+										<a class="dropdown-item" href="/info/queryStats.cfm">Query Statistics</a>
+									</cfif>
+									<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_specimens")>
+										<a class="dropdown-item" href="/metrics/Dashboard.cfm">Reporting Metrics</a>
+										<a class="dropdown-item" href="/metrics/AgentRoles.cfm">Visualize Data</a>
+									</cfif>
+								</div>
+								<div>
+									<div class="h5 dropdown-header px-4 text-danger">Aggregators</div>
+									<a class="dropdown-item" target="_blank" href="https://www.gbif.org/occurrence/map?dataset_key=4bfac3ea-8763-4f4b-a71a-76a6f5f243d3">View MCZ data in GBIF</a>
+									<a class="dropdown-item" target="_blank" href="https://portal.idigbio.org/portal/search?rq={%22recordset%22:%22271a9ce9-c6d3-4b63-a722-cb0adc48863f%22}">View MCZ data in iDigBio</a>
+								</div>
+							</li>
+						</ul>
+					</li>
 					<!--- Admin menu roles, checked with listfindnocase so a role name never matches part of another. --->
 					<cfset adminMenuGlobalAdmin = false>
 					<cfset adminMenuCodeTables = false>
@@ -773,11 +777,12 @@ limitations under the License.
 				</ul>
 				<ul class="navbar-nav ml-auto">
 					<cfif isdefined("session.username") and len(#session.username#) gt 0>
-						<li class="nav-item dropdown mr-xl-0"> <a id="dropdownMenu5" href="" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="nav-link dropdown-toggle px-3 px-xl-2 text-left">Account
+						<li class="nav-item dropdown mr-xl-0">
+							<a id="dropdownMenu5" href="##" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="nav-link dropdown-toggle px-3 px-xl-2 text-left">Account
 							<cfif isdefined("session.username") and len(#session.username#) gt 0 and session.roles contains "public">
-								<i class="fas fa-user-check color-green"></i>
-								<cfelse>
-								<i class="fas fa-user-cog text-body"></i>
+								<i aria-hidden="true" class="fas fa-user-check color-green"></i>
+							<cfelse>
+								<i aria-hidden="true" class="fas fa-user-cog text-body"></i>
 							</cfif>
 							</a>
 							<ul aria-labelledby="dropdownMenu5" class="dropdown-menu dropdown-menu-right border-0 shadow">
@@ -791,13 +796,12 @@ limitations under the License.
 							</ul>
 						</li>
 					</cfif>
-			
 				</ul>
 			</div>
 			<cfif isdefined("session.username") and len(#session.username#) gt 0>
 				<form class="form-inline logout-style" name="signOut" method="post" action="/login.cfm">
 					<input type="hidden" name="action" value="signOut">
-					<button class="btn btn-outline-success logout" aria-label="logout" onclick="signOut.action.value='signOut';submit();" target="_top">Log out #session.username#
+					<button class="btn btn-outline-success logout" onclick="signOut.action.value='signOut';submit();">Log out #session.username#
 						<cfif isdefined("session.last_login") and len(#session.last_login#)gt 0>
 							<small>(Last login: #dateformat(session.last_login, "dd-mmm-yyyy, hh:mm")#)</small>
 						</cfif>
@@ -848,9 +852,9 @@ limitations under the License.
 					<input type="hidden" name="gotopage" value="#encodeForHtmlAttribute(gtp)#">
 					<div class="login-form" id="header_login_form_div">
 						<label for="username" class="sr-only"> Username:</label>
-						<input type="text" name="username" id="username" placeholder="username" class="loginfields d-inline loginButtons loginfld1">
+						<input type="text" name="username" id="username" placeholder="username" autocomplete="username" class="loginfields d-inline loginButtons loginfld1">
 						<label for="password" class="mr-1 sr-only"> Password:</label>
-						<input type="password" id="password" name="password" autocomplete="off" placeholder="password" class="loginButtons loginfields d-inline loginfld2">
+						<input type="password" id="password" name="password" autocomplete="current-password" placeholder="password" class="loginButtons loginfields d-inline loginfld2">
 						<input type="submit" value="Log In" id="login" class="btn-primary loginButtons" onClick="logIn.action.value='signIn';submit();">
 						<input type="submit" value="Register" class="btn-primary loginButtons" id="create_account" onClick="logIn.action.value='loginForm';logIn.mode.value='register';submit();">
 					</div>
