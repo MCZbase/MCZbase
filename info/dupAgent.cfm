@@ -1,3 +1,12 @@
+<!--- action (fullDup, shareFL), start, stop and int (next, prev) arrive by GET from the links on this page; it is opened with no parameters from the reports page --->
+<cfset REQUEST_PARAMETERS = "action,start,stop,int">
+<cfloop list="#REQUEST_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "nothing">
+</cfif>
 <cfinclude template="/includes/_header.cfm">
 <script src="/lib/misc/sorttable.js"></script>
 <script>
@@ -32,7 +41,7 @@
     <div style="width: 100%;">
         <div style="width: 54em; margin: 0 auto;padding-bottom: 3em;">
 <cfset title="Agent Duplicates">
-<cfif action is "nothing">
+<cfif variables.action EQ "nothing">
     <h2>Cleaning up agents</h2>
 	<p>
 		The following links perform queries that attempt to locate duplicate agents. Not all results will be duplicates
@@ -128,26 +137,18 @@
     <p><a href="dupAgent.cfm?action=shareFL">Find Person agents that share first and last name</a></p>
     </div>
 </cfif>
-<cfif not isdefined("start")>
-	<cfset start=1>
+<cfif NOT isValid("integer", variables.start) OR NOT isValid("integer", variables.stop)>
+	<cfset variables.start=1>
+	<cfset variables.stop=100>
 </cfif>
-<cfif not isdefined("stop")>
-	<cfset stop=100>
+<cfif variables.int EQ "next">
+	<cfset variables.start=variables.start+100>
+	<cfset variables.stop=variables.stop+100>
+<cfelseif variables.int EQ "prev">
+	<cfset variables.start=variables.start-100>
+	<cfset variables.stop=variables.stop-100>
 </cfif>
-<cfif NOT isValid("integer", start) OR NOT isValid("integer", stop)>
-	<cfset start=1>
-	<cfset stop=100>
-</cfif>
-<cfif isdefined("int")>
-	<cfif int is "next">
-		<cfset start=start+100>
-		<cfset stop=stop+100>
-	<cfelseif int is "prev">
-		<cfset start=start-100>
-		<cfset stop=stop-100>
-	</cfif>
-</cfif>
-<cfif action is "shareFL">
+<cfif variables.action EQ "shareFL">
 	<cfquery name="d" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		Select * from (
 			Select a.*, rownum rnum From (
@@ -166,13 +167,13 @@
 					per1.person_id != per2.person_id  
 				order by
 					per1.first_name,per1.last_name
-			) a where rownum <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#stop#">
-		) where rnum >= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#start#">
+			) a where rownum <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.stop#">
+		) where rnum >= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.start#">
 	</cfquery>
-	#start# to #stop# Persons that share first and last name.
+	#variables.start# to #variables.stop# Persons that share first and last name.
 </cfif>
 
-<cfif action is "fullDup">
+<cfif variables.action EQ "fullDup">
 	<cfquery name="d" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">		
 		Select * from (
 			Select a.*, rownum rnum From (
@@ -194,17 +195,17 @@
 					b.agent_name
 				order by
 					a.agent_name
-			) a where rownum <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#stop#">
-		) where rnum >= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#start#">
+			) a where rownum <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.stop#">
+		) where rnum >= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.start#">
 	</cfquery>
         <h2>Duplicate Agents?</h2>
-	#start# to #stop# Agents that fully share a namestring (in orange).
+	#variables.start# to #variables.stop# Agents that fully share a namestring (in orange).
 </cfif>
-<cfif isdefined("d")>
-	<cfif start gt 1>
-		<a href="dupAgent.cfm?action=#action#&start=#start#&stop=#stop#&int=prev">[ previous 100 ]</a>
+<cfif structKeyExists(variables,"d")>
+	<cfif variables.start GT 1>
+		<a href="dupAgent.cfm?action=#encodeForUrl(variables.action)#&start=#variables.start#&stop=#variables.stop#&int=prev">[ previous 100 ]</a>
 	</cfif>
-	<a href="dupAgent.cfm?action=#action#&start=#start#&stop=#stop#&int=next">[ next 100 ]</a>
+	<a href="dupAgent.cfm?action=#encodeForUrl(variables.action)#&start=#variables.start#&stop=#variables.stop#&int=next">[ next 100 ]</a>
 	<a href="dupAgent.cfm">[ start over ]</a>
 	<table border id="t" class="sortable">
 		<tr>

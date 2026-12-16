@@ -1,3 +1,9 @@
+<!--- opened with no parameters; action (download) arrives by GET from the Download link on this page --->
+<cfparam name="url.action" default="">
+<cfset variables.action = url.action>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "nothing">
+</cfif>
 <cfinclude template="/includes/_header.cfm">
 <script src="/lib/misc/sorttable.js"></script>
 <cfset title="part/loan summary">
@@ -79,7 +85,7 @@
 		SAMPLED_FROM_OBJ_ID
 </cfquery>
 
-<cfif action is "nothing">
+<cfif variables.action EQ "nothing">
 	<a href="part_data_download.cfm?action=download">Download</a>
 	<table border="1" id="d" class="sortable">
 		<tr>
@@ -137,7 +143,7 @@
 		</cfloop>
 	</table>
 </cfif>
-<cfif action is "download">
+<cfif variables.action EQ "download">
 	<cfset ac="CatNum,#session.CustomOtherIdentifier#,ScientificName,BeganDate,EndedDate,VerbatimDate,AccesionedDate,Part,Modifier,Pres,InBarcode,Loan">
 	<cfset variables.encoding="UTF-8">
 	<cfset fname = "ArctosData_#session.DownloadFileID#.csv">

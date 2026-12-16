@@ -1,6 +1,15 @@
+<!--- opened with no parameters from the reports page; the collection form posts action (show) and collection_id back to this page --->
+<cfset POSTED_FIELDS = "action,collection_id">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "nothing">
+</cfif>
 <cfinclude template = "/includes/_header.cfm">
 <cfset title = "Partless Specimens">
-<cfif action is "nothing">
+<cfif variables.action EQ "nothing">
 <cfoutput>
 	<h2>Find specimens with no parts</h2>
 <cfquery name="d" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -12,14 +21,14 @@
 	<select name="collection_id" id="collection_id">
 		<option value="">All</option>
 		<cfloop query="d">
-			<option value="#collection_id#">#collection#</option>
+			<option value="#d.collection_id#">#d.collection#</option>
 		</cfloop>
 	</select>
 	<input type="submit" class="lnkBtn" value="Go">
 </form>
 </cfoutput>
 </cfif>
-<cfif action is "show">
+<cfif variables.action EQ "show">
 <cfoutput>
 <h2>The following specimens have no parts.</h2>
 <cfquery name="d" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -34,8 +43,8 @@
 		collection.collection_id = cataloged_item.collection_id and
 		cataloged_item.collection_object_id=specimen_part.derived_From_cat_item (+) and
 		specimen_part.derived_from_cat_item is null
-		<cfif isdefined("collection_id") and collection_id gt 0>
-			and collection.collection_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_id#">
+		<cfif len(variables.collection_id) GT 0>
+			and collection.collection_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
 		</cfif>
 	order by
 		collection.collection,
