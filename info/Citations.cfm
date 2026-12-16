@@ -1,9 +1,18 @@
+<!--- opened with no parameters; the citations by taxonomy form posts action (CitTax), collection_id and ismatch back to this page --->
+<cfset POSTED_FIELDS = "action,collection_id,ismatch">
+<cfloop list="#POSTED_FIELDS#" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "nothing">
+</cfif>
 <cfinclude template="/includes/_header.cfm">
 <cfoutput>
     <div style="width: 100%;">
         <div style="width: 54em;margin:0 auto;padding: 1em 0 5em 0;">
 <cfset title="Citation Statistics">
-<cfif action is "nothing">
+<cfif variables.action EQ "nothing">
 	<h2>Citation Summary</h2>
 	<cfquery name="citColl" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT 
@@ -43,7 +52,7 @@
 		<select name="collection_id" id="collection_id">
 			<option value="">Any</option>
 			<cfloop query="ctcollection">
-				<option value="#collection_id#">#collection#</option>
+				<option value="#ctcollection.collection_id#">#ctcollection.collection#</option>
 			</cfloop>
 		</select>
 		<label for="ismatch">ID &amp; Citation match?</label>
@@ -57,7 +66,7 @@
 </cfif>
 
 
-<cfif action is "CitTax">
+<cfif variables.action EQ "CitTax">
 	<cfquery name="cit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT 
 			count(citation.collection_object_id) as cnt,
@@ -73,12 +82,12 @@
 			cataloged_item.collection_object_id=identification.collection_object_id AND
 			identification.accepted_id_fg = 1 AND
 			citation.cited_taxon_name_id = taxonomy.taxon_name_id
-			<cfif isdefined("collection_id") and len(collection_id) gt 0>
-				and cataloged_item.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_id#">
+			<cfif len(variables.collection_id) GT 0>
+				and cataloged_item.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
 			</cfif>
-			<cfif isdefined("ismatch") and ismatch is 0>
+			<cfif variables.ismatch EQ "0">
 				and identification.scientific_name != taxonomy.scientific_name
-			<cfelseif isdefined("ismatch") and ismatch is 1>
+			<cfelseif variables.ismatch EQ "1">
 				and identification.scientific_name = taxonomy.scientific_name
 			</cfif>
 		GROUP BY
