@@ -20,12 +20,12 @@ limitations under the License.
 /* GUID controls.
  * A set of guid controls is rendered by getGuidControlHtml() in /shared/component/vocab_control.cfc,
  * with element ids derived from the name of the guid field:
- *   {fieldName}_guid_type      select of guid types
- *   {fieldName}_search         Edit/Find button: Edit shows the input, Find opens a search on the guid provider
- *   {fieldName}                text input for the guid
- *   {fieldName}_link           the guid as a link, shown in place of the input when the guid is valid
- *   {fieldName}_previous       the saved guid as a link, shown while the guid is being changed
- *   {fieldName}_previous_link  the link within {fieldName}_previous
+ *   {fieldName}_guid_type  select of guid types
+ *   {fieldName}_search     Edit/Find button: Edit shows the input, Find opens a search on the guid provider
+ *   {fieldName}            text input for the guid
+ *   {fieldName}_link       the guid as a link: in place of the input when the guid is valid, and
+ *                          beneath the input, showing the saved guid, while the guid is edited.
+ * The link holds the saved guid and its resolvable link in data-saved-guid and data-saved-href.
  * Pages call initGuidControl() for each set, and guidSaved() after a successful save.
  */
 
@@ -41,16 +41,15 @@ function initGuidControl(fieldName, searchTextFunction, nameSelector) {
 	var typeControl = fieldName + '_guid_type';
 	var searchControl = fieldName + '_search';
 	var linkControl = fieldName + '_link';
-	var previousControl = fieldName + '_previous';
-	setGuidControlVisibility(typeControl, fieldName, linkControl, searchControl, previousControl);
+	setGuidControlVisibility(typeControl, fieldName, linkControl, searchControl);
 	$('#'+searchControl).on('click', function (evt) {
-		switchGuidEditToFind(fieldName, searchControl, linkControl, evt, previousControl);
+		switchGuidEditToFind(fieldName, searchControl, linkControl, evt);
 	});
 	$('#'+typeControl).on('change', function () {
-		changeGuidType(typeControl, fieldName, linkControl, searchControl, searchTextFunction(), previousControl);
+		changeGuidType(typeControl, fieldName, linkControl, searchControl, searchTextFunction());
 	});
 	$('#'+fieldName).on('blur', function () {
-		getGuidTypeInfo($('#'+typeControl).val(), fieldName, linkControl, searchControl, searchTextFunction(), previousControl);
+		getGuidTypeInfo($('#'+typeControl).val(), fieldName, linkControl, searchControl, searchTextFunction());
 	});
 	if (nameSelector) {
 		$(nameSelector).on('change', function () {
@@ -59,39 +58,47 @@ function initGuidControl(fieldName, searchTextFunction, nameSelector) {
 	}
 };
 
-/** After a successful save, make the saved guid the previous value for the next edit, and hide
- * the previous value.
+/** After a successful save, record the guid in the input as the saved guid, and show it as the
+ * link beneath the input if the input is still shown.
  *
  * @param fieldName the name of the guid field, as passed to initGuidControl().
  */
 function guidSaved(fieldName) {
 	var guid = $('#'+fieldName).val();
-	var previousLink = $('#'+fieldName+'_previous_link');
-	if (guid.length == 0) {
-		previousLink.text("").attr("href", "");
-	} else {
-		var href = guid;
-		if ($('#'+fieldName+'_link').text() == guid) {
-			href = $('#'+fieldName+'_link').attr("href");
-		}
-		previousLink.text(guid).attr("href", href);
+	var link = $('#'+fieldName+'_link');
+	var href = guid;
+	if (link.text() == guid) {
+		href = link.attr("href");
 	}
-	$('#'+fieldName+'_previous').hide();
+	link.attr("data-saved-guid", guid).attr("data-saved-href", href);
+	if ($('#'+fieldName).is(':visible')) {
+		showSavedGuidLink(fieldName+'_link');
+	}
+};
+
+/** Show the saved guid as a link, or hide the link if there is no saved guid.
+ *
+ * @param linkControl the id for the anchor showing the guid as a link, without # id selector.
+ */
+function showSavedGuidLink(linkControl) {
+	var link = $('#'+linkControl);
+	var savedGuid = link.attr("data-saved-guid") || "";
+	link.text(savedGuid).attr("href", link.attr("data-saved-href") || "");
+	link.toggle(savedGuid.length > 0);
 };
 
 /** Set which of a set of guid controls are visible when a page loads: the input is hidden when
- * it holds a valid guid (shown as a link instead) or when both it and the guid type are empty,
- * and is shown otherwise, with the previous value, when a saved guid fails the pattern for its
- * type, so that it can be corrected.  Links and buttons without text or target are hidden, as
- * they would otherwise still take keyboard focus.
+ * it holds a valid guid (shown as the link instead) or when both it and the guid type are empty,
+ * and is shown otherwise, with the saved guid as the link beneath it when that guid fails the
+ * pattern for its type, so that it can be corrected.  Buttons without text or target are hidden,
+ * as they would otherwise still take keyboard focus.
  *
  * @param typeControl the id for the select of guid types, without # id selector.
  * @param inputControl the id for the guid text input, without # id selector.
  * @param linkControl the id for the anchor showing the guid as a link, without # id selector.
  * @param searchControl the id for the Edit/Find anchor, without # id selector.
- * @param previousControl the id for the element holding the previous value, without # id selector.
  */
-function setGuidControlVisibility(typeControl, inputControl, linkControl, searchControl, previousControl) {
+function setGuidControlVisibility(typeControl, inputControl, linkControl, searchControl) {
 	var input = $('#'+inputControl);
 	var hasValue = input.val().length > 0;
 	var hasType = ($('#'+typeControl).val() || "").length > 0;
@@ -102,22 +109,11 @@ function setGuidControlVisibility(typeControl, inputControl, linkControl, search
 		showInput = false;
 	}
 	input.toggle(showInput);
-	$('#'+linkControl).toggle(!showInput && $('#'+linkControl).text().trim().length > 0);
+	showSavedGuidLink(linkControl);
 	if (showInput) {
 		setGuidSearchMode(searchControl, 'find');
-		showPreviousGuid(previousControl);
-	} else {
-		$('#'+previousControl).hide();
 	}
 	setGuidSearchVisibility(searchControl);
-};
-
-/** Show the previous value of a guid, if there is one.
- *
- * @param previousControl the id for the element holding the previous value, without # id selector.
- */
-function showPreviousGuid(previousControl) {
-	$('#'+previousControl).toggle($('#'+previousControl+' a').text().trim().length > 0);
 };
 
 /** Set an Edit/Find anchor to Edit (shows the guid input) or Find (opens a search on the guid
@@ -164,50 +160,45 @@ function updateGuidSearchLink(searchControl, searchText) {
 	}
 };
 
-/** On a click of an Edit button, show the guid input, with the previous value beneath it, and
- * change the button to Find.  A click on Find follows its link to the guid provider's search.
+/** On a click of an Edit button, show the guid input, with the saved guid as the link beneath
+ * it, and change the button to Find.  A click on Find follows its link to the guid provider's
+ * search.
  *
  * @param inputControl the id for the input of type text that allows the GUID to be edited, without # id selector.
  * @param searchControl the id for the button which displays Edit or Find, without # id selector.
  * @param linkControl the id for the anchor tag which displays the guid as a hyperlink, without # id selector.
  * @param evt the button click event passed from a click event in the searchControl.
- * @param previousControl optional id for the element holding the previous value, without # id selector.
  * @see getGuidTypeInfo
  */
-function switchGuidEditToFind(inputControl, searchControl, linkControl, evt, previousControl) {
+function switchGuidEditToFind(inputControl, searchControl, linkControl, evt) {
 	if ($('#'+searchControl).hasClass('editGuidButton')) {
 		evt.preventDefault();
-		$('#'+linkControl).hide();
-		if (previousControl) {
-			showPreviousGuid(previousControl);
-		}
+		$('#'+inputControl).show();
+		showSavedGuidLink(linkControl);
 		setGuidSearchMode(searchControl, 'find');
 		setGuidSearchVisibility(searchControl);
-		$('#'+inputControl).show();
 	}
 };
 
 /** Handle a change of guid type: remove the existing guid, which belongs to the old type, show
- * the guid input if a type is selected (hide it if not), keep the previous value in view, and
- * look up the pattern, placeholder and search for the new type.
+ * the guid input if a type is selected (hide it if not), keep the saved guid in view as the
+ * link, and look up the pattern, placeholder and search for the new type.
  *
  * @param typeControl the id for the select of guid types, without # id selector.
  * @param inputControl the id for the guid text input, without # id selector.
  * @param linkControl the id for the anchor showing the guid as a link, without # id selector.
  * @param searchControl the id for the Edit/Find anchor, without # id selector.
  * @param searchText the name to search for on the guid provider.
- * @param previousControl the id for the element holding the previous value, without # id selector.
  * @see getGuidTypeInfo
  */
-function changeGuidType(typeControl, inputControl, linkControl, searchControl, searchText, previousControl) {
+function changeGuidType(typeControl, inputControl, linkControl, searchControl, searchText) {
 	var guidType = $('#'+typeControl).val() || "";
 	$('#'+inputControl).val("");
 	$('#'+inputControl).toggle(guidType.length > 0);
-	$('#'+linkControl).text("").attr("href", "").hide();
-	showPreviousGuid(previousControl);
+	showSavedGuidLink(linkControl);
 	setGuidSearchMode(searchControl, 'find');
 	if (guidType.length > 0) {
-		getGuidTypeInfo(guidType, inputControl, linkControl, searchControl, searchText, previousControl);
+		getGuidTypeInfo(guidType, inputControl, linkControl, searchControl, searchText);
 	} else {
 		$('#'+inputControl).removeAttr("pattern").attr("placeholder", "").attr("title", "Enter a guid");
 		$('#'+searchControl).attr("href", "").attr("data-search-uri", "").hide();
@@ -216,18 +207,17 @@ function changeGuidType(typeControl, inputControl, linkControl, searchControl, s
 
 /** Given a set of guid controls and a guid type, look up the metadata on the guid type, set the
  * pattern and placeholder of the guid input, and validate the guid in it.  A valid guid is shown
- * as a link in place of the input, with an Edit button, and the previous value is hidden; with
- * no valid guid the button is Find, a search on the guid provider for searchText.
+ * as the link in place of the input, with an Edit button; with no valid guid the button is Find,
+ * a search on the guid provider for searchText.
  *
  * @param guid_type a value from ctguid_type for the current type of guid expected to be found in inputControl.
  * @param inputControl the id for the guid text input (without a leading # selector).
  * @param linkControl the id for the anchor that is to take the resolvable guid as an href (without a leading # selector).
  * @param searchControl the id for the Edit/Find anchor (without a leading # selector).
  * @param searchText the name to search for on the guid provider.
- * @param previousControl optional id for the element holding the previous value (without a leading # selector).
  * @see switchGuidEditToFind
  */
-function getGuidTypeInfo(guid_type, inputControl, linkControl, searchControl, searchText, previousControl) {
+function getGuidTypeInfo(guid_type, inputControl, linkControl, searchControl, searchText) {
 	if (!guid_type) {
 		// no guid type, so no pattern or search
 		$('#'+searchControl).attr("href", "").attr("data-search-uri", "");
@@ -261,9 +251,6 @@ function getGuidTypeInfo(guid_type, inputControl, linkControl, searchControl, se
 					}
 					$('#'+linkControl).attr("href",newlink).text(guid).show();
 					$('#'+inputControl).hide();
-					if (previousControl) {
-						$('#'+previousControl).hide();
-					}
 					setGuidSearchMode(searchControl, 'edit');
 				} else {
 					setGuidSearchMode(searchControl, 'find');

@@ -76,10 +76,9 @@ limitations under the License.
 
 <!---
 	Function getGuidControlHtml render the set of controls for a guid field: a guid type picker, an
-	Edit/Find button, the guid input, the guid as a link, and the previous value as a link, grouped
-	under one legend.  Element ids are derived from fieldName, as initGuidControl() in
-	/shared/js/vocabulary_scripts.js expects: {fieldName}_guid_type, {fieldName}_search, {fieldName},
-	{fieldName}_link, {fieldName}_previous and {fieldName}_previous_link.
+	Edit/Find button, and the guid input and the guid as a link, grouped under one legend.  Element
+	ids are derived from fieldName, as initGuidControl() in /shared/js/vocabulary_scripts.js expects:
+	{fieldName}_guid_type, {fieldName}_search, {fieldName} and {fieldName}_link.
 	@param fieldName the name of the guid field, also the name of the input, e.g. agentguid.
 	@param appliesTo the ctguid_type.applies_to value for the field, e.g. agent.agentguid.
 	@param legend the text naming the set of controls.
@@ -166,13 +165,10 @@ limitations under the License.
 						</cfloop>
 					</select>
 					<a href="#encodeForHtml(searchHref)#" id="#arguments.fieldName#_search" target="_blank" class="#searchClass#" data-search-uri="#encodeForHtml(searchUri)#">#searchText#</a>
-					<!--- The guid shows either as a link or, while being edited, as the input with the previous value beneath it. --->
+					<!--- The guid link is shown in place of the input, and beneath it, showing the saved guid, while the guid is edited. --->
 					<div class="flex-grow-1">
 						<input type="text" class="data-entry-input" name="#arguments.fieldName#" id="#arguments.fieldName#" value="#encodeForHtml(arguments.guid)#" placeholder="#encodeForHtml(placeholder)#" #patternAttribute#>
-						<a id="#arguments.fieldName#_link" href="#encodeForHtml(link)#" target="_blank" class="px-2 small90 wrapurl">#encodeForHtml(arguments.guid)#</a>
-						<div id="#arguments.fieldName#_previous" class="small90">
-							Previous: <a id="#arguments.fieldName#_previous_link" href="#encodeForHtml(link)#" target="_blank" class="wrapurl">#encodeForHtml(arguments.guid)#</a>
-						</div>
+						<a id="#arguments.fieldName#_link" href="#encodeForHtml(link)#" target="_blank" class="px-2 small90 wrapurl" data-saved-guid="#encodeForHtml(arguments.guid)#" data-saved-href="#encodeForHtml(link)#">#encodeForHtml(arguments.guid)#</a>
 					</div>
 				</div>
 			</fieldset>
