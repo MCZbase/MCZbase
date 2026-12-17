@@ -18,10 +18,23 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfif not isdefined("action")>
-	<cfset action="findAll">
+<!--- findAll, new and edit are reached by GET; the new form posts saveNew. --->
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<cfset variables.action = "findAll">
+<cfif len(url.action) GT 0>
+	<cfset variables.action = url.action>
 </cfif>
-<cfswitch expression="#action#">
+<cfif len(form.action) GT 0>
+	<cfset variables.action = form.action>
+</cfif>
+<!--- search parameters (and the link to this search, with execute=true to run it on load), and the record to edit --->
+<cfset variables.URL_PARAMETERS = "execute,number_series,number,pattern,coll_event_num_series_id">
+<cfloop list="#variables.URL_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = url[variables.parameterName]>
+</cfloop>
+<cfswitch expression="#variables.action#">
 	<cfcase value="findAll">
 		<cfset pageTitle = "Search Collecting Event Number Series">
 	</cfcase>
@@ -38,21 +51,16 @@ limitations under the License.
 <!---------------------------------------------------------------------------------->
 <cfinclude template = "/shared/_header.cfm">
 
-<cfset defaultSelectionMode = "none">
-<cfif defaultSelectionMode EQ "none">
-	<cfset defaultenablebrowserselection = "true">
+<cfset variables.defaultSelectionMode = "none">
+<cfif variables.defaultSelectionMode EQ "none">
+	<cfset variables.defaultenablebrowserselection = "true">
 <cfelse>
-	<cfset defaultenablebrowserselection = "false">
+	<cfset variables.defaultenablebrowserselection = "false">
 </cfif>	
 <!---------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="findAll">
 		<div id="overlaycontainer" style="position: relative;">
-			<!--- ensure fields have empty values present if not defined. --->
-			<cfif not isdefined("number_series")><cfset number_series=""></cfif>
-			<cfif not isdefined("number")><cfset number=""></cfif>
-			<cfif not isdefined("pattern")><cfset pattern=""></cfif>
-			<cfif not isdefined("remarks")><cfset remarks=""></cfif>
 			<!--- Search Form --->
 			<cfoutput>
 				<main  id="content">
@@ -68,17 +76,21 @@ limitations under the License.
 										<div class="form-row my-2">
 											<div class="col-md-6">
 												<label for="number_series" class="data-entry-label" id="number_series_label">Name for the Collector Number Series</label>
-												<input type="text" id="number_series" name="number_series" class="data-entry-input" value="#number_series#" aria-labelledby="number_series_label" >
+												<input type="text" id="number_series" name="number_series" class="data-entry-input" value="#encodeForHtml(variables.number_series)#" aria-labelledby="number_series_label" >
 											</div>
 											<div class="col-md-6">
-												<label for="pattern" class="data-entry-label" id="pattern_label">Pattern</label>
-												<input type="text" id="pattern" name="pattern" class="data-entry-input" value="#pattern#" aria-labelledby="pattern_label" >					
+												<span class="data-entry-label">
+													<label for="pattern" id="pattern_label">Pattern</label>
+													<span class="text-secondary small">(</span><button type="button" class="rules" onclick="$('##pattern').val('NULL');">NULL<span class="sr-only">: find series without a pattern</span></button>,
+													<button type="button" class="rules" onclick="$('##pattern').val('NOT NULL');">NOT NULL<span class="sr-only">: find series with any pattern</span></button><span class="text-secondary small">)</span>
+												</span>
+												<input type="text" id="pattern" name="pattern" class="data-entry-input" value="#encodeForHtml(variables.pattern)#">
 											</div>
 										</div>
 										<div class="form-row mb-2">
 											<div class="col-md-12">
 												<label for="number" class="data-entry-label" id="number_label">A number in the Series</label>
-												<input type="text" id="number" name="number" class="data-entry-input" value="#number#" aria-labelledby="number_label" >					
+												<input type="text" id="number" name="number" class="data-entry-input" value="#encodeForHtml(variables.number)#" aria-labelledby="number_label" >
 											</div>
 										</div>
 										<div class="form-row my-2 mx-0">
@@ -123,16 +135,16 @@ limitations under the License.
 										</script>
 										<label class="data-entry-label d-inline w-auto mt-1" for="selectMode">Grid Select:</label>
 										<select class="data-entry-select d-inline w-auto mt-1" id="selectMode" onChange="changeSelectMode();">
-											<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="none">Text</option>
-											<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="singlecell">Single Cell</option>
-											<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="singlerow">Single Row</option>
-											<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-											<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-											<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+											<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="none">Text</option>
+											<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="singlecell">Single Cell</option>
+											<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="singlerow">Single Row</option>
+											<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+											<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+											<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 										</select>
 									</div>
 								</div>
@@ -228,8 +240,8 @@ limitations under the License.
 								autoshowloadelement: false,  // overlay acts as load element for form+results
 								columnsreorder: true,
 								groupable: true,
-								selectionmode: '#defaultSelectionMode#',
-								enablebrowserselection: #defaultenablebrowserselection#,
+								selectionmode: '#variables.defaultSelectionMode#',
+								enablebrowserselection: #variables.defaultenablebrowserselection#,
 								altrows: true,
 								showtoolbar: false,
 								columns: [
@@ -270,7 +282,7 @@ limitations under the License.
 						/* End Setup jqxgrid for number series Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif len(variables.execute) GT 0>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
@@ -393,9 +405,9 @@ limitations under the License.
 								</div>
 								<div class="form-row mb-2">
 									<div class="col-12 col-md-12">
-										<label for="remarks" id="remarks_label" class="data-entry-label">Remarks (<span id="length_remarks">0 characters 4000 left</span>)</label>
+										<label for="remarks" id="remarks_label" class="data-entry-label">Remarks (<span id="length_remarks">0 characters 900 left</span>)</label>
 										<textarea id="remarks" name="remarks" class="data-entry-textarea"
-											onkeyup="countCharsLeft('remarks',4000,'length_remarks');"
+											onkeyup="countCharsLeft('remarks',900,'length_remarks');"
 											rows="3" aria-labelledby="remarks_label" ></textarea>
 									</div>
 								</div>
@@ -441,33 +453,29 @@ limitations under the License.
 	</cfcase>
 	<!---------------------------------------------------------------------------------->
 	<cfcase value="saveNew">
+		<cfparam name="form.number_series" default="">
+		<cfparam name="form.pattern" default="">
+		<cfparam name="form.remarks" default="">
+		<cfparam name="form.collector_agent_id" default="">
 		<cftry>
-			<cfif not isdefined("number_series") OR len(trim(#number_series#)) EQ 0 >
+			<cfif len(trim(form.number_series)) EQ 0>
 				<cfthrow type="Application" message="Error: No value provided for required value number_series">
 			</cfif>
+			<cfset variables.noAgent = false>
+			<cfif len(form.collector_agent_id) EQ 0>
+				<cfset variables.noAgent = true>
+			</cfif>
 			<cfquery name="save" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="insertResult">
-				insert into coll_event_num_series (
-					number_series
-					<cfif isdefined("pattern")>
-						,pattern
-					</cfif>
-					<cfif isdefined("remarks")>
-						,remarks
-					</cfif>
-					<cfif isdefined("collector_agent_id")>
-						,collector_agent_id
-					</cfif>
-				) values (
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#number_series#">
-					<cfif isdefined("pattern")>
-						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#pattern#">
-					</cfif>
-					<cfif isdefined("remarks")>
-						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#remarks#">
-					</cfif>
-					<cfif isdefined("collector_agent_id")>
-						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collector_agent_id#">
-					</cfif>
+				INSERT INTO coll_event_num_series (
+					number_series,
+					pattern,
+					remarks,
+					collector_agent_id
+				) VALUES (
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.number_series#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.pattern#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.remarks#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.collector_agent_id#" null="#variables.noAgent#">
 				)
 			</cfquery>
 			<cfquery name="savePK" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="pkResult">
@@ -476,16 +484,13 @@ limitations under the License.
 			</cfquery>
 			<cflocation url="/vocabularies/CollEventNumberSeries.cfm?action=edit&coll_event_num_series_id=#savePK.coll_event_num_series_id#" addtoken="false">
 		<cfcatch>
-			<cfthrow type="Application" message="Error Saving new Collecting Event Number Series: #cfcatch.Message# #cfcatch.Detail#">
+			<cfthrow type="Application" message="Error Saving new Collecting Event Number Series: #encodeForHtml(cfcatch.Message)# #encodeForHtml(cfcatch.Detail)#">
 		</cfcatch>
 		</cftry>
 	</cfcase>
 	<!---------------------------------------------------------------------------------->
 	<cfcase value="edit">
-		<cfif not isDefined("coll_event_num_series_id")>
-			<cfset coll_event_num_series_id = "">
-		</cfif>
-		<cfif len("coll_event_num_series_id") EQ 0>
+		<cfif len(variables.coll_event_num_series_id) EQ 0>
 			<cfthrow type="Application" message="Error: No value provided for coll_event_num_series_id">
 		<cfelse>
 			<cfquery name="numSeries" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="numSeries_result">
@@ -496,7 +501,7 @@ limitations under the License.
 						end
 					as agentname
 				from coll_event_num_series 
-				where coll_event_num_series_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#coll_event_num_series_id#">
+				where coll_event_num_series_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.coll_event_num_series_id#">
 			</cfquery>
 			<cfoutput query="numSeries">
 				<main id="content">
@@ -505,24 +510,24 @@ limitations under the License.
 						<div class="row py-3 border rounded">
 							<div class="col-12 px-3">
 								<form name="editNumSeries" id="editNumSeries"> 
-									<input type="hidden" id="coll_event_num_series_id" name="coll_event_num_series_id" value="#coll_event_num_series_id#" >
+									<input type="hidden" id="coll_event_num_series_id" name="coll_event_num_series_id" value="#encodeForHtml(numSeries.coll_event_num_series_id)#" >
 									<input type="hidden" id="method" name="method" value="saveNumSeries" >
 									<div class="form-row mb-2">
 										<div class="col-12 col-md-6">
 											<label for="number_series" id="number_series_label" class="data-entry-label">Name for the Collector Number Series</label>
-											<input type="text" id="number_series" name="number_series" class="reqdClr data-entry-input" required value="#number_series#" aria-labelledby="number_series_label">	
+											<input type="text" id="number_series" name="number_series" class="reqdClr data-entry-input" required value="#encodeForHtml(numSeries.number_series)#" aria-labelledby="number_series_label">
 										</div>
 										<div class="col-12 col-md-6">
 											<label for="pattern" id="pattern_label" class="data-entry-label">Pattern for numbers in this series</label>
-											<input type="text" id="pattern" name="pattern" class="data-entry-input" value="#pattern#" aria-labelledby="pattern_label" >
+											<input type="text" id="pattern" name="pattern" class="data-entry-input" value="#encodeForHtml(numSeries.pattern)#" aria-labelledby="pattern_label" >
 										</div>
 									</div>
 									<div class="form-row mb-2">
 										<div class="col-md-12">
 											<label for="remarks" id="remarks_label" class="data-entry-label">Remarks (<span id="length_remarks"></span>)</label>
 											<textarea id="remarks" name="remarks" class="data-entry-textarea mt-0 autogrow"
-												onkeyup="countCharsLeft('remarks',4000,'length_remarks');"
-												rows="3" aria-labelledby="remarks_label" >#remarks#</textarea>
+												onkeyup="countCharsLeft('remarks',900,'length_remarks');"
+												rows="3" aria-labelledby="remarks_label" >#encodeForHtml(numSeries.remarks)#</textarea>
 										</div>
 									</div>
 									<script>
@@ -544,8 +549,8 @@ limitations under the License.
 												<div class="input-group-prepend">
 													<span class="input-group-text smaller" id="collector_agent_name_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
 												</div>
-												<input name="collector_agent_name" id="collector_agent_name" class="form-control form-control-sm data-entry-input rounded-right" value="#agentname#" aria-labelledby="collector_agent_name_label" >
-												<input type="hidden" name="collector_agent_id" id="collector_agent_id" value="#collector_agent_id#"  >
+												<input name="collector_agent_name" id="collector_agent_name" class="form-control form-control-sm data-entry-input rounded-right" value="#encodeForHtml(numSeries.agentname)#" aria-labelledby="collector_agent_name_label" >
+												<input type="hidden" name="collector_agent_id" id="collector_agent_id" value="#encodeForHtml(numSeries.collector_agent_id)#"  >
 											</div>
 											<script>
 												function changed(){
@@ -555,7 +560,7 @@ limitations under the License.
 													$('##saveResultDiv').removeClass('text-warning');
 												};
 												$(document).ready(function() {
-													$(makeRichAgentPicker('collector_agent_name', 'collector_agent_id', 'collector_agent_name_icon', 'collector_agent_view', '#collector_agent_id#'));
+													$(makeRichAgentPicker('collector_agent_name', 'collector_agent_id', 'collector_agent_name_icon', 'collector_agent_view', '#encodeForJavaScript(numSeries.collector_agent_id)#'));
 													$('##editNumSeries input[type=text]').on("change",changed);
 													$('##remarks').on("change",changed);
 												});
@@ -622,7 +627,7 @@ limitations under the License.
 						<cfquery name="numSeriesUse" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="numSeriesUse_result">
 							select coll_event_number, collecting_event_id 
 							from coll_event_number
-							where coll_event_num_series_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#coll_event_num_series_id#">
+							where coll_event_num_series_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#numSeries.coll_event_num_series_id#">
 							order by coll_event_number
 						</cfquery>
 						<section class="container pb-4">
@@ -634,7 +639,7 @@ limitations under the License.
 										<h2 class="h3 mt-0" id="existingvalues">Instances of this Collecting Event Number Series</h2>
 										<ul class="px-4 list-style-disc">
 											<cfloop query="numSeriesUse">
-												<li><a href="/SpecimenResults.cfm?collecting_event_id=#numSeriesUse.collecting_event_id#" target="_blank">#coll_event_number#</a>
+												<li><a href="/Specimens.cfm?execute=true&builderMaxRows=1&action=builderSearch&nestdepth1=1&field1=COLLECTING_EVENT%3ACE_COLLECTING_EVENT_ID&searchText1=#encodeForUrl(numSeriesUse.collecting_event_id)#" target="_blank">#encodeForHtml(numSeriesUse.coll_event_number)#</a>
 											</cfloop>
 										</ul>
 									</cfif>
