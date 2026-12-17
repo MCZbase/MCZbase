@@ -74,4 +74,108 @@ limitations under the License.
 	<cfreturn #serializeJSON(data)#>
 </cffunction>
 
+<!---
+	Function getGuidControlHtml render the set of controls for a guid field: a guid type picker, an
+	Edit/Find button, the guid input, the guid as a link, and the previous value as a link, grouped
+	under one legend.  Element ids are derived from fieldName, as initGuidControl() in
+	/shared/js/vocabulary_scripts.js expects: {fieldName}_guid_type, {fieldName}_search, {fieldName},
+	{fieldName}_link, {fieldName}_previous and {fieldName}_previous_link.
+	@param fieldName the name of the guid field, also the name of the input, e.g. agentguid.
+	@param appliesTo the ctguid_type.applies_to value for the field, e.g. agent.agentguid.
+	@param legend the text naming the set of controls.
+	@param guid the saved guid value, if any.
+	@param guidType the saved guid type, if any.
+	@param searchName the name to search for on the guid provider.
+	@param helpTopic optional wiki page for a help link in the legend.
+	@return html for the set of controls.
+	@see initGuidControl
+--->
+<cffunction name="getGuidControlHtml" access="public" returntype="string" output="false">
+	<cfargument name="fieldName" type="string" required="yes">
+	<cfargument name="appliesTo" type="string" required="yes">
+	<cfargument name="legend" type="string" required="yes">
+	<cfargument name="guid" type="string" required="no" default="">
+	<cfargument name="guidType" type="string" required="no" default="">
+	<cfargument name="searchName" type="string" required="no" default="">
+	<cfargument name="helpTopic" type="string" required="no" default="">
+
+	<cfset var guidTypes = "">
+	<cfset var guidTypeMatched = false>
+	<cfset var placeholder = "">
+	<cfset var pattern = "">
+	<cfset var searchUri = "">
+	<cfset var link = arguments.guid>
+	<cfset var searchText = "">
+	<cfset var searchClass = "btn btn-xs btn-secondary flex-shrink-0">
+	<cfset var searchHref = "">
+	<cfset var selected = "">
+	<cfset var patternAttribute = 'title="Enter a guid"'>
+	<cfset var controlHtml = "">
+	<cfquery name="guidTypes" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
+		SELECT guid_type, placeholder, pattern_regex, resolver_regex, resolver_replacement, search_uri
+		FROM ctguid_type
+		WHERE applies_to LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#arguments.appliesTo#%">
+		ORDER BY guid_type
+	</cfquery>
+	<cfloop query="guidTypes">
+		<cfif guidTypes.guid_type EQ arguments.guidType OR guidTypes.recordcount EQ 1>
+			<cfset guidTypeMatched = true>
+			<cfset placeholder = guidTypes.placeholder>
+			<cfset pattern = guidTypes.pattern_regex>
+			<cfset searchUri = guidTypes.search_uri>
+			<cfif len(guidTypes.resolver_regex) GT 0>
+				<cfset link = REReplace(arguments.guid,guidTypes.resolver_regex,guidTypes.resolver_replacement)>
+			</cfif>
+		</cfif>
+	</cfloop>
+	<cfif len(searchUri) GT 0>
+		<cfset searchHref = searchUri & replace(encodeForURL(REReplace(trim(arguments.searchName),"\s+"," ","all")),"+","%20","all")>
+	</cfif>
+	<!--- A guid saved without a current type can still be edited, though there is no search for it. --->
+	<cfif len(arguments.guid) GT 0>
+		<cfset searchText = "Edit">
+		<cfset searchClass = "#searchClass# editGuidButton">
+	<cfelseif guidTypeMatched>
+		<cfset searchText = "Find">
+		<cfset searchClass = "#searchClass# findGuidButton external">
+	</cfif>
+	<cfif len(pattern) GT 0>
+		<cfset patternAttribute = 'pattern="#encodeForHtml(pattern)#" title="Enter a guid in the form #encodeForHtml(placeholder)#"'>
+	</cfif>
+	<cfsavecontent variable="controlHtml">
+		<cfoutput>
+			<fieldset>
+				<legend class="data-entry-label mb-0">
+					#encodeForHtml(arguments.legend)#
+					<cfif len(arguments.helpTopic) GT 0>
+						<i class="fas fas-info fa-info-circle" onclick="getMCZDocs('#encodeForJavaScript(arguments.helpTopic)#')" aria-label="help link"></i>
+					</cfif>
+				</legend>
+				<label for="#arguments.fieldName#_guid_type" class="sr-only">GUID type</label>
+				<div class="d-flex align-items-center">
+					<select name="#arguments.fieldName#_guid_type" id="#arguments.fieldName#_guid_type" class="data-entry-select w-auto flex-shrink-0">
+						<cfif NOT guidTypeMatched>
+							<option value=""></option>
+						</cfif>
+						<cfloop query="guidTypes">
+							<cfset selected = "">
+							<cfif guidTypes.guid_type EQ arguments.guidType OR guidTypes.recordcount EQ 1>
+								<cfset selected = 'selected="selected"'>
+							</cfif>
+							<option value="#encodeForHtml(guidTypes.guid_type)#" #selected#>#encodeForHtml(guidTypes.guid_type)#</option>
+						</cfloop>
+					</select>
+					<a href="#encodeForHtml(searchHref)#" id="#arguments.fieldName#_search" target="_blank" class="#searchClass#" data-search-uri="#encodeForHtml(searchUri)#">#searchText#</a>
+					<input type="text" class="data-entry-input" name="#arguments.fieldName#" id="#arguments.fieldName#" value="#encodeForHtml(arguments.guid)#" placeholder="#encodeForHtml(placeholder)#" #patternAttribute#>
+				</div>
+				<a id="#arguments.fieldName#_link" href="#encodeForHtml(link)#" target="_blank" class="d-block px-1 small90 wrapurl">#encodeForHtml(arguments.guid)#</a>
+				<div id="#arguments.fieldName#_previous" class="px-1 small90">
+					Previous: <a id="#arguments.fieldName#_previous_link" href="#encodeForHtml(link)#" target="_blank" class="wrapurl">#encodeForHtml(arguments.guid)#</a>
+				</div>
+			</fieldset>
+		</cfoutput>
+	</cfsavecontent>
+	<cfreturn controlHtml>
+</cffunction>
+
 </cfcomponent>

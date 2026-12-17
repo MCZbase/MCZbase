@@ -107,6 +107,7 @@ limitations under the License.
 								<script>
 									function reloadHigherGeographyBlocks() { 
 										updateHigherGeographySummary('#geog_auth_rec_id#','summary');	
+										guidSaved('highergeographyid');
 									}
 									function reloadMap()  {
 										loadHigherGeographyMapHTML('#geog_auth_rec_id#','mapDiv');
