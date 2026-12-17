@@ -41,7 +41,8 @@ limitations under the License.
 			flat.accession,
 			to_char(coll_object.coll_object_entered_date, 'yyyy-mm-dd') entered_date,
 			entered_by.agent_name entered_by,
-			coll_object_remark.coll_object_remarks
+			coll_object_remark.coll_object_remarks,
+			coll_object_remark.disposition_remarks
 		FROM
 			flat
 			JOIN coll_object ON flat.collection_object_id = coll_object.collection_object_id
@@ -170,6 +171,7 @@ limitations under the License.
 									<th scope="col">Entered</th>
 									<th scope="col">Entered By</th>
 									<th scope="col">Remarks</th>
+									<th scope="col">Disposition Remarks</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -182,6 +184,7 @@ limitations under the License.
 										<td>#encodeForHtml(partless.entered_date)#</td>
 										<td>#encodeForHtml(partless.entered_by)#</td>
 										<td>#encodeForHtml(partless.coll_object_remarks)#</td>
+										<td>#encodeForHtml(partless.disposition_remarks)#</td>
 									</tr>
 								</cfloop>
 							</tbody>
