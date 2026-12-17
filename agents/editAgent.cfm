@@ -475,7 +475,6 @@ limitations under the License.
 										</script>
 									</div>
 								</div>
-								</div>
 								<div class="form-row mt-1 mb-1">
 									<div class="form-group col-12">
 										<input type="button" value="Save" class="btn btn-xs btn-primary  mt-2 px-3 mr-2"

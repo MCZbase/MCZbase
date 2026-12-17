@@ -626,7 +626,6 @@ limitations under the License.
 								onkeyup="countCharsLeft('taxon_remarks', 4000, 'length_taxon_remarks');"
 								rows="3" class="data-entry-textarea col-12 autogrow">#encodeForHTML(gettaxa.taxon_remarks)#</textarea>
 						</div>
-					</div>
 					<script>
 						// Make all textareas currently defined autogrow as text is entered.
 						$("textarea").keyup(autogrow);
