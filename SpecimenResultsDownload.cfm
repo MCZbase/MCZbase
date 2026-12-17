@@ -2,8 +2,13 @@
 	<div style="width: 56em; margin: 0 auto; padding: 2em 0 6em 0;">
 <cfset title="Download Agreement">
 <!--- make sure they have an account --->
-<cfif not isdefined("cnt") OR len(#cnt#) is 0>
-	<cfset cnt=0>
+<cfparam name="url.cnt" default="">
+<cfparam name="form.cnt" default="">
+<cfset variables.cnt = 0>
+<cfif len(form.cnt) GT 0>
+	<cfset variables.cnt = form.cnt>
+<cfelseif len(url.cnt) GT 0>
+	<cfset variables.cnt = url.cnt>
 </cfif>
 <cfparam name="url.tableName" default="">
 <cfparam name="form.tableName" default="">
@@ -67,10 +72,10 @@
 <table>
 
 <form method="post" action="SpecimenResultsDownload.cfm" name="dlForm">
-	<input type="hidden" name="tableName" value="#checkedTableName#">
+	<input type="hidden" name="tableName" value="#encodeForHtml(checkedTableName)#">
 	
 	<input type="hidden" name="action" value="continue">
-	<input type="hidden" name="cnt" value="#cnt#">
+	<input type="hidden" name="cnt" value="#encodeForHtml(variables.cnt)#">
 	<tr>
 		<td colspan="2"><span style="font-weight: bold; font-style: italic;">
 			You must fill out this form before you may download data. Fields with a 
@@ -80,19 +85,19 @@
 	</tr>
 	<tr>
 		<td align="right" width="20%">First Name</td>
-		<td> <input type="text" name="first_name" value="#getUserData.first_name#" class="reqdClr"></td>
+		<td> <input type="text" name="first_name" value="#encodeForHtml(getUserData.first_name)#" class="reqdClr"></td>
 	</tr>
 	<tr>
 		<td align="right">Middle Name</td>
-		<td><input type="text" name="middle_name" value="#getUserData.middle_name#"></td>
+		<td><input type="text" name="middle_name" value="#encodeForHtml(getUserData.middle_name)#"></td>
 	</tr>
 	<tr>
 		<td align="right">Last Name</td>
-		<td><input type="text" name="last_name" value="#getUserData.last_name#" class="reqdClr"></td>
+		<td><input type="text" name="last_name" value="#encodeForHtml(getUserData.last_name)#" class="reqdClr"></td>
 	</tr>
 	<tr>
 		<td align="right">Affiliation</td>
-		<td><input type="text" name="affiliation" value="#getUserData.affiliation#" class="reqdClr"></td>
+		<td><input type="text" name="affiliation" value="#encodeForHtml(getUserData.affiliation)#" class="reqdClr"></td>
 	</tr>
 	<tr>
 		<td align="right">Purpose of Download</td>
@@ -109,7 +114,7 @@
 	</tr>
 	<tr>
 		<td align="right">Email</td>
-		<td><input type="email" name="email" value="#getUserData.email#"></td>
+		<td><input type="email" name="email" value="#encodeForHtml(getUserData.email)#"></td>
 	</tr>
 	<tr>
 		<td align="right">File Format</td>
@@ -166,11 +171,24 @@ do not agree</font>.</a>
 </cfif>
 
 <cfif variables.action is "continue">
-	<!--- get the values they filled in --->
-	<cfif len(#first_name#) is 0 OR
-		len(#last_name#) is 0 OR
-		len(#download_purpose#) is 0 OR
-		len(#affiliation#) is 0>
+	<cfparam name="form.first_name" default="">
+	<cfparam name="form.middle_name" default="">
+	<cfparam name="form.last_name" default="">
+	<cfparam name="form.affiliation" default="">
+	<cfparam name="form.download_purpose" default="">
+	<cfparam name="form.fileFormat" default="">
+	<cfparam name="form.agree" default="no">
+	<cfset variables.first_name = form.first_name>
+	<cfset variables.middle_name = form.middle_name>
+	<cfset variables.last_name = form.last_name>
+	<cfset variables.affiliation = form.affiliation>
+	<cfset variables.download_purpose = form.download_purpose>
+	<cfset variables.fileFormat = form.fileFormat>
+	<cfset variables.agree = form.agree>
+	<cfif len(#variables.first_name#) is 0 OR
+		len(#variables.last_name#) is 0 OR
+		len(#variables.download_purpose#) is 0 OR
+		len(#variables.affiliation#) is 0>
 		You haven't filled in all required values! Please use your browser's back button to try again.
 		<cfabort>
 	</cfif>
@@ -189,25 +207,25 @@ do not agree</font>.</a>
 		WHERE
 			username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
 	</cfquery>
-	<cfset user_id = getUserID.user_id>
+	<cfset variables.user_id = getUserID.user_id>
 	<cfquery name="isUser" datasource="cf_dbuser">
-		select * from cf_user_data where user_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#user_id#">
+		select * from cf_user_data where user_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.user_id#">
 	</cfquery>
 		<!---- already have a user_data entry ---->
 		<cfif #isUser.recordcount# is 1>
 			<cfquery name="upUser" datasource="cf_dbuser">
 				UPDATE cf_user_data SET
-					first_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#first_name#">,
-					last_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#last_name#">,
-					affiliation = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#affiliation#">
-					<cfif len(#middle_name#) gt 0>
-						,middle_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#middle_name#">
+					first_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.first_name#">,
+					last_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.last_name#">,
+					affiliation = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.affiliation#">
+					<cfif len(#variables.middle_name#) gt 0>
+						,middle_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.middle_name#">
 					</cfif>
 					<cfif len(variables.email) gt 0>
 						,email = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.email#">
 					</cfif>
 				WHERE
-					user_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#user_id#">
+					user_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.user_id#">
 			</cfquery>
 		</cfif>
 		<cfif #isUser.recordcount# is not 1>
@@ -217,7 +235,7 @@ do not agree</font>.</a>
 					first_name,
 					last_name,
 					affiliation
-					<cfif len(#middle_name#) gt 0>
+					<cfif len(#variables.middle_name#) gt 0>
 						,middle_name
 					</cfif>
 					<cfif len(variables.email) gt 0>
@@ -225,12 +243,12 @@ do not agree</font>.</a>
 					</cfif>
 					)
 				VALUES (
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#user_id#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#first_name#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#last_name#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#affiliation#">
-					<cfif len(#middle_name#) gt 0>
-						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#middle_name#">
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.user_id#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.first_name#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.last_name#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.affiliation#">
+					<cfif len(#variables.middle_name#) gt 0>
+						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.middle_name#">
 					</cfif>
 					<cfif len(variables.email) gt 0>
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.email#">
@@ -239,7 +257,7 @@ do not agree</font>.</a>
 			</cfquery>
 		</cfif>
 	<!--- if they agree to the terms, send them to their download --->
-	<cfif #agree# is "yes">
+	<cfif #variables.agree# is "yes">
 		<cfquery name="cols" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select 
 				user_tab_cols.column_name 
@@ -263,11 +281,11 @@ do not agree</font>.</a>
 			num_records,
 			agree_to_terms)
 		VALUES (
-			<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#user_id#">,
-			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#download_purpose#">,
+			<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.user_id#">,
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.download_purpose#">,
 			sysdate,
 			nvl(<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getData.recordcount#">,0),
-			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#agree#">)
+			<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.agree#">)
 	</cfquery>
 		<cfset ac = valuelist(cols.column_name)>
 		<!--- strip internal columns --->
@@ -297,7 +315,7 @@ do not agree</font>.</a>
 		
 		<cfoutput>
 			<cfset variables.encoding="UTF-8">
-			<cfif #fileFormat# is "csv">
+			<cfif #variables.fileFormat# is "csv">
 				<cfset fname = "MCZbaseData_#session.DownloadFileID#.csv">
 				<cfset variables.fileName="#Application.webDirectory#/download/#fname#">
 				<cfset header=trim(ac)>
@@ -332,7 +350,7 @@ do not agree</font>.</a>
 				</cfscript>
 				<cflocation url="/download.cfm?file=#fname#" addtoken="false">
 				<a href="/download/#fname#">Click here if your file does not automatically download.</a>
-			<cfelseif #fileFormat# is "text">
+			<cfelseif #variables.fileFormat# is "text">
 				<cfset fname = "ArctosData_#session.DownloadFileID#.txt">
 				<cfset variables.fileName="#Application.webDirectory#/download/#fname#">
 				<cfset header = replace(ac,",","#chr(9)#","all")>
@@ -368,7 +386,7 @@ do not agree</font>.</a>
 				<cflocation url="/download.cfm?file=#fname#" addtoken="false">
 				<a href="/download/#fname#">Click here if your file does not automatically download.</a>
 			
-			<cfelseif #fileFormat# is "xml">
+			<cfelseif #variables.fileFormat# is "xml">
 				<cfset fname = "MCZbaseData_#session.DownloadFileID#.xml">
 				<cfset variables.fileName="#Application.webDirectory#/download/#fname#">
 				<cfset header = "<result>">
@@ -410,7 +428,7 @@ do not agree</font>.</a>
 			</cfif>
 		</cfoutput>
 	</cfif>
-	<cfif #agree# is "no">
+	<cfif #variables.agree# is "no">
 		<cfoutput>
 		You must agree to the terms of usage to download these data.
 		<ul>
