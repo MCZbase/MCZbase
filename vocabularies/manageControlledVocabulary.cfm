@@ -406,29 +406,29 @@ What still requires file edits:
 													<cfif getCTName.table_name is "CTGEOLOGY_ATTRIBUTE_HIERARCHY">
 														GEOLOGY_ATTRIBUTE_HIERARCHY
 													<cfelse>
-														#getCTName.table_name#
+														#encodeForHtml(getCTName.table_name)#
 													</cfif>
 												</cfquery>
 												<cfset variables.displayName = REReplace(getCTName.table_name,"^CT","") ><!--- strip CT from names in list for better readability --->
 												<tr>
-													<td>#variables.displayName#</td>
-													<td>#getRowCounts.ct#</td>
+													<td>#encodeForHtml(variables.displayName)#</td>
+													<td>#encodeForHtml(getRowCounts.ct)#</td>
 													<td class="text-nowrap">
 														<cfif structKeyExists(variables.externalCanEdit, getCTName.table_name) AND NOT variables.externalCanEdit[getCTName.table_name]>
 															<span class="btn btn-xs btn-primary disabled" aria-disabled="true" title="You do not have permission to edit this vocabulary">Edit</span>
 														<cfelse>
-															<a href="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#getCTName.table_name#" class="btn btn-xs btn-primary">Edit</a>
+															<a href="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#encodeForUrl(getCTName.table_name)#" class="btn btn-xs btn-primary">Edit</a>
 														</cfif>
-														<a href="/vocabularies/ControlledVocabulary.cfm?table=#getCTName.table_name#" class="btn btn-xs btn-outline-primary">View</a>
+														<a href="/vocabularies/ControlledVocabulary.cfm?table=#encodeForUrl(getCTName.table_name)#" class="btn btn-xs btn-outline-primary">View</a>
 													</td>
 													<td>
-														<cfif len(trim(getCTName.comments)) GT 0>#getCTName.comments#</cfif>
+														<cfif len(trim(getCTName.comments)) GT 0>#encodeForHtml(getCTName.comments)#</cfif>
 													</td>
 													<td>
 														<cfif getCTName.has_collection_cde EQ 1>Yes</cfif>
 													</td>
 													<cfif variables.hasGlobalAdmin>
-														<td>#getCTName.inbound_fk_count#</td>
+														<td>#encodeForHtml(getCTName.inbound_fk_count)#</td>
 														<td>
 															<cfif getCTName.composite_pk EQ 1>Yes<cfelse>No</cfif>
 														</td>
@@ -454,7 +454,7 @@ What still requires file edits:
 <cfif variables.action is "edit">
 	<cfset variables.editTitle = trim(replaceNoCase(REReplace(variables.tbl, "(?i)^CT", ""), "_", " ", "ALL"))>
 	<div class="d-flex justify-content-between align-items-center mt-3 mb-2">
-		<h2 class="h4 mb-0">Edit: #variables.editTitle#</h2>
+		<h2 class="h4 mb-0">Edit: #encodeForHtml(variables.editTitle)#</h2>
 		<a href="/vocabularies/manageControlledVocabulary.cfm" class="btn btn-xs btn-outline-primary">Go to controlled vocabulary list</a>
 	</div>
 	<cfif variables.tbl is "CTGEOLOGY_ATTRIBUTE_HIERARCHY"><!---------------------------------------------------->
@@ -491,7 +491,7 @@ What still requires file edits:
 							<option value=""></option>
 							<cfloop query="ctAttribute_type">
 							<option 
-								value="#ctAttribute_type.attribute_type#">#ctAttribute_type.attribute_type#</option>
+								value="#encodeForHtml(ctAttribute_type.attribute_type)#">#encodeForHtml(ctAttribute_type.attribute_type)#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -502,7 +502,7 @@ What still requires file edits:
 							<option value="">none</option>
 							<cfloop query="allCTs">
 							<option 
-							value="#allCTs.tablename#">#allCTs.tablename#</option>
+							value="#encodeForHtml(allCTs.tablename)#">#encodeForHtml(allCTs.tablename)#</option>
 							</cfloop>
 						</select>			
 					</div>
@@ -513,7 +513,7 @@ What still requires file edits:
 							<option value="">none</option>
 							<cfloop query="allCTs">
 							<option 
-							value="#allCTs.tablename#">#allCTs.tablename#</option>
+							value="#encodeForHtml(allCTs.tablename)#">#encodeForHtml(allCTs.tablename)#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -539,16 +539,16 @@ What still requires file edits:
 				<form class="d-table-row" name="att#variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 					<input type="hidden" name="action" value="">
 					<input type="hidden" name="tbl" value="#variables.tbl#">
-					<input type="hidden" name="oldAttribute_type" value="#Attribute_type#">
-					<input type="hidden" name="oldvalue_code_table" value="#value_code_table#">
-					<input type="hidden" name="oldunits_code_table" value="#units_code_table#">
+					<input type="hidden" name="oldAttribute_type" value="#encodeForHtml(Attribute_type)#">
+					<input type="hidden" name="oldvalue_code_table" value="#encodeForHtml(value_code_table)#">
+					<input type="hidden" name="oldunits_code_table" value="#encodeForHtml(units_code_table)#">
 					<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
 						<cfset variables.thisAttType = #thisRec.attribute_type#>
 							<select class="data-entry-select w-100" name="attribute_type" size="1">
 								<option value=""></option>
 								<cfloop query="ctAttribute_type">
 								<option 
-											<cfif #variables.thisAttType# is "#ctAttribute_type.attribute_type#"> selected </cfif>value="#ctAttribute_type.attribute_type#">#ctAttribute_type.attribute_type#</option>
+											<cfif #variables.thisAttType# is "#ctAttribute_type.attribute_type#"> selected </cfif>value="#encodeForHtml(ctAttribute_type.attribute_type)#">#encodeForHtml(ctAttribute_type.attribute_type)#</option>
 								</cfloop>
 							</select>
 					</div>
@@ -558,7 +558,7 @@ What still requires file edits:
 							<option value="">none</option>
 							<cfloop query="allCTs">
 							<option 
-							<cfif #variables.thisValueTable# is "#allCTs.tablename#"> selected </cfif>value="#allCTs.tablename#">#allCTs.tablename#</option>
+							<cfif #variables.thisValueTable# is "#allCTs.tablename#"> selected </cfif>value="#encodeForHtml(allCTs.tablename)#">#encodeForHtml(allCTs.tablename)#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -568,7 +568,7 @@ What still requires file edits:
 							<option value="">none</option>
 							<cfloop query="allCTs">
 							<option 
-							<cfif #variables.thisUnitsTable# is "#allCTs.tablename#"> selected </cfif>value="#allCTs.tablename#">#allCTs.tablename#</option>
+							<cfif #variables.thisUnitsTable# is "#allCTs.tablename#"> selected </cfif>value="#encodeForHtml(allCTs.tablename)#">#encodeForHtml(allCTs.tablename)#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -630,12 +630,12 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#country#">
+						<input type="hidden" name="origData" value="#encodeForHtml(country)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="code" value="#code#" maxlength="3">
+							<input class="data-entry-input w-100" type="text" name="code" value="#encodeForHtml(code)#" maxlength="3">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input w-100" type="text" name="country" value="#country#">
+							<input class="data-entry-input w-100" type="text" name="country" value="#encodeForHtml(country)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -729,60 +729,60 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#guid_type#">
+						<input type="hidden" name="origData" value="#encodeForHtml(guid_type)#">
 					<div class="row border rounded my-2 mx-1 p-2">
 						<div class="form-row mb-1">
 							<div class="col">GUID Type:</div>
 							<div class="col">
-								<input type="text" name="guid_type" value="#guid_type#" class="data-entry-input reqdClr" required >
+								<input type="text" name="guid_type" value="#encodeForHtml(guid_type)#" class="data-entry-input reqdClr" required >
 							</div>
 							<div class="col">Name for picklist</div>
 						</div>
 						<div class="form-row mb-1">
 							<div class="col">Description:</div>
 							<div class="col">
-								<input class="data-entry-input" type="text" name="description" value="#description#" size="80">
+								<input class="data-entry-input" type="text" name="description" value="#encodeForHtml(description)#" size="80">
 							</div>
 						</div>
 						<div class="form-row mb-1">
 							<div class="col">Applies to</div>
 							<div class="col">
-								<input type="text" name="applies_to" value="#applies_to#" size="80" class="data-entry-input reqdClr" required>
+								<input type="text" name="applies_to" value="#encodeForHtml(applies_to)#" size="80" class="data-entry-input reqdClr" required>
 							</div>
 							<div class="col">space delimited list of table.field</div>
 						</div>
 						<div class="form-row mb-1">
 							<div class="col">Placeholder</div>
 							<div class="col">
-								<input class="data-entry-input" type="text" name="placeholder" value="#placeholder#" size="80" >
+								<input class="data-entry-input" type="text" name="placeholder" value="#encodeForHtml(placeholder)#" size="80" >
 							</div>
 							<div class="col">Hint for data entry, e.g. doi:</div>
 						</div>
 						<div class="form-row mb-1">
 							<div class="col">Pattern Regex</div>
 							<div class="col">
-								<input type="text" name="pattern_regex" value="#pattern_regex#" size="80" class="data-entry-input reqdClr" required>
+								<input type="text" name="pattern_regex" value="#encodeForHtml(pattern_regex)#" size="80" class="data-entry-input reqdClr" required>
 							</div>
 							<div class="col">Regex to validate entry, e.g. ^doi:10[.].+$</div>
 						</div>
 						<div class="form-row mb-1">
 							<div class="col">Resolver Regex</div>
 							<div class="col">
-								<input class="data-entry-input" type="text" name="resolver_regex" value="#resolver_regex#" size="80">
+								<input class="data-entry-input" type="text" name="resolver_regex" value="#encodeForHtml(resolver_regex)#" size="80">
 							</div>
 							<div class="col">Regex pattern for conversion to a uri, e.g. ^doi:</div>
 						</div>
 						<div class="form-row mb-1">
 							<div class="col">Resolver Replacement</div>
 							<div class="col">
-								<input class="data-entry-input" type="text" name="resolver_replacement" value="#resolver_replacement#" size="80">
+								<input class="data-entry-input" type="text" name="resolver_replacement" value="#encodeForHtml(resolver_replacement)#" size="80">
 							</div>
 							<div class="col">Replacement string for match to pattern, e.g. https://doi.org/</div>
 						</div>
 						<div class="form-row mb-1">
 							<div class="col">Search URI</div>
 							<div class="col">
-								<input class="data-entry-input" type="text" name="search_uri" value="#search_uri#" size="80">
+								<input class="data-entry-input" type="text" name="search_uri" value="#encodeForHtml(search_uri)#" size="80">
 							</div>
 							<div class="col">URI where guid can be searched for by a relevant text string which is appended to the end of the specified URI, blank if no search by text function.</div>
 						</div>
@@ -857,9 +857,9 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#loan_type#">
+						<input type="hidden" name="origData" value="#encodeForHtml(loan_type)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="loan_type" value="#loan_type#">
+							<input class="data-entry-input w-100" type="text" name="loan_type" value="#encodeForHtml(loan_type)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif scope EQ "Loan"> 
@@ -875,7 +875,7 @@ What still requires file edits:
 							</select>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="ordinal" value="#ordinal#">
+							<input class="data-entry-input" type="text" name="ordinal" value="#encodeForHtml(ordinal)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -917,7 +917,7 @@ What still requires file edits:
 						<select id="add_permit_type" class="data-entry-select" name="permit_type">
 							<option value=""></option>
 							<cfloop query="ptypes">
-								<option value="#permit_type#">#permit_type#</option>
+								<option value="#encodeForHtml(permit_type)#">#encodeForHtml(permit_type)#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -950,16 +950,16 @@ What still requires file edits:
 					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctspecific_permit_type">
-						<input type="hidden" name="origData" value="#q.specific_type#">
+						<input type="hidden" name="origData" value="#encodeForHtml(q.specific_type)#">
 						<input type="hidden" name="fld" value="specific_type">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="specific_type" value="#q.specific_type#">
+							<input class="data-entry-input w-100" type="text" name="specific_type" value="#encodeForHtml(q.specific_type)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<select class="data-entry-select" name="permit_type">
 								<option value=""></option>
 								<cfloop query="ptypes" >
-									<option <cfif q.permit_type is ptypes.permit_type > selected="selected" </cfif>value="#ptypes.permit_type#">#ptypes.permit_type#</option>
+									<option <cfif q.permit_type is ptypes.permit_type > selected="selected" </cfif>value="#encodeForHtml(ptypes.permit_type)#">#encodeForHtml(ptypes.permit_type)#</option>
 								</cfloop>
 							</select>
 						</div>				
@@ -1014,7 +1014,7 @@ What still requires file edits:
 						<label class="form-label" for="add_nomenclatural_code">Nomenclatural Code</label>
 						<select id="add_nomenclatural_code" class="data-entry-select" name="nomenclatural_code" >
 							<cfloop query="getNomenclaturalCodes">
-								<option value="#nomenclatural_code#">#nomenclatural_code#</option>
+								<option value="#encodeForHtml(nomenclatural_code)#">#encodeForHtml(nomenclatural_code)#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -1044,24 +1044,24 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#authorship_role#">
+						<input type="hidden" name="origData" value="#encodeForHtml(authorship_role)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="authorship_role" value="#authorship_role#">
+							<input class="data-entry-input w-100" type="text" name="authorship_role" value="#encodeForHtml(authorship_role)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="ordinal" value="#ordinal#" pattern="\d*" title="Integer value only">
+							<input class="data-entry-input" type="text" name="ordinal" value="#encodeForHtml(ordinal)#" pattern="\d*" title="Integer value only">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfset variables.thisNomenclaturalCode = #q.nomenclatural_code#>
 							<select class="data-entry-select" name="nomenclatural_code" >
 								<cfloop query="getNomenclaturalCodes">
 									<cfif variables.thisNomenclaturalCode is "#getNomenclaturalCodes.nomenclatural_code#" ><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
-									<option value="#nomenclatural_code#" #variables.selected#>#nomenclatural_code#</option>
+									<option value="#encodeForHtml(nomenclatural_code)#" #variables.selected#>#encodeForHtml(nomenclatural_code)#</option>
 								</cfloop>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="description" value="#description#">
+							<input class="data-entry-input" type="text" name="description" value="#encodeForHtml(description)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -1141,9 +1141,9 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#type_status#">
+						<input type="hidden" name="origData" value="#encodeForHtml(type_status)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="type_status" value="#type_status#">
+							<input class="data-entry-input w-100" type="text" name="type_status" value="#encodeForHtml(type_status)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif category EQ "Primary"> 
@@ -1176,11 +1176,11 @@ What still requires file edits:
 							</select>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="ordinal" value="#ordinal#">
+							<input class="data-entry-input" type="text" name="ordinal" value="#encodeForHtml(ordinal)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 						<!---	<input class="data-entry-input" type="description" name="description" value="#stripQuotes(description)#">--->
-							<input class="data-entry-input" type="description" name="description" value="#description#">
+							<input class="data-entry-input" type="description" name="description" value="#encodeForHtml(description)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -1259,9 +1259,9 @@ What still requires file edits:
 									<input type="hidden" name="action" value="">
 									<input type="hidden" name="tbl" value="#variables.tbl#">
 									<!---  Need to pass current value as it is the PK for the code table --->
-									<input type="hidden" name="origData" value="#geology_attribute#">
+									<input type="hidden" name="origData" value="#encodeForHtml(geology_attribute)#">
 									<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-										<input type="text" name="geology_attribute" class="data-entry-input w-100" value="#geology_attribute#">
+										<input type="text" name="geology_attribute" class="data-entry-input w-100" value="#encodeForHtml(geology_attribute)#">
 									</div>
 									<div class="d-table-cell py-1 pr-3 align-middle">
 										<cfif type EQ "lithologic"> 
@@ -1284,11 +1284,11 @@ What still requires file edits:
 										</select>
 									</div>
 									<div class="d-table-cell py-1 pr-3 align-middle">
-										<input type="text" name="ordinal" class="data-entry-input" value="#ordinal#">
+										<input type="text" name="ordinal" class="data-entry-input" value="#encodeForHtml(ordinal)#">
 									</div>
 									<div class="d-table-cell py-1 pr-3 align-middle">
 										<!---<input class="data-entry-input" type="description" name="description" value="#stripQuotes(description)#">--->
-										<input type="description" name="description" class="data-entry-input" value="#description#">
+										<input type="description" name="description" class="data-entry-input" value="#encodeForHtml(description)#">
 									</div>
 									<div class="d-table-cell py-1 align-middle text-nowrap">
 										<input type="button" 
@@ -1341,7 +1341,7 @@ What still requires file edits:
 						<select id="add_control" class="data-entry-select" name="control">
 							<option value=""></option>
 							<cfloop query="allCTs">
-								<option value="#tablename#">#tablename#</option>
+								<option value="#encodeForHtml(tablename)#">#encodeForHtml(tablename)#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -1385,18 +1385,18 @@ What still requires file edits:
 					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctpublication_attribute">
-						<input type="hidden" name="origData" value="#publication_attribute#">
+						<input type="hidden" name="origData" value="#encodeForHtml(publication_attribute)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="publication_attribute" value="#publication_attribute#">
+							<input class="data-entry-input w-100" type="text" name="publication_attribute" value="#encodeForHtml(publication_attribute)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#description#</textarea>
+							<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#encodeForHtml(description)#</textarea>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<select class="data-entry-select" name="control">
 								<option value=""></option>
 								<cfloop query="allCTs">
-									<option <cfif q.control is allCTs.tablename> selected="selected" </cfif>value="#tablename#">#tablename#</option>
+									<option <cfif q.control is allCTs.tablename> selected="selected" </cfif>value="#encodeForHtml(tablename)#">#encodeForHtml(tablename)#</option>
 								</cfloop>
 							</select>
 						</div>
@@ -1489,12 +1489,12 @@ What still requires file edits:
 					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctbiol_relations">
-						<input type="hidden" name="origData" value="#biol_indiv_relationship#">
+						<input type="hidden" name="origData" value="#encodeForHtml(biol_indiv_relationship)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="biol_indiv_relationship" value="#biol_indiv_relationship#">
+							<input class="data-entry-input w-100" type="text" name="biol_indiv_relationship" value="#encodeForHtml(biol_indiv_relationship)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="inverse_relation" value="#inverse_relation#">
+							<input class="data-entry-input" type="text" name="inverse_relation" value="#encodeForHtml(inverse_relation)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif rel_type EQ "biological">
@@ -1584,15 +1584,15 @@ What still requires file edits:
 					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctcoll_other_id_type">
-						<input type="hidden" name="origData" value="#other_id_type#">
+						<input type="hidden" name="origData" value="#encodeForHtml(other_id_type)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="other_id_type" value="#other_id_type#">
+							<input class="data-entry-input w-100" type="text" name="other_id_type" value="#encodeForHtml(other_id_type)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#description#</textarea>
+							<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#encodeForHtml(description)#</textarea>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="base_url" value="#base_url#">
+							<input class="data-entry-input" type="text" name="base_url" value="#encodeForHtml(base_url)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif encumber_as_field_num EQ "1">
@@ -1678,15 +1678,15 @@ What still requires file edits:
 					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="cttaxon_relation">
-						<input type="hidden" name="origData" value="#taxon_relationship#">
+						<input type="hidden" name="origData" value="#encodeForHtml(taxon_relationship)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="taxon_relationship" value="#taxon_relationship#">
+							<input class="data-entry-input w-100" type="text" name="taxon_relationship" value="#encodeForHtml(taxon_relationship)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#description#</textarea>
+							<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#encodeForHtml(description)#</textarea>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="inverse_relation" value="#inverse_relation#">
+							<input class="data-entry-input" type="text" name="inverse_relation" value="#encodeForHtml(inverse_relation)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -1701,7 +1701,7 @@ What still requires file edits:
 							</cfif>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							#ct#
+							#encodeForHtml(ct)#
 						</div>
 					</form>
 				<cfset variables.i = #variables.i#+1>
@@ -1753,15 +1753,15 @@ What still requires file edits:
 					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctnomenclatural_code">
-						<input type="hidden" name="origData" value="#nomenclatural_code#">
+						<input type="hidden" name="origData" value="#encodeForHtml(nomenclatural_code)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="nomenclatural_code" value="#nomenclatural_code#">
+							<input class="data-entry-input w-100" type="text" name="nomenclatural_code" value="#encodeForHtml(nomenclatural_code)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<textarea class="data-entry-textarea" name="description" rows="4" cols="70">#description#</textarea>
+							<textarea class="data-entry-textarea" name="description" rows="4" cols="70">#encodeForHtml(description)#</textarea>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="sort_order" size="3" value="#sort_order#">
+							<input class="data-entry-input" type="text" name="sort_order" size="3" value="#encodeForHtml(sort_order)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -1806,7 +1806,7 @@ What still requires file edits:
 						<select id="add_partname" class="data-entry-select" name="partname" size="1">
 							<cfloop query="ctspecimen_part_name">
 							<option 
-							value="#ctspecimen_part_name.partname#">#ctspecimen_part_name.partname# (#ctspecimen_part_name.collection_cde#)</option>
+							value="#encodeForHtml(ctspecimen_part_name.partname)#">#encodeForHtml(ctspecimen_part_name.partname)# (#encodeForHtml(ctspecimen_part_name.collection_cde)#)</option>
 							</cfloop>
 						</select>
 					</div>
@@ -1843,14 +1843,14 @@ What still requires file edits:
 				<form class="d-table-row" name="part#variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 					<input type="hidden" name="action" value="ctspecimen_part_list_order">
 					<input type="hidden" name="tbl" value="#variables.tbl#">
-					<input type="hidden" name="oldlist_order" value="#list_order#">
-					<input type="hidden" name="oldpartname" value="#partname#">
+					<input type="hidden" name="oldlist_order" value="#encodeForHtml(list_order)#">
+					<input type="hidden" name="oldpartname" value="#encodeForHtml(partname)#">
 					<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
 						<cfset variables.thisPart = #thisRec.partname#>
 						<select class="data-entry-select w-100" name="partname" size="1">
 							<cfloop query="ctspecimen_part_name">
 							<option 
-							<cfif #variables.thisPart# is "#ctspecimen_part_name.partname#"> selected </cfif>value="#ctspecimen_part_name.partname#">#ctspecimen_part_name.partname#</option>
+							<cfif #variables.thisPart# is "#ctspecimen_part_name.partname#"> selected </cfif>value="#encodeForHtml(ctspecimen_part_name.partname)#">#encodeForHtml(ctspecimen_part_name.partname)#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -1927,15 +1927,15 @@ What still requires file edits:
 				<form class="d-table-row" name="type#variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 					<input type="hidden" name="action" value="replacedinbuttonclick">
 					<input type="hidden" name="tbl" value="#variables.tbl#">
-					<input type="hidden" name="oldunderscore_collection_type" value="#underscore_collection_type#">
+					<input type="hidden" name="oldunderscore_collection_type" value="#encodeForHtml(underscore_collection_type)#">
 					<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-						<input class="data-entry-input w-100" type="text" name="underscore_collection_type" value="#underscore_collection_type#" >
+						<input class="data-entry-input w-100" type="text" name="underscore_collection_type" value="#encodeForHtml(underscore_collection_type)#" >
 					</div>
 					<div class="d-table-cell py-1 pr-3 align-middle">
-						<input class="data-entry-input" type="text" name="description" value="#description#" >
+						<input class="data-entry-input" type="text" name="description" value="#encodeForHtml(description)#" >
 					</div>
 					<div class="d-table-cell py-1 pr-3 align-middle">
-						<input class="data-entry-input" type="text" name="allowed_agent_roles" value="#allowed_agent_roles#" >
+						<input class="data-entry-input" type="text" name="allowed_agent_roles" value="#encodeForHtml(allowed_agent_roles)#" >
 					</div>
 					<div class="d-table-cell py-1 align-middle text-nowrap">
 						<input type="button" 
@@ -2011,21 +2011,21 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#role#">
+						<input type="hidden" name="origData" value="#encodeForHtml(role)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input type="text" name="role" value="#role#" required class="data-entry-input reqdClr w-100">
+							<input type="text" name="role" value="#encodeForHtml(role)#" required class="data-entry-input reqdClr w-100">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="description" value="#description#">
+							<input class="data-entry-input" type="text" name="description" value="#encodeForHtml(description)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input type="text" name="ordinal" value="#ordinal#" required class="data-entry-input reqdClr">
+							<input type="text" name="ordinal" value="#encodeForHtml(ordinal)#" required class="data-entry-input reqdClr">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="label" value="#label#">
+							<input class="data-entry-input" type="text" name="label" value="#encodeForHtml(label)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="inverse_label" value="#inverse_label#">
+							<input class="data-entry-input" type="text" name="inverse_label" value="#encodeForHtml(inverse_label)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -2094,18 +2094,18 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#media_relationship#">
+						<input type="hidden" name="origData" value="#encodeForHtml(media_relationship)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="media_relationship" value="#media_relationship#">
+							<input class="data-entry-input w-100" type="text" name="media_relationship" value="#encodeForHtml(media_relationship)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<span>#auto_table#</span>
+							<span>#encodeForHtml(auto_table)#</span>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="label" value="#label#">
+							<input class="data-entry-input" type="text" name="label" value="#encodeForHtml(label)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="description" value="#description#">
+							<input class="data-entry-input" type="text" name="description" value="#encodeForHtml(description)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -2179,15 +2179,15 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#taxon_category#">
+						<input type="hidden" name="origData" value="#encodeForHtml(taxon_category)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input type="text" name="taxon_category" value="#taxon_category#" class="data-entry-input reqdClr w-100">
+							<input type="text" name="taxon_category" value="#encodeForHtml(taxon_category)#" class="data-entry-input reqdClr w-100">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input type="text" name="category_type" value="#category_type#" class="data-entry-input reqdClr">
+							<input type="text" name="category_type" value="#encodeForHtml(category_type)#" class="data-entry-input reqdClr">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="description" value="#description#">
+							<input class="data-entry-input" type="text" name="description" value="#encodeForHtml(description)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif hidden_fg EQ 0>
@@ -2269,9 +2269,9 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#taxon_attribute_type#">
+						<input type="hidden" name="origData" value="#encodeForHtml(taxon_attribute_type)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input type="text" name="taxon_attribute_type" value="#taxon_attribute_type#" class="data-entry-input reqdClr w-100">
+							<input type="text" name="taxon_attribute_type" value="#encodeForHtml(taxon_attribute_type)#" class="data-entry-input reqdClr w-100">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif hidden_fg EQ 0>
@@ -2287,7 +2287,7 @@ What still requires file edits:
 							</select>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="description" value="#description#">
+							<input class="data-entry-input" type="text" name="description" value="#encodeForHtml(description)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -2356,15 +2356,15 @@ What still requires file edits:
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
-						<input type="hidden" name="origData" value="#state#">
+						<input type="hidden" name="origData" value="#encodeForHtml(state)#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input type="text" name="state" value="#state#" class="data-entry-input reqdClr w-100">
+							<input type="text" name="state" value="#encodeForHtml(state)#" class="data-entry-input reqdClr w-100">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="state_curie" value="#state_curie#">
+							<input class="data-entry-input" type="text" name="state_curie" value="#encodeForHtml(state_curie)#">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<input class="data-entry-input" type="text" name="description" value="#description#">
+							<input class="data-entry-input" type="text" name="description" value="#encodeForHtml(description)#">
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
@@ -2479,7 +2479,7 @@ What still requires file edits:
 							<label class="form-label" for="add_collection_cde">Collection Type</label>
 							<select id="add_collection_cde" class="data-entry-select" name="collection_cde" size="1">
 								<cfloop query="ctcollcde">
-									<option value="#ctcollcde.collection_cde#">#ctcollcde.collection_cde#</option>
+									<option value="#encodeForHtml(ctcollcde.collection_cde)#">#encodeForHtml(ctcollcde.collection_cde)#</option>
 								</cfloop>
 							</select>
 						</div>
@@ -2549,30 +2549,30 @@ What still requires file edits:
 						<input type="hidden" name="fld" value="#variables.fld#">
 						<input type="hidden" name="collcde" value="#variables.collcde#">
 						<input type="hidden" name="hasDescn" value="#variables.hasDescn#">
-						<input type="hidden" name="origData" value="#q.data#">
+						<input type="hidden" name="origData" value="#encodeForHtml(q.data)#">
 						<input type="hidden" name="pkExtraCols" value="#variables.pkExtraCols#">
 						<input type="hidden" name="extraCols" value="#variables.extraCols#">
 						<cfif variables.collcde gt 0>
-							<input type="hidden" name="origcollection_cde" value="#q.collection_cde#">
+							<input type="hidden" name="origcollection_cde" value="#encodeForHtml(q.collection_cde)#">
 							<cfset variables.thisColl=#q.collection_cde#>
 							<div class="d-table-cell py-1 pr-3 align-middle">
 								<select class="data-entry-select" name="collection_cde" size="1">
 									<cfloop query="ctcollcde">
 										<option 
-											<cfif #variables.thisColl# is "#ctcollcde.collection_cde#"> selected </cfif>value="#ctcollcde.collection_cde#">#ctcollcde.collection_cde#</option>
+											<cfif #variables.thisColl# is "#ctcollcde.collection_cde#"> selected </cfif>value="#encodeForHtml(ctcollcde.collection_cde)#">#encodeForHtml(ctcollcde.collection_cde)#</option>
 									</cfloop>
 								</select>
 							</div>
 						</cfif>
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-							<input class="data-entry-input w-100" type="text" name="thisField" value="#q.data#">
+							<input class="data-entry-input w-100" type="text" name="thisField" value="#encodeForHtml(q.data)#">
 						</div>
 						<cfif variables.pkExtraCols neq "">
 							<cfloop list="#variables.pkExtraCols#" index="variables.pkc">
 								<cfset variables.pkcVal = q[variables.pkc][q.currentrow]>
-								<input type="hidden" name="origpk_#variables.pkc#" value="#variables.pkcVal#">
+								<input type="hidden" name="origpk_#variables.pkc#" value="#encodeForHtml(variables.pkcVal)#">
 								<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:8rem">
-									<input class="data-entry-input w-100" type="text" name="ec_#variables.pkc#" value="#variables.pkcVal#">
+									<input class="data-entry-input w-100" type="text" name="ec_#variables.pkc#" value="#encodeForHtml(variables.pkcVal)#">
 								</div>
 							</cfloop>
 						</cfif>
@@ -2580,13 +2580,13 @@ What still requires file edits:
 							<cfloop list="#variables.extraCols#" index="variables.ec">
 								<cfset variables.ecVal = q[variables.ec][q.currentrow]>
 								<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:8rem">
-									<input class="data-entry-input w-100" type="text" name="ec_#variables.ec#" value="#variables.ecVal#">
+									<input class="data-entry-input w-100" type="text" name="ec_#variables.ec#" value="#encodeForHtml(variables.ecVal)#">
 								</div>
 							</cfloop>
 						</cfif>
 						<cfif variables.hasDescn gt 0>
 							<div class="d-table-cell py-1 pr-3 align-middle">
-								<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#q.description#</textarea>
+								<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#encodeForHtml(q.description)#</textarea>
 							</div>
 						</cfif>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
