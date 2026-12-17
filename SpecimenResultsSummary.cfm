@@ -398,90 +398,90 @@
 	 <form name="theseSpecs#i#" method="post" action="/SpecimenResults.cfm">
 	 #variables.searchparams#
 		<cfif listfindnocase(variables.groupBy,"scientific_name") GT 0>
-			<input type="hidden" name="Scientific_Name" value="#Scientific_Name#">
+			<input type="hidden" name="Scientific_Name" value="#encodeForHtml(getBasic.Scientific_Name)#">
 			<input type="hidden" name="sciNameOper" value="=">
 		</cfif>
 
 		<cfif listfindnocase(variables.groupBy,"yr") GT 0 and variables.searchparams does not contain 'name="yr"'>
 			<cfif len(#yr#) gt 0>
-				<input type="hidden" name="yr" value="#yr#">
+				<input type="hidden" name="yr" value="#encodeForHtml(getBasic.yr)#">
 			<cfelse>
 				<input type="hidden" name="yr" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"continent_ocean") GT 0 and variables.searchparams does not contain 'name="continent_ocean"'>
 			<cfif len(#continent_ocean#) gt 0>
-				<input type="hidden" name="continent_ocean" value="#continent_ocean#">
+				<input type="hidden" name="continent_ocean" value="#encodeForHtml(getBasic.continent_ocean)#">
 			<cfelse>
 				<input type="hidden" name="continent_ocean" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"country") GT 0 and variables.searchparams does not contain 'name="country"'>
 			<cfif len(#country#) gt 0>
-				<input type="hidden" name="country" value="#country#">
+				<input type="hidden" name="country" value="#encodeForHtml(getBasic.country)#">
 			<cfelse>
 				<input type="hidden" name="country" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"state_prov") GT 0 and variables.searchparams does not contain 'name="state_prov"'>
 			<cfif len(#state_prov#) gt 0>
-				<input type="hidden" name="state_prov" value="#state_prov#">
+				<input type="hidden" name="state_prov" value="#encodeForHtml(getBasic.state_prov)#">
 			<cfelse>
 				<input type="hidden" name="state_prov" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"county") GT 0 and variables.searchparams does not contain 'name="county"'>
 			<cfif len(#county#) gt 0>
-				<input type="hidden" name="county" value="#county#">
+				<input type="hidden" name="county" value="#encodeForHtml(getBasic.county)#">
 			<cfelse>
 				<input type="hidden" name="county" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"quad") GT 0 and variables.searchparams does not contain 'name="quad"'>
 			<cfif len(#quad#) gt 0>
-				<input type="hidden" name="quad" value="#quad#">
+				<input type="hidden" name="quad" value="#encodeForHtml(getBasic.quad)#">
 			<cfelse>
 				<input type="hidden" name="quad" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"feature") GT 0 and variables.searchparams does not contain 'name="feature"'>
 			<cfif len(#feature#) gt 0>
-				<input type="hidden" name="feature" value="#feature#">
+				<input type="hidden" name="feature" value="#encodeForHtml(getBasic.feature)#">
 			<cfelse>
 				<input type="hidden" name="feature" value="NULL">
 			</cfif>
 		</cfif>
     <cfif listfindnocase(variables.groupBy,"water_feature") GT 0 and variables.searchparams does not contain 'name="water_feature"'>
       <cfif len(#water_feature#) gt 0>
-        <input type="hidden" name="water_feature" value="#water_feature#">
+        <input type="hidden" name="water_feature" value="#encodeForHtml(getBasic.water_feature)#">
       <cfelse>
         <input type="hidden" name="water_feature" value="NULL">
       </cfif>
     </cfif>
 		<cfif listfindnocase(variables.groupBy,"island_group") GT 0 and variables.searchparams does not contain 'name="island_group"'>
 			<cfif len(#island_group#) gt 0>
-				<input type="hidden" name="island_group" value="#island_group#">
+				<input type="hidden" name="island_group" value="#encodeForHtml(getBasic.island_group)#">
 			<cfelse>
 				<input type="hidden" name="island_group" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"island") GT 0 and variables.searchparams does not contain 'name="island"'>
 			<cfif len(#island#) gt 0>
-				<input type="hidden" name="island" value="#island#">
+				<input type="hidden" name="island" value="#encodeForHtml(getBasic.island)#">
 			<cfelse>
 				<input type="hidden" name="island" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"sea") GT 0 and variables.searchparams does not contain 'name="sea"'>
 			<cfif len(#sea#) gt 0>
-				<input type="hidden" name="sea" value="#sea#">
+				<input type="hidden" name="sea" value="#encodeForHtml(getBasic.sea)#">
 			<cfelse>
 				<input type="hidden" name="sea" value="NULL">
 			</cfif>
 		</cfif>
 		<cfif listfindnocase(variables.groupBy,"spec_locality") GT 0 and variables.searchparams does not contain 'name="spec_locality"'>
 			<cfif len(#spec_locality#) gt 0>
-				<input type="hidden" name="spec_locality" value="#spec_locality#">
+				<input type="hidden" name="spec_locality" value="#encodeForHtml(getBasic.spec_locality)#">
 			<cfelse>
 				<input type="hidden" name="spec_locality" value="NULL">
 			</cfif>
@@ -498,43 +498,43 @@
 			>#countOfCatalogedItem#</div></a>	 </td>
 
 	<cfif listfindnocase(variables.groupBy,"scientific_name") GT 0>
-		<td nowrap><i>#Scientific_Name#</i></td>
+		<td nowrap><i>#encodeForHtml(getBasic.Scientific_Name)#</i></td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"continent_ocean") GT 0>
-		<td nowrap>#continent_ocean#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.continent_ocean)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"yr") GT 0>
-		<td nowrap>#yr#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.yr)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"country") GT 0>
-		<td nowrap>#country#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.country)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"state_prov") GT 0>
-		<td nowrap>#state_prov#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.state_prov)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"county") GT 0>
-		<td nowrap>#county#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.county)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"quad") GT 0>
-		<td nowrap>#quad#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.quad)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"feature") GT 0>
-		<td nowrap>#feature#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.feature)#&nbsp;</td>
 	</cfif>
   <cfif listfindnocase(variables.groupBy,"water_feature") GT 0>
-    <td nowrap>#water_feature#&nbsp;</td>
+    <td nowrap>#encodeForHtml(getBasic.water_feature)#&nbsp;</td>
   </cfif>
 	<cfif listfindnocase(variables.groupBy,"island_group") GT 0>
-		<td nowrap>#island_group#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.island_group)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"island") GT 0>
-		<td nowrap>#island#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.island)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"sea") GT 0>
-		<td nowrap>#sea#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.sea)#&nbsp;</td>
 	</cfif>
 	<cfif listfindnocase(variables.groupBy,"spec_locality") GT 0>
-		<td nowrap>#spec_locality#&nbsp;</td>
+		<td nowrap>#encodeForHtml(getBasic.spec_locality)#&nbsp;</td>
 	</cfif>
   </tr>
   <cfset i=#I#+1>

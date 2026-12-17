@@ -105,15 +105,17 @@
 		nothing and the guard below reports no search criteria over a result set that plainly had
 		some.  mapurl is posted by every form on this page and is the record of the criteria that
 		produced the current results, so recover them from it before it is cleared and rebuilt.
-		Only a name the request did not supply and the page has not already set is taken, so this
-		cannot overwrite a criterion that did arrive, nor anything set above. --->
+		Only a search criterion SearchSql.cfm reads, which the request did not supply and the page
+		has not already set, is taken, so this can set nothing else and cannot overwrite a criterion
+		that did arrive. --->
+	<cfinclude template="/includes/SearchSqlCriteria.cfm">
 	<cfset variables.postedMapurl = variables.mapurl>
 	<cfset variables.mapurl="">
 	<cfif variables.postedMapurl IS NOT "null" AND len(variables.postedMapurl) GT 0>
 		<cfloop list="#variables.postedMapurl#" delimiters="&" index="mapPair">
 			<cfif listlen(mapPair,"=") GT 1>
 				<cfset variables.mapKey = listfirst(mapPair,"=")>
-				<cfif refind("^[A-Za-z_][A-Za-z0-9_]*$",variables.mapKey) GT 0
+				<cfif listFindNoCase(variables.SEARCH_CRITERIA,variables.mapKey,", " & chr(9) & chr(10) & chr(13)) GT 0
 					AND NOT structKeyExists(url,variables.mapKey)
 					AND NOT structKeyExists(form,variables.mapKey)
 					AND NOT structKeyExists(variables,variables.mapKey)>
