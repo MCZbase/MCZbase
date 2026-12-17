@@ -655,7 +655,7 @@ Functions supporting editing higher geographies.
 				<cfif len(#wkt_polygon#) GT 0>
 					wkt_polygon = <cfqueryparam cfsqltype="CF_SQL_CLOB" value="#wkt_polygon#">,
 				</cfif>
-				<cfif len(#highergeographyid_guid_type#) GT 0>
+				<cfif len(#highergeographyid_guid_type#) GT 0 AND len(#highergeographyid#) GT 0>
 					highergeographyid_guid_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#highergeographyid_guid_type#">,
 				<cfelse>
 					highergeographyid_guid_type = null,

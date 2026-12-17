@@ -952,7 +952,7 @@ limitations under the License.
 						agent_type,
 						preferred_agent_name_id,
 						edited
-						<cfif len(agentguid_guid_type) GT 0>
+						<cfif len(agentguid_guid_type) GT 0 AND len(agentguid) GT 0>
 							,agentguid_guid_type
 						</cfif>
 						<cfif len(agentguid) GT 0>
@@ -972,7 +972,7 @@ limitations under the License.
 						<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value="#agent_type#">,
 						<cfqueryparam cfsqltype='CF_SQL_DECIMAL' value='#agentNameID.nextAgentNameId#'>,
 						<cfqueryparam cfsqltype='CF_SQL_DECIMAL' value='#vetted#'>
-						<cfif len(agentguid_guid_type) GT 0>
+						<cfif len(agentguid_guid_type) GT 0 AND len(agentguid) GT 0>
 							,<cfqueryparam cfsqltype='CF_SQL_VARCHAR' value="#agentguid_guid_type#">
 						</cfif>
 						<cfif len(agentguid) GT 0>
