@@ -16,16 +16,19 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<!--- Reached by GET, from the Manage buttons on the specimen search and the Back links on the changeQuery pages. --->
 <cfparam name="url.action" default="manage">
-<cfparam name="url.result_id" default="">
-<!--- Optional targets for the loan and deaccession actions, passed through from the specimen search. --->
-<cfparam name="url.target_loan_id" default="">
-<cfparam name="url.target_deacc_id" default="">
 <cfset variables.action = url.action>
-<cfset variables.result_id = url.result_id>
-<cfset variables.target_loan_id = url.target_loan_id>
-<cfset variables.target_deacc_id = url.target_deacc_id>
+<!--- result_id, and optional targets for the loan and deaccession actions (passed through from the specimen search), --->
+<!--- from the url, or from a post if not in the url. --->
+<cfloop list="result_id,target_loan_id,target_deacc_id" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfparam name="form.#variables.parameterName#" default="">
+	<cfif len(url[variables.parameterName]) GT 0>
+		<cfset variables[variables.parameterName] = url[variables.parameterName]>
+	<cfelse>
+		<cfset variables[variables.parameterName] = form[variables.parameterName]>
+	</cfif>
+</cfloop>
 <cfset pageTitle = "Manage Specimens">
 <cfinclude template = "/shared/_header.cfm">
 <cfinclude template = "/specimens/component/manage.cfc">
