@@ -25,11 +25,11 @@ limitations under the License.
 </cfif>
 <cfinclude template = "/shared/_header.cfm">
 
-<cfset defaultSelectionMode = "none">
-<cfif defaultSelectionMode EQ "none">
-	<cfset defaultenablebrowserselection = "true">
+<cfset variables.defaultSelectionMode = "none">
+<cfif variables.defaultSelectionMode EQ "none">
+	<cfset variables.defaultenablebrowserselection = "true">
 <cfelse>
-	<cfset defaultenablebrowserselection = "false">
+	<cfset variables.defaultenablebrowserselection = "false">
 </cfif>	
 
 <cfquery name="ctmedia_type" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" timeout="#Application.short_timeout#">
@@ -74,136 +74,32 @@ limitations under the License.
 </cfquery>
 
 <div id="overlaycontainer" style="position: relative;"> 
-	<!--- ensure fields have empty values present if not defined. --->
-	<cfif not isdefined("mask_media_fg")> 
-		<cfset mask_media_fg="">
-	</cfif>
-	<cfif not isdefined("media_uri")> 
-		<cfset media_uri="">
-	</cfif>
-	<cfif not isdefined("preview_uri")> 
-		<cfset preview_uri="">
-	</cfif>
-	<cfif not isdefined("mime_type")> 
-		<cfset mime_type="">
-	</cfif>
-	<cfset in_mime_type=mime_type>
-	<cfif not isdefined("media_type")> 
-		<cfset media_type="">
-	</cfif>
-	<cfset in_media_type=media_type>
-	<cfif not isdefined("media_id")> 
-		<cfset media_id="">
-	</cfif>
-	<cfif not isdefined("keywords")> 
-		<cfset keywords="">
-	</cfif>
-	<cfif not isdefined("description")> 
-		<cfset description="">
-	</cfif>
-	<cfif not isdefined("protocol")> 
-		<cfset protocol="">
-	</cfif>
-	<cfif not isdefined("hostname")> 
-		<cfset hostname="">
-	</cfif>
-	<cfif not isdefined("path")> 
-		<cfset path="">
-	</cfif>
-	<cfif not isdefined("filename")> 
-		<cfset filename="">
-	</cfif>
-	<cfif not isdefined("extension")> 
-		<cfset extension="">
-	</cfif>
-	<cfset in_extension=extension>
-	<cfif not isdefined("created_by_agent_name")>
-		<cfset created_by_agent_name="">
-	</cfif>
-	<cfif not isdefined("created_by_agent_id")>
-		<cfset created_by_agent_id="">
-	</cfif>
-	<cfif not isdefined("text_made_date")>
-		<cfset text_made_date="">
-	</cfif>
-	<cfif not isdefined("to_made_date")>
-		<cfset to_made_date="">
-	</cfif>
-	<cfif not isdefined("dcterms_identifier")>
-		<cfset dcterms_identifier="">
-	</cfif>
-	<cfif not isdefined("related_cataloged_item")>
-		<cfset related_cataloged_item="">
-	</cfif>
-	<cfif not isdefined("collection_object_id")>
-		<cfset collection_object_id="">
-	</cfif>
-	<cfif not isdefined("unlinked")>
-		<cfset unlinked="">
-	</cfif>
-	<cfif not isdefined("multilink")>
-		<cfset multilink="">
-	</cfif>
-	<cfif not isdefined("multitypelink")>
-		<cfset multitypelink="">
-	</cfif>
-	<cfif not isdefined("media_label_type")>
-		<cfset media_label_type="">
-	</cfif>
-	<cfif not isdefined("media_label_value")>
-		<cfset media_label_value="">
-	</cfif>
-	<cfif not isdefined("media_relationship_type")>
-		<cfset media_relationship_type="">
-	</cfif>
-	<cfif not isdefined("media_relationship_value")>
-		<cfset media_relationship_value="">
-	</cfif>
-	<cfif not isdefined("media_relationship_id")>
-		<cfset media_relationship_id="">
-	</cfif>
-	<cfif not isdefined("media_relationship_type_1")>
-		<cfset media_relationship_type_1="">
-	</cfif>
-	<cfif not isdefined("media_relationship_value_1")>
-		<cfset media_relationship_value_1="">
-	</cfif>
-	<cfif not isdefined("media_relationship_id_1")>
-		<cfset media_relationship_id_1="">
-	</cfif>
-	<!---<cfif not isdefined("media_relationship_type_2")>
-		<cfset media_relationship_type_2="">
-	</cfif>
-	<cfif not isdefined("media_relationship_value_2")>
-		<cfset media_relationship_value_2="">
-	</cfif>
-	<cfif not isdefined("media_relationship_id_2")>
-		<cfset media_relationship_id_2="">
-	</cfif>--->
+	<!--- Search parameters, from the url (the link to this search, with execute=true to run it on load). --->
+	<cfset variables.SEARCH_PARAMETERS = "execute,mask_media_fg,media_uri,preview_uri,mime_type,media_type,media_id,keywords,description,protocol,hostname,path,filename,extension,created_by_agent_name,created_by_agent_id,text_made_date,to_made_date,related_cataloged_item,collection_object_id,unlinked,multilink,multitypelink,media_label_type,media_label_value,media_relationship_type,media_relationship_value,media_relationship_id,media_relationship_type_1,media_relationship_value_1,media_relationship_id_1">
+	<!--- Media labels without their own parameter above are search fields named for the label, with characters --->
+	<!--- that aren't valid in a variable name replaced by _ (e.g. 'light source' as light_source); the backing --->
+	<!--- method maps them back.  description, dcterms:identifier and ac:resourceCreationTechnique are not label fields. --->
 	<cfloop query="ctmedia_label">
-		<cfif ctmedia_label.media_label NEQ 'description' and ctmedia_label.media_label NEQ 'dcterms:identifier' and ctmedia_label.media_label NEQ 'ac:resourceCreationTechnique'>
-			<!--- Some media labels are used as form fields, but their characters may not conform to coldfusion variable name rules, so replace non conforming characters --->
-			<!--- skip description dcterms:identifier and ac:resourceCreationTechnique as they are handled explicitly above --->
-			<cfset label = rereplace(ctmedia_label.media_label,"[^0-9A-Za-z_]","_","all")>
-			<cfif refind("^[A-Za-z_][A-Za-z0-9_$]{0,254}$",label) GT 0>
-				<!--- media labels used as form fields with link to this search must conform to coldfusion variable name rules --->
-				<!--- only include if replacement above produces a valid variable name --->
-				<!--- if media_label begins with a number it will not be valid --->
-				<!--- Note: the backing method for the search will need to use the  --->
-				<!--- replacement (e.g. media label 'light source' to variable 'light_source') --->
-				<!--- and map any variable names used on the form back to the media_label --->
-				<cfif not isdefined("#label#")>
-					<cfset "#label#" = "">
+		<cfif ctmedia_label.media_label NEQ 'description' AND ctmedia_label.media_label NEQ 'dcterms:identifier' AND ctmedia_label.media_label NEQ 'ac:resourceCreationTechnique'>
+			<cfset variables.labelParameter = rereplace(ctmedia_label.media_label,"[^0-9A-Za-z_]","_","all")>
+			<!--- a label that begins with a number doesn't give a valid variable name, and isn't a search field --->
+			<cfif refind("^[A-Za-z_][A-Za-z0-9_$]{0,254}$",variables.labelParameter) GT 0>
+				<cfif listFindNoCase(variables.SEARCH_PARAMETERS, variables.labelParameter) EQ 0>
+					<cfset variables.SEARCH_PARAMETERS = listAppend(variables.SEARCH_PARAMETERS, variables.labelParameter)>
 				</cfif>
 			</cfif>
 		</cfif>
+	</cfloop>
+	<cfloop list="#variables.SEARCH_PARAMETERS#" index="parameterName">
+		<cfparam name="url.#variables.parameterName#" default="">
+		<cfset variables[variables.parameterName] = url[variables.parameterName]>
 	</cfloop>
 	<!--- Search Form ---> 
 	<cfoutput>
 		<main id="content">
 			<cftry>
 				<cfoutput>#renderWikiButtons(buttonClass="btn btn-xs btn-dark help-btnSp-SearchWiki btnSp-shim mr-4 border-0")#</cfoutput>
-				<cfcatch><cfoutput>Error calling renderWikiButtons: #cfcatch.message#</cfoutput></cfcatch>
+				<cfcatch><cfoutput>Error calling renderWikiButtons: #encodeForHtml(cfcatch.message)#</cfoutput></cfcatch>
 			</cftry>
 			<section class="container-fluid" role="search">
 				<div class="row mx-0 mb-3">
@@ -236,11 +132,11 @@ limitations under the License.
 											<!--- TODO: controls in this row aren't stable enough yet to make responsive, when stable, typically col-md-4 col-xl-2 ratio --->
 											<div class="col-12 col-md-3 col-xl-3">
 												<label for="media_uri">Media URI</label>
-												<input type="text" id="media_uri" name="media_uri" value="#encodeForHtml(media_uri)#">
+												<input type="text" id="media_uri" name="media_uri" value="#encodeForHtml(variables.media_uri)#">
 											</div>
 											<div class="col-12 col-md-3 col-xl-2">
 												<label for="media_id">Media ID</label>
-												<input type="text" id="media_id" name="media_id" value="#encodeForHtml(media_id)#" pattern="[0-9,]+" aria-describedby="media_id_help">
+												<input type="text" id="media_id" name="media_id" value="#encodeForHtml(variables.media_id)#" pattern="[0-9,]+" aria-describedby="media_id_help">
 												<span id="media_id_help" class="sr-only">media_id is the numeric primary key for the media record.</span>
 											</div>
 											<div class="col-12 col-md-3 col-xl-2">
@@ -248,36 +144,36 @@ limitations under the License.
 												<select id="media_type" name="media_type">
 													<option></option>
 													<cfloop query="ctmedia_type">
-														<cfif in_media_type EQ ctmedia_type.media_type><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-														<option value="#ctmedia_type.media_type#" #selected#>#ctmedia_type.media_type#</option>
+														<cfif variables.media_type EQ ctmedia_type.media_type><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+														<option value="#encodeForHtml(ctmedia_type.media_type)#" #variables.selected#>#encodeForHtml(ctmedia_type.media_type)#</option>
 													</cfloop>
 													<cfloop query="ctmedia_type">
-														<cfif in_media_type EQ "!#ctmedia_type.media_type#"><cfset selected="selected='true'"><cfelse><cfset selected=""></cfif>
-														<option value="!#ctmedia_type.media_type#" #selected#>not #ctmedia_type.media_type#</option>
+														<cfif variables.media_type EQ "!" & ctmedia_type.media_type><cfset variables.selected="selected='true'"><cfelse><cfset variables.selected=""></cfif>
+														<option value="!#encodeForHtml(ctmedia_type.media_type)#" #variables.selected#>not #encodeForHtml(ctmedia_type.media_type)#</option>
 													</cfloop>
 												</select>
 											</div>
 											<div class="col-12 col-md-3 col-xl-2">
 												<label for="mime_type">MIME Type</label>
-												<cfset selectedmimetypelist = "">
+												<cfset variables.selectedmimetypelist = "">
 												<select id="mime_type" name="mime_type" multiple="true">
 													<option></option>
 													<cfloop query="ctmime_type">
-														<cfif listContains(in_mime_type,ctmime_type.mime_type) GT 0>
-															<cfset selected="selected='true'">
-															<cfset selectedmimetypelist = listAppend(selectedmimetypelist,'#ctmime_type.mime_type#') >
+														<cfif listContains(variables.mime_type,ctmime_type.mime_type) GT 0>
+															<cfset variables.selected="selected='true'">
+															<cfset variables.selectedmimetypelist = listAppend(variables.selectedmimetypelist, ctmime_type.mime_type)>
 														<cfelse>
-															<cfset selected="">
+															<cfset variables.selected="">
 														</cfif>
-														<option value="#ctmime_type.mime_type#" #selected#>#ctmime_type.mime_type#</option>
+														<option value="#encodeForHtml(ctmime_type.mime_type)#" #variables.selected#>#encodeForHtml(ctmime_type.mime_type)#</option>
 													</cfloop>
 												</select>
 												<script>
 													$(document).ready(function () {
 														$("##mime_type").jqxComboBox({  multiSelect: true, width: '100%', height: '20px',enableBrowserBoundsDetection: true });  
 														mczMakeComboBoxAccessible("mime_type", "MIME Type");
-														<cfloop list="#selectedmimetypelist#" index="mt">
-															$("##mime_type").jqxComboBox('selectItem', '#mt#');
+														<cfloop list="#variables.selectedmimetypelist#" index="mt">
+															$("##mime_type").jqxComboBox('selectItem', '#encodeForJavaScript(variables.mt)#');
 														</cfloop>
 													});
 												</script>
@@ -287,10 +183,10 @@ limitations under the License.
 													<label for="mask_media_fg">Visibility</label>
 													<select id="mask_media_fg" name="mask_media_fg">
 														<option></option>
-														<cfif mask_media_fg EQ "1"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-														<option value="1" #sel#>Hidden</option>
-														<cfif mask_media_fg EQ "0"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-														<option value="0" #sel#>Public</option>
+														<cfif variables.mask_media_fg EQ "1"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+														<option value="1" #variables.sel#>Hidden</option>
+														<cfif variables.mask_media_fg EQ "0"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+														<option value="0" #variables.sel#>Public</option>
 													</select>
 												</div>
 											</cfif>
@@ -305,19 +201,19 @@ limitations under the License.
 												<label for="protocol">Protocol</label>
 												<select id="protocol" name="protocol" class="data-entry-select">
 													<option></option>
-													<cfif protocol EQ "http"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-													<option value="http" #sel#>http://</option>
-													<cfif protocol EQ "https"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-													<option value="https" #sel#>https://</option>
-													<cfif protocol EQ "httphttps"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-													<option value="httphttps" #sel#>http or https</option>
-													<cfif protocol EQ "NULL"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-													<option value="NULL" #sel#>NULL</option>
+													<cfif variables.protocol EQ "http"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+													<option value="http" #variables.sel#>http://</option>
+													<cfif variables.protocol EQ "https"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+													<option value="https" #variables.sel#>https://</option>
+													<cfif variables.protocol EQ "httphttps"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+													<option value="httphttps" #variables.sel#>http or https</option>
+													<cfif variables.protocol EQ "NULL"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+													<option value="NULL" #variables.sel#>NULL</option>
 												</select>
 											</div>
 											<div class="col-12 col-md-2">
 												<label for="hostname">Host</label>
-												<input type="text" id="hostname" name="hostname" value="#encodeForHtml(hostname)#">
+												<input type="text" id="hostname" name="hostname" value="#encodeForHtml(variables.hostname)#">
 												<script>
 													$(document).ready(function() {
 														makeMediaURIPartAutocomplete("hostname","hostname");
@@ -326,7 +222,7 @@ limitations under the License.
 											</div>
 											<div class="col-12 col-md-2">
 												<label for="path">Path</label>
-												<input type="text" id="path" name="path" value="#encodeForHtml(path)#">
+												<input type="text" id="path" name="path" value="#encodeForHtml(variables.path)#">
 												<script>
 													$(document).ready(function() {
 														makeMediaURIPartAutocomplete("path","path");
@@ -335,7 +231,7 @@ limitations under the License.
 											</div>
 											<div class="col-12 col-md-2 col-xl-3">
 												<label for="filename">Filename</label>
-												<input type="text" id="filename" name="filename" value="#encodeForHtml(filename)#">
+												<input type="text" id="filename" name="filename" value="#encodeForHtml(variables.filename)#">
 												<script>
 													$(document).ready(function() {
 														makeMediaURIPartAutocomplete("filename","filename");
@@ -344,17 +240,17 @@ limitations under the License.
 											</div>
 											<div class="col-12 col-md-2 col-xl-1">
 												<label for="extension">Extension</label>
-												<cfset selectedextensionlist = "">
+												<cfset variables.selectedextensionlist = "">
 												<select id="extension" name="extension" multiple="true" style="height: 22px !important;">
 													<option></option>
 													<cfloop query="distinctExtensions">
-														<cfif listFind(in_extension, distinctExtensions.extension) GT 0>
-															<cfset selected="selected='true'">
-															<cfset selectedextensionlist = listAppend(selectedextensionlist,'#distinctExtensions.extension#') >
+														<cfif listFind(variables.extension, distinctExtensions.extension) GT 0>
+															<cfset variables.selected="selected='true'">
+															<cfset variables.selectedextensionlist = listAppend(variables.selectedextensionlist, distinctExtensions.extension)>
 														<cfelse>
-															<cfset selected="">
+															<cfset variables.selected="">
 														</cfif>
-														<option value="#distinctExtensions.extension#" #selected#>#distinctExtensions.extension# (#distinctExtensions.ct#)</option>
+														<option value="#encodeForHtml(distinctExtensions.extension)#" #variables.selected#>#encodeForHtml(distinctExtensions.extension)# (#distinctExtensions.ct#)</option>
 													</cfloop>
 													<option value="Select All">Select All</option>
 													<option value="NULL">NULL</option>
@@ -364,8 +260,8 @@ limitations under the License.
 													$(document).ready(function () {
 														$("##extension").jqxComboBox({  multiSelect: true, height: '20px', width: '100%', enableBrowserBoundsDetection: true });  
 														mczMakeComboBoxAccessible("extension", "Extension");
-														<cfloop list="#selectedextensionlist#" index="ext">
-															$("##extension").jqxComboBox('selectItem', '#ext#');
+														<cfloop list="#variables.selectedextensionlist#" index="ext">
+															$("##extension").jqxComboBox('selectItem', '#encodeForJavaScript(variables.ext)#');
 														</cfloop>
 														$("##extension").jqxComboBox().on('select', function (event) {
 															var args = event.args;
@@ -395,7 +291,7 @@ limitations under the License.
 													aria-label="set original file to NOT NULL for any value">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="original_filename" name="original_filename" value="#encodeForHtml(original_filename)#">
+												<input type="text" id="original_filename" name="original_filename" value="#encodeForHtml(variables.original_filename)#">
 											</div>
 										</div>
 									</fieldset>
@@ -414,13 +310,13 @@ limitations under the License.
 													aria-label="set description to NOT NULL to find any records with a description">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="description" name="description" value="#encodeForHtml(keywords)#">
+												<input type="text" id="description" name="description" value="#encodeForHtml(variables.description)#">
 											</div>
 											
 											<div class="col-12 col-md-3 col-xl-2">
 												<label for="keywords">Keywords</label>
 												<span class="text-secondary small">(</span> |, -, *, ""<span class="text-secondary small">) </span>
-												<input type="text" id="keywords" name="keywords" value="#encodeForHtml(keywords)#">
+												<input type="text" id="keywords" name="keywords" value="#encodeForHtml(variables.keywords)#">
 											</div>
 										
 											<div class="col-12 col-md-3 col-xl-2">
@@ -433,7 +329,7 @@ limitations under the License.
 													aria-label="set subject to NOT NULL for any record with a subject">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="subject" name="subject" value="#encodeForHtml(subject)#">
+												<input type="text" id="subject" name="subject" value="#encodeForHtml(variables.subject)#">
 												<script>
 													$(document).ready(function() {
 														makeMediaLabelAutocomplete("subject","subject");
@@ -453,7 +349,7 @@ limitations under the License.
 												</button>, 
 												<button type="button" class="rules" onclick="var e=document.getElementById('aspect');e.value='NOT NULL';"
 													aria-label="set aspect to not null for records with any aspect">Any</button><span class="text-secondary small">)</span>
-												<input type="text" id="aspect" name="aspect" value="#encodeForHtml(aspect)#">
+												<input type="text" id="aspect" name="aspect" value="#encodeForHtml(variables.aspect)#">
 												<script>
 													$(document).ready(function() {
 														makeAspectAutocomplete("aspect");
@@ -478,7 +374,7 @@ limitations under the License.
 													aria-label="set height to NOT NULL to find media records with any height">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="height" name="height" value="#encodeForHtml(height)#">
+												<input type="text" id="height" name="height" value="#encodeForHtml(variables.height)#">
 											</div>
 											
 											<div class="col-12 col-md-4 col-xl-3">
@@ -499,7 +395,7 @@ limitations under the License.
 													aria-label="set width to NOT NULL to find media records with any width">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="width" name="width" value="#encodeForHtml(width)#" >
+												<input type="text" id="width" name="width" value="#encodeForHtml(variables.width)#" >
 											</div>
 											
 											<div class="col-12 col-md-4 col-xl-3">
@@ -520,7 +416,7 @@ limitations under the License.
 													aria-label="set light source to NOT NULL to find media records with any light source">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="light_source" name="light_source" value="#encodeForHtml(light_source)#">
+												<input type="text" id="light_source" name="light_source" value="#encodeForHtml(variables.light_source)#">
 												<script>
 													$(document).ready(function() {
 														makeMediaLabelAutocomplete("light_source","light source");
@@ -530,7 +426,7 @@ limitations under the License.
 											
 											<div class="col-12 col-md-4 col-xl-3">
 												<label for="preview_uri">Preview URI</label>
-												<input type="text" id="preview_uri" name="preview_uri" value="#encodeForHtml(preview_uri)#">
+												<input type="text" id="preview_uri" name="preview_uri" value="#encodeForHtml(variables.preview_uri)#">
 											</div>
 											
 											<div class="col-12 col-md-3 col-xl-3">
@@ -543,7 +439,7 @@ limitations under the License.
 													aria-label="set remarks to NOT NULL to find media records with any remarks">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="remarks" name="remarks" value="#encodeForHtml(remarks)#">
+												<input type="text" id="remarks" name="remarks" value="#encodeForHtml(variables.remarks)#">
 											</div>
 											
 											<div class="col-12 col-md-5 col-xl-4">
@@ -564,20 +460,19 @@ limitations under the License.
 														</button>
 														<span class="text-secondary small">)</span>
 													</div>
-													<cfset selectedmedia_label_type= "#media_label_type#">
 													<select id="media_label_type" name="media_label_type" class="col-6">
 														<option></option>
 														<cfloop query="ctothermedia_label">
-															<cfif selectedmedia_label_type EQ ctothermedia_label.media_label>
-																<cfset selected="selected='true'">
+															<cfif variables.media_label_type EQ ctothermedia_label.media_label>
+																<cfset variables.selected="selected='true'">
 															<cfelse>
-																<cfset selected="">
+																<cfset variables.selected="">
 															</cfif>
-															<option value="#media_label#" #selected#>#media_label#</option>
+															<option value="#encodeForHtml(ctothermedia_label.media_label)#" #variables.selected#>#encodeForHtml(ctothermedia_label.media_label)#</option>
 														</cfloop>
 													</select>
 													<label for="media_label_value" class="sr-only">Any Other Label value</label>
-													<input type="text" id="media_label_value" name="media_label_value" class="col-6" value="#encodeForHtml(media_label_value)#">
+													<input type="text" id="media_label_value" name="media_label_value" class="col-6" value="#encodeForHtml(variables.media_label_value)#">
 													<script>
 														$(document).ready(function() {
 															makeAnyMediaLabelAutocomplete("media_label_value","media_label_type");
@@ -599,7 +494,7 @@ limitations under the License.
 													aria-label="set md5 hash to not null to find media records with any md5hash">
 													Any
 												</button><span class="text-secondary small">)</span>
-												<input type="text" id="md5hash" name="md5hash" value="#encodeForHtml(md5hash)#">
+												<input type="text" id="md5hash" name="md5hash" value="#encodeForHtml(variables.md5hash)#">
 											</div>
 											<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
 												<div class="col-12 col-md-4 col-xl-3">
@@ -612,7 +507,7 @@ limitations under the License.
 														aria-label="set internal remarks to NOT NULL any remarks">
 														Any
 													</button><span class="text-secondary small">)</span>
-													<input type="text" id="internal_remarks" name="internal_remarks" value="#encodeForHtml(internal_remarks)#">
+													<input type="text" id="internal_remarks" name="internal_remarks" value="#encodeForHtml(variables.internal_remarks)#">
 													<script>
 														$(document).ready(function() {
 															makeMediaLabelAutocomplete("internal_remarks","internal remarks");
@@ -626,12 +521,12 @@ limitations under the License.
 										<legend class="h6 mb-0 px-3 border-default field-set-legend w-auto bg-teal">Credit/Ownership</legend> 
 										<div class="form-row mx">
 											<!--- setup to hide search for date as text from most users --->
-											<cfset datecolm="3">
-											<cfset datecolx="2">
-											<cfset asdate = "">
+											<cfset variables.datecolm="3">
+											<cfset variables.datecolx="2">
+											<cfset variables.asdate = "">
 											<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_media")>
-												<cfset datecolm="4">
-												<cfset datecolx="2">
+												<cfset variables.datecolm="4">
+												<cfset variables.datecolx="2">
 											</cfif>
 											<div class="col-12 col-md-4 col-xl-3">
 												<div class="form-row mx-0">
@@ -642,14 +537,14 @@ limitations under the License.
 													<div class="input-group-prepend">
 														<span class="input-group-text smaller bg-lightgreen" id="created_by_agent_name_icon"><i class="fa fa-user" aria-hidden="true"></i></span> 
 													</div>
-													<input type="text" name="created_by_agent_name" id="created_by_agent_name" class="w-auto h-auto form-control rounded-right data-entry-input form-control-sm" value="#encodeForHtml(created_by_agent_name)#">
-													<input type="hidden" name="created_by_agent_id" id="created_by_agent_id" value="#encodeForHtml(created_by_agent_id)#">
+													<input type="text" name="created_by_agent_name" id="created_by_agent_name" class="w-auto h-auto form-control rounded-right data-entry-input form-control-sm" value="#encodeForHtml(variables.created_by_agent_name)#">
+													<input type="hidden" name="created_by_agent_id" id="created_by_agent_id" value="#encodeForHtml(variables.created_by_agent_id)#">
 												</div>
 												</div>
 											</div>
 											<script>
 												$(document).ready(function() {
-													$(makeConstrainedRichAgentPicker('created_by_agent_name', 'created_by_agent_id', 'created_by_agent_name_icon', 'created_by_agent_view', '#created_by_agent_id#','media_creator_agent'));
+													$(makeConstrainedRichAgentPicker('created_by_agent_name', 'created_by_agent_id', 'created_by_agent_name_icon', 'created_by_agent_view', '#encodeForJavaScript(variables.created_by_agent_id)#','media_creator_agent'));
 												});
 											</script>
 											
@@ -669,7 +564,7 @@ limitations under the License.
 														aria-label="set made date to NOT NULL to find media records with any made date">
 														Any
 													</button><span class="text-secondary small">)</span>
-													<input type="text" id="text_made_date" name="text_made_date" value="#encodeForHtml(text_made_date)#" placeholder="(as text)" aria-describedby="madeDateText_help"><span id="madeDateText_help" class="sr-only">(as text)</span>
+													<input type="text" id="text_made_date" name="text_made_date" value="#encodeForHtml(variables.text_made_date)#" placeholder="(as text)" aria-describedby="madeDateText_help"><span id="madeDateText_help" class="sr-only">(as text)</span>
 													<script>
 														$(document).ready(function() {
 															makeMediaLabelAutocomplete("text_made_date","made date");
@@ -690,7 +585,7 @@ limitations under the License.
 														aria-label="set owner to not null to find media records with any owner">
 														Any
 													</button><span class="text-secondary small">)</span>
-													<input type="text" id="owner" name="owner" value="#encodeForHtml(owner)#">
+													<input type="text" id="owner" name="owner" value="#encodeForHtml(variables.owner)#">
 													<script>
 														$(document).ready(function() {
 															makeMediaLabelAutocomplete("owner","owner");
@@ -711,7 +606,7 @@ limitations under the License.
 														aria-label="set credit to NOT NULL to find media records with any credit">
 														Any
 													</button><span class="text-secondary small">)</span>
-													<input type="text" id="credit" name="credit" value="#encodeForHtml(credit)#">
+													<input type="text" id="credit" name="credit" value="#encodeForHtml(variables.credit)#">
 													<script>
 														$(document).ready(function() {
 															makeMediaLabelAutocomplete("credit","credit");
@@ -724,11 +619,11 @@ limitations under the License.
 													<label class="w-100 px-1" for="made_date">Made Date <span class="text-secondary">(yyyy or yyyy-mm-dd)</span></label>
 													<input name="made_date" id="made_date" type="text" class="datetimeinput data-entry-input col-4 px-1 py-0" 
 														placeholder="start date" 
-														value="#encodeForHtml(made_date)#">
+														value="#encodeForHtml(variables.made_date)#">
 													
 													<div class=" text-center px-3 px-xl-2"><small>to</small></div>
 													<label for="to_made_date" class="sr-only">Made Date, end</label>
-													<input type="text" name="to_made_date" id="to_made_date" value="#encodeForHtml(to_made_date)#" 
+													<input type="text" name="to_made_date" id="to_made_date" value="#encodeForHtml(variables.to_made_date)#"
 														class="datetimeinput col-4 w-100 px-1 py-0" placeholder="end date"> 
 												</div>
 											</div>
@@ -739,23 +634,23 @@ limitations under the License.
 									<legend class="h6 mb-0 px-3 border-default field-set-legend w-auto bg-teal">Relationships to Other Records</legend> 
 										<div class="form-row mx-0">
 											<div class="col-12 col-md-6 col-xl-4">
-												<input type="hidden" id="collection_object_id" name="collection_object_id" value="#encodeForHtml(collection_object_id)#">
-												<cfif isDefined("collection_object_id") AND len(collection_object_id) GT 0>
-													<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup">
+												<input type="hidden" id="collection_object_id" name="collection_object_id" value="#encodeForHtml(variables.collection_object_id)#">
+												<cfif len(variables.collection_object_id) GT 0>
+													<cfquery name="guidLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="guidLookup_result">
 														select distinct guid 
 														from 
-															<cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat 
+															<cfif ucase(session.flatTableName) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat
 															left join specimen_part on flat.collection_object_id = specimen_part.derived_from_cat_item
 														where 
-															specimen_part.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
-														OR flat.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#" list="yes">)
+															specimen_part.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
+														OR flat.collection_object_id in (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes">)
 													</cfquery>
 													<cfloop query="guidLookup">
-														<cfif not listContains(related_cataloged_item,guidLookup.guid)>
-															<cfif len(related_cataloged_item) EQ 0>
-																<cfset related_cataloged_item = guidLookup.guid>
+														<cfif NOT listContains(variables.related_cataloged_item,guidLookup.guid)>
+															<cfif len(variables.related_cataloged_item) EQ 0>
+																<cfset variables.related_cataloged_item = guidLookup.guid>
 															<cfelse>
-																<cfset related_cataloged_item = related_cataloged_item & "," & guidSearch.guid>
+																<cfset variables.related_cataloged_item = variables.related_cataloged_item & "," & guidLookup.guid>
 															</cfif>
 														</cfif>
 													</cfloop>
@@ -765,7 +660,7 @@ limitations under the License.
 													Any
 												</button><span id="showcatitemAny_help" class="sr-only">use the ANY prefix for NOT NULL to find media records with a relationship to another record</span>, 
 												<span class="text-secondary small">comma separated list</span><span class="text-secondary small">)</span>
-												<input type="text" name="related_cataloged_item" value="#encodeForHtml(related_cataloged_item)#" id="related_cataloged_item" placeholder="MCZ:Coll:nnnnn" onchange="$('##collection_object_id').val('');">
+												<input type="text" name="related_cataloged_item" value="#encodeForHtml(variables.related_cataloged_item)#" id="related_cataloged_item" placeholder="MCZ:Coll:nnnnn" onchange="$('##collection_object_id').val('');">
 											</div>
 											<div class="col-12 col-md-6 col-xl-4">
 												<div class="w-100">
@@ -779,21 +674,21 @@ limitations under the License.
 														Any
 													</button><span class="text-secondary small">)</span>
 												</div> 
-												<cfset selectedrelationship_type= "#media_relationship_type#">
+												<cfset variables.selectedrelationship_type = variables.media_relationship_type>
 												<select id="media_relationship_type" name="media_relationship_type" class="float-left d-inline col-6">
 													<option></option>
 													<cfloop query="ctmedia_relationship">
-														<cfif selectedrelationship_type EQ ctmedia_relationship.media_relationship>
-															<cfset selected="selected='true'">
+														<cfif variables.selectedrelationship_type EQ ctmedia_relationship.media_relationship>
+															<cfset variables.selected="selected='true'">
 														<cfelse>
-															<cfset selected="">
+															<cfset variables.selected="">
 														</cfif>
-														<option value="#media_relationship#" #selected#>#media_relationship#</option>
+														<option value="#encodeForHtml(ctmedia_relationship.media_relationship)#" #variables.selected#>#encodeForHtml(ctmedia_relationship.media_relationship)#</option>
 													</cfloop>
 												</select>
 												<label for="media_relationship_value" class="sr-only">Relationship value</label>
-												<input type="text" id="media_relationship_value" name="media_relationship_value" class="float-left d-inline col-6" value="#encodeForHtml(media_relationship_value)#">
-												<input type="hidden" id="media_relationship_id" name="media_relationship_id" value="#encodeForHtml(media_relationship_id)#">
+												<input type="text" id="media_relationship_value" name="media_relationship_value" class="float-left d-inline col-6" value="#encodeForHtml(variables.media_relationship_value)#">
+												<input type="hidden" id="media_relationship_id" name="media_relationship_id" value="#encodeForHtml(variables.media_relationship_id)#">
 												<script>
 													$(document).ready(function() {
 														$('##media_relationship_type').change(function() {
@@ -814,21 +709,21 @@ limitations under the License.
 														Any
 													</button><span class="text-secondary small">)</span>
 												</div>
-												<cfset selectedrelationship_type= "#media_relationship_type_1#">
+												<cfset variables.selectedrelationship_type = variables.media_relationship_type_1>
 												<select id="media_relationship_type_1" name="media_relationship_type_1" class="float-left d-inline col-6">
 													<option></option>
 													<cfloop query="ctmedia_relationship">
-														<cfif selectedrelationship_type EQ ctmedia_relationship.media_relationship>
-															<cfset selected="selected='true'">
+														<cfif variables.selectedrelationship_type EQ ctmedia_relationship.media_relationship>
+															<cfset variables.selected="selected='true'">
 														<cfelse>
-															<cfset selected="">
+															<cfset variables.selected="">
 														</cfif>
-														<option value="#media_relationship#" #selected#>#media_relationship#</option>
+														<option value="#encodeForHtml(ctmedia_relationship.media_relationship)#" #variables.selected#>#encodeForHtml(ctmedia_relationship.media_relationship)#</option>
 													</cfloop>
 												</select>
 												<label for="media_relationship_value_1" class="sr-only">Second relationship value</label>
-												<input type="text" id="media_relationship_value_1" name="media_relationship_value_1" class="col-6 float-left d-inline" value="#encodeForHtml(media_relationship_value_1)#">
-												<input type="hidden" id="media_relationship_id_1" name="media_relationship_id_1" value="#encodeForHtml(media_relationship_id_1)#">
+												<input type="text" id="media_relationship_value_1" name="media_relationship_value_1" class="col-6 float-left d-inline" value="#encodeForHtml(variables.media_relationship_value_1)#">
+												<input type="hidden" id="media_relationship_id_1" name="media_relationship_id_1" value="#encodeForHtml(variables.media_relationship_id_1)#">
 												<script>
 													$(document).ready(function() {
 														$('##media_relationship_type_1').change(function() {
@@ -853,12 +748,12 @@ limitations under the License.
 												<select id="media_relationship_type_2" name="media_relationship_type_2" class="float-left d-inline col-6">
 													<option></option>
 													<cfloop query="ctmedia_relationship">
-														<cfif selectedrelationship_type EQ ctmedia_relationship.media_relationship>
-															<cfset selected="selected='true'">
+														<cfif variables.selectedrelationship_type EQ ctmedia_relationship.media_relationship>
+															<cfset variables.selected="selected='true'">
 														<cfelse>
-															<cfset selected="">
+															<cfset variables.selected="">
 														</cfif>
-														<option value="#media_relationship#" #selected#>#media_relationship#</option>
+														<option value="#encodeForHtml(ctmedia_relationship.media_relationship)#" #variables.selected#>#encodeForHtml(ctmedia_relationship.media_relationship)#</option>
 													</cfloop>
 												</select>
 												<input type="text" id="media_relationship_value_2" name="media_relationship_value_2" class="col-6 float-left d-inline" value="#encodeForHtml(media_relationship_value_2)#">
@@ -873,28 +768,28 @@ limitations under the License.
 											</div>--->
 											<div class="col-12 mr-auto row mx-0">
 												<div class="col-12 col-md-4">
-													<cfif len(unlinked) GT 0><cfset checked = "checked"><cfelse><cfset checked = ""></cfif>
+													<cfif len(variables.unlinked) GT 0><cfset variables.checked = "checked"><cfelse><cfset variables.checked = ""></cfif>
 													<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_media")>
 														<div class="form-check mt-2 pb-1">
-															<input type="checkbox" #checked# name="unlinked" id="unlinked" value="true" class="form-check-input mt-1">
+															<input type="checkbox" #variables.checked# name="unlinked" id="unlinked" value="true" class="form-check-input mt-1">
 															<label for="unlinked" class="form-check-label small90">Limit to Media not yet linked to any record.</label>
 														</div>
 													</cfif>
 												</div>
 												<div class="col-12 col-md-4">
-													<cfif len(multilink) GT 0><cfset checked = "checked"><cfelse><cfset checked = ""></cfif>
+													<cfif len(variables.multilink) GT 0><cfset variables.checked = "checked"><cfelse><cfset variables.checked = ""></cfif>
 													<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_media")>
 														<div class="form-check mt-2 mb-1">
-															<input type="checkbox" #checked# name="multilink" id="multilink" value="true" class="form-check-input mt-1">
+															<input type="checkbox" #variables.checked# name="multilink" id="multilink" value="true" class="form-check-input mt-1">
 															<label for="multilink" class="form-check-label small90">Limit to Media linked to more than one record.</label>
 														</div>
 													</cfif>
 												</div>
 												<div class="col-12 col-md-4">
-													<cfif len(multitypelink) GT 0><cfset checked = "checked"><cfelse><cfset checked = ""></cfif>
+													<cfif len(variables.multitypelink) GT 0><cfset variables.checked = "checked"><cfelse><cfset variables.checked = ""></cfif>
 													<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_media")>
 														<div class="form-check mt-2 mb-1">
-															<input type="checkbox" #checked# name="multitypelink" id="multitypelink" value="true" class="form-check-input mt-1">
+															<input type="checkbox" #variables.checked# name="multitypelink" id="multitypelink" value="true" class="form-check-input mt-1">
 															<label for="multitypelink" class="form-check-label small90">Limit to Media with more than one type of relationship.</label>
 														</div>
 													</cfif>
@@ -961,16 +856,16 @@ limitations under the License.
 								</script>
 								<label class="data-entry-label d-inline w-auto mt-1" for="selectMode">Grid Select:</label>
 								<select class="data-entry-select d-inline w-auto mt-1" id="selectMode" onChange="changeSelectMode();">
-									<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-									<option #selected# value="none">Text</option>
-									<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-									<option #selected# value="singlecell">Single Cell</option>
-									<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-									<option #selected# value="singlerow">Single Row</option>
-									<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-									<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-									<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-									<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+									<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+									<option #variables.selected# value="none">Text</option>
+									<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+									<option #variables.selected# value="singlecell">Single Cell</option>
+									<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+									<option #variables.selected# value="singlerow">Single Row</option>
+									<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+									<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+									<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+									<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 								</select>
 							</div>
 							<output id="actionFeedback" class="btn btn-xs btn-transparent my-1 px-2 mx-1 border-0"></output>
@@ -994,7 +889,7 @@ limitations under the License.
 			// prevent on columnreordered event from causing save of grid column order when loading order from persistance store
 			var columnOrderLoading = 0
 	
-			<cfif isdefined("session.username") and len(#session.username#) gt 0>
+			<cfif isdefined("session.username") and len(session.username) GT 0>
 				function columnOrderChanged(gridId) { 
 					if (columnOrderLoading==0) { 
 						var columnCount = $('##'+gridId).jqxGrid("columns").length();
@@ -1015,7 +910,7 @@ limitations under the License.
 			</cfif>
 	
 			function loadColumnOrder(gridId) { 
-				<cfif isdefined("session.username") and len(#session.username#) gt 0>
+				<cfif isdefined("session.username") and len(session.username) GT 0>
 					jQuery.ajax({
 						dataType: "json",
 						url: "/shared/component/functions.cfc",
@@ -1043,7 +938,7 @@ limitations under the License.
 				</cfif>
 			} 
 	
-			<cfif isdefined("session.username") and len(#session.username#) gt 0>
+			<cfif isdefined("session.username") and len(session.username) GT 0>
 				function setColumnOrder(gridId, columnMap) { 
 					columnOrderLoading = 1;
 					$('##' + gridId).jqxGrid('beginupdate');
@@ -1233,8 +1128,8 @@ limitations under the License.
 						autoshowloadelement: false,  // overlay acts as load element for form+results
 						columnsreorder: true,
 						groupable: true,
-						selectionmode: '#defaultSelectionMode#',
-						enablebrowserselection: #defaultenablebrowserselection#,
+						selectionmode: '#variables.defaultSelectionMode#',
+						enablebrowserselection: #variables.defaultenablebrowserselection#,
 						altrows: true,
 						showtoolbar: false,
 
@@ -1281,7 +1176,7 @@ limitations under the License.
 						},
 						initrowdetails: initRowDetails
 					});
-					<cfif isdefined("session.username") and len(#session.username#) gt 0>
+					<cfif isdefined("session.username") and len(session.username) GT 0>
 						$('##searchResultsGrid').jqxGrid().on("columnreordered", function (event) { 
 							columnOrderChanged('searchResultsGrid'); 
 						}); 
@@ -1310,7 +1205,7 @@ limitations under the License.
 				/* End Setup jqxgrid for Search ******************************/
 
 				// If requested in uri, execute search immediately.
-				<cfif isdefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					$('##searchForm').submit();
 				</cfif>
 			}); /* End document.ready */
@@ -1339,7 +1234,7 @@ limitations under the License.
 			</cfif>
 
 			function gridLoaded(gridId, searchType) { 
-				<cfif isDefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 					setColumnVisibilities(window.columnHiddenSettings,'searchResultsGrid');
 				</cfif>
@@ -1516,7 +1411,7 @@ limitations under the License.
 	</div>
 </div><!--- overlay container --->
 <script src="/shared/js/wikiDrawer.js"></script>
-<cfset action = "search">
-<cfset targetWikiPage = "Search Media">
-<cfoutput>#renderWikiDrawer(action, targetWikiPage)#</cfoutput>
+<cfset variables.action = "search">
+<cfset variables.targetWikiPage = "Search Media">
+<cfoutput>#renderWikiDrawer(variables.action, variables.targetWikiPage)#</cfoutput>
 <cfinclude template = "/shared/_footer.cfm">
