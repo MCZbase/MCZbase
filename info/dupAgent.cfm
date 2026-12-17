@@ -979,6 +979,7 @@ limitations under the License.
 							pairs #variables.startRow# to #variables.endRow# of #variables.totalPairs#
 						</cfif>
 					</h2>
+					<p class="mb-1"><a href="#variables.pagingBase#">Link to this search</a></p>
 					<cfif pairs.recordcount GT 0>
 						<nav class="mb-1" aria-label="Likelihood of being duplicates">
 							<span class="font-weight-bold">Likelihood:</span>
