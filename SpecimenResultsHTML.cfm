@@ -2,14 +2,32 @@
 <!--- Parameters this page reads from the request, put in the variables scope explicitly
 	rather than resolved implicitly across the url and form scopes, which is deprecated.
 	A name that was not supplied is omitted, so the defaults below still apply. --->
-<cfset REQUEST_PARAMETERS = "action,cbifurl,cfidAndToken,cnt,collobjidlist,detail_level,displayrows,goWhere,
-	mapurl,newQuery,newSearch,oidOper,order_by,order_order,returnURL,searchParams,
+<cfset REQUEST_PARAMETERS = "action,cbifurl,cnt,collobjidlist,detail_level,displayrows,exclCollObjId,goWhere,
+	mapurl,newQuery,newSearch,oidOper,order_by,order_order,returnURL,
 	sciNameOper,startRow,transaction_id">
 <cfset structAppend(variables,requestScopeValues(REQUEST_PARAMETERS),true)>
-<!--- These are read without an isdefined guard, so they need a value even when the
-	request omits them. --->
+<!--- Defaults for names the request omits. --->
 <cfparam name="variables.action" default="">
 <cfparam name="variables.collobjidlist" default="">
+<!--- searchParams holds markup for hidden fields, so it is only ever built on this page, never
+	taken from the request; a request without it recovers the criteria from mapurl below. --->
+<cfset variables.searchParams = "">
+<cfparam name="variables.displayrows" default="#session.displayrows#">
+<cfparam name="variables.newQuery" default="1">
+<cfparam name="variables.newSearch" default="0">
+<cfparam name="variables.sciNameOper" default="LIKE">
+<cfparam name="variables.oidOper" default="LIKE">
+<cfparam name="variables.mapurl" default="null">
+<cfparam name="variables.detail_level" default="">
+<cfparam name="variables.order_by" default="">
+<cfparam name="variables.order_order" default="">
+<cfparam name="variables.startRow" default="1">
+<cfif NOT isNumeric(variables.startRow)>
+	<cfset variables.startRow = 1>
+</cfif>
+<cfif NOT isNumeric(variables.displayrows)>
+	<cfset variables.displayrows = session.displayrows>
+</cfif>
 <script>
  function checkUncheck(formName,CollObjValue)
  {
@@ -35,42 +53,24 @@
  }
 
 </script>
-<cfif not isdefined("detail_level") OR len(#detail_level#) is 0>
+<cfif len(variables.detail_level) is 0>
 	<cfif isdefined("session.detailLevel") AND #session.detailLevel# gt 0>
-		<cfset detail_level = #session.detailLevel#>
+		<cfset variables.detail_level = #session.detailLevel#>
 	<cfelse>
-		<cfset detail_level = 1>
+		<cfset variables.detail_level = 1>
 	</cfif>
 </cfif>
 <cfoutput>
 </cfoutput>
 <cfset title="Specimen Results">
-<cfif not isdefined("displayrows")>
-	<cfset displayrows = session.displayrows>
+<cfif #variables.action# contains ",">
+	<cfset variables.action = #left(variables.action,find(",",variables.action)-1)#>
 </cfif>
-<cfif not isdefined("SearchParams")>
-	<cfset SearchParams = "">
-</cfif>
-<cfif not isdefined("newQuery")>
-	<cfset newQuery = 1>
-</cfif>
-<cfif not isdefined("sciNameOper")>
-	<cfset sciNameOper = "LIKE">
-</cfif>
-<cfif not isdefined("oidOper")>
-	<cfset oidOper = "LIKE">
-</cfif>
-<cfif not isdefined("mapurl")>
-	<cfset mapurl = "null">
-</cfif>
-<cfif #action# contains ",">
-	<cfset action = #left(action,find(",",action)-1)#>
-</cfif>
-<cfif #detail_level# contains ",">
-	<cfset detail_level = #left(detail_level,find(",",detail_level)-1)#>
+<cfif #variables.detail_level# contains ",">
+	<cfset variables.detail_level = #left(variables.detail_level,find(",",variables.detail_level)-1)#>
 </cfif>
 
-<cfif #newQuery# is 1>	<!--- build and send the query--->
+<cfif #variables.newQuery# is 1>	<!--- build and send the query--->
 	<cfset basSelect = " SELECT
 		flatTableName.collection_object_id,
 		flatTableName.cat_num,
@@ -105,15 +105,17 @@
 		nothing and the guard below reports no search criteria over a result set that plainly had
 		some.  mapurl is posted by every form on this page and is the record of the criteria that
 		produced the current results, so recover them from it before it is cleared and rebuilt.
-		Only a name the request did not supply and the page has not already set is taken, so this
-		cannot overwrite a criterion that did arrive, nor anything set above. --->
-	<cfset variables.postedMapurl = mapurl>
-	<cfset mapurl="">
+		Only a search criterion SearchSql.cfm reads, which the request did not supply and the page
+		has not already set, is taken, so this can set nothing else and cannot overwrite a criterion
+		that did arrive. --->
+	<cfinclude template="/includes/SearchSqlCriteria.cfm">
+	<cfset variables.postedMapurl = variables.mapurl>
+	<cfset variables.mapurl="">
 	<cfif variables.postedMapurl IS NOT "null" AND len(variables.postedMapurl) GT 0>
 		<cfloop list="#variables.postedMapurl#" delimiters="&" index="mapPair">
 			<cfif listlen(mapPair,"=") GT 1>
 				<cfset variables.mapKey = listfirst(mapPair,"=")>
-				<cfif refind("^[A-Za-z_][A-Za-z0-9_]*$",variables.mapKey) GT 0
+				<cfif listFindNoCase(variables.SEARCH_CRITERIA,variables.mapKey,", " & chr(9) & chr(10) & chr(13)) GT 0
 					AND NOT structKeyExists(url,variables.mapKey)
 					AND NOT structKeyExists(form,variables.mapKey)
 					AND NOT structKeyExists(variables,variables.mapKey)>
@@ -125,7 +127,7 @@
 	<cfinclude template="includes/SearchSql.cfm">
 <!--- require some actual searching --->
 	<cfset srchTerms="">
-	<cfloop list="#mapurl#" delimiters="&" index="t">
+	<cfloop list="#variables.mapurl#" delimiters="&" index="t">
 		<cfset tt=listgetat(t,1,"=")>
 		<cfset srchTerms=listappend(srchTerms,tt)>
 	</cfloop>
@@ -143,7 +145,7 @@
 		<cfabort>
 	</cfif>
 
-	<cfif #detail_level# gte 2>
+	<cfif #variables.detail_level# gte 2>
 		<cfset basSelect = "#basSelect#,
 			flatTableName.accession,
 			flatTableName.coll_obj_disposition,
@@ -159,7 +161,7 @@
 			 round(MIN_ELEV_IN_M) MIN_ELEV_IN_M,
 			 round(MAX_ELEV_IN_M) MAX_ELEV_IN_M">
 	</cfif><!--- end detail_level 2---->
-	<cfif #detail_level# gte 3>
+	<cfif #variables.detail_level# gte 3>
 		<cfquery name="ctAtt" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select distinct(attribute_type) from ctattribute_type
 		</cfquery>
@@ -180,7 +182,7 @@
 							get_scientific_name_auths(flatTableName.collection_object_id) sci_name_with_auth,
 							concatAcceptedIdentifyingAgent(flatTableName.collection_object_id) identified_by">
 	</cfif><!--- end detail_level 3---->
-	<cfif #detail_level# gte 4>
+	<cfif #variables.detail_level# gte 4>
 		<cfset basSelect = "#basSelect#,
 			flatTableName.datum,
 			flatTableName.orig_lat_long_units,
@@ -196,18 +198,18 @@
 	</cfif><!--- end detail_level 4---->
 		<cfset basSelect = "#basSelect#,dec_lat,dec_long">
 
-		<cfif #detail_level# gte 2>
+		<cfif #variables.detail_level# gte 2>
 			<cfset basSelect = "#basSelect#, collectors,VerbatimLatitude,VerbatimLongitude,OTHERCATALOGNUMBERS">
 		</cfif>
 	<!--- wrap everything up in a string --->
 	<cfset SqlString = "#basSelect# #basFrom# #basJoin# #basWhere# #whereClausesToSql(variables.whereClauses)#">
 	<!--- define the list of search paramaters that we need to get back here --->
 	<cfoutput>
-	<cfset searchParams = "">
+	<cfset variables.searchParams = "">
 	<!--- set up hidden form variables to use when customizing.
 			Explicitly exclude things we don't want --->
-		<cfset searchParams = "">
-		<cfset returnURL = "">
+		<cfset variables.searchParams = "">
+		<cfset variables.returnURL = "">
 		<cfloop list="#StructKeyList(form)#" index="key">
 			<cfif len(#form[key]#) gt 0>
 					<cfif #key# is not "FIELDNAMES"
@@ -219,16 +221,16 @@
 						and #key# is not "ORDER_BY"
 						and #key# is not "newsearch"
 						and #key# is not "STARTROW">
-					<cfif len(#returnURL#) is 0>
-						<cfset returnURL='SpecimenResultsHTML.cfm?#key#=#encodeForHTML(form[key])#'>
+					<cfif len(#variables.returnURL#) is 0>
+						<cfset variables.returnURL='SpecimenResultsHTML.cfm?#key#=#encodeForHTML(form[key])#'>
 					<cfelse>
-						<cfset returnURL='#returnURL#&#key#=#encodeForHTML(form[key])#'>
+						<cfset variables.returnURL='#variables.returnURL#&#key#=#encodeForHTML(form[key])#'>
 					</cfif>
 					<cfif #key# is not "detail_level">
-						<cfif len(#searchParams#) is 0>
-							<cfset searchParams='<input type="hidden" name="#key#" value="#encodeForHTML(form[key])#">'>
+						<cfif len(#variables.searchParams#) is 0>
+							<cfset variables.searchParams='<input type="hidden" name="#encodeForHTML(key)#" value="#encodeForHTML(form[key])#">'>
 						<cfelse>
-							<cfset searchParams='#searchParams#<input type="hidden" name="#key#" value="#encodeForHTML(form[key])#">'>
+							<cfset variables.searchParams='#variables.searchParams#<input type="hidden" name="#encodeForHTML(key)#" value="#encodeForHTML(form[key])#">'>
 						</cfif>
 					</cfif>
 				</cfif>
@@ -247,25 +249,25 @@
 					and #key# is not "newsearch"
 					and #key# is not "STARTROW"
 					and #key# is not "detail_level">
-				 <cfif len(#returnURL#) is 0>
-					<cfset returnURL='SpecimenResultsHTML.cfm?#key#=#url[key]#'>
+				 <cfif len(#variables.returnURL#) is 0>
+					<cfset variables.returnURL='SpecimenResultsHTML.cfm?#key#=#url[key]#'>
 				<cfelse>
-					<cfset returnURL='#returnURL#&#key#=#url[key]#'>
+					<cfset variables.returnURL='#variables.returnURL#&#key#=#url[key]#'>
 				</cfif>
 				<cfif #key# is not "detail_level">
-					<cfif len(#searchParams#) is 0>
-						<cfset searchParams='<input type="hidden" name="#key#" value="#encodeForHTML(url[key])#">'>
+					<cfif len(#variables.searchParams#) is 0>
+						<cfset variables.searchParams='<input type="hidden" name="#encodeForHTML(key)#" value="#encodeForHTML(url[key])#">'>
 					<cfelse>
-						<cfset searchParams='#searchParams#<input type="hidden" name="#key#" value="#encodeForHTML(url[key])#">'>
+						<cfset variables.searchParams='#variables.searchParams#<input type="hidden" name="#encodeForHTML(key)#" value="#encodeForHTML(url[key])#">'>
 					</cfif>
 				</cfif>
 				</cfif>
 			 </cfif>
 		</cfloop>
-		<cfset searchParams = '#searchParams#<input type="hidden" name="returnURL" value="#encodeForHtml(returnURL)#">'>
+		<cfset variables.searchParams = '#variables.searchParams#<input type="hidden" name="returnURL" value="#encodeForHtml(variables.returnURL)#">'>
 
 
-		<cfset searchParams = #replace(searchParams,"'","","all")#>
+		<cfset variables.searchParams = #replace(variables.searchParams,"'","","all")#>
 
 	</cfoutput>
 		<cfif arrayLen(variables.whereClauses) EQ 0 AND basFrom does not contain "binary_object">
@@ -324,48 +326,45 @@
 	</cfif>
 	<CFSETTING ENABLECFOUTPUTONLY=0>
 
-	<cfset cfidAndToken = REReplace("#cookie.cfid##session.reencodedToken#", "[^A-Za-z0-9_]", "", "all")><!--- names in-memory queries; cookie.cfid comes from the browser --->
+	<cfset variables.cfidAndToken = REReplace("#cookie.cfid##session.reencodedToken#", "[^A-Za-z0-9_]", "", "all")><!--- names in-memory queries; cookie.cfid comes from the browser --->
 
 	<!---- clear old queries from cache and cache flatquery ---->
-	<cfquery name="SpecRes#cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,0,0)#">
+	<cfquery name="SpecRes#variables.cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,0,0)#">
 		select * from getData where collection_object_id > 0
 	</cfquery>
-	<cfquery name="SpecRes#cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,120,0)#">
+	<cfquery name="SpecRes#variables.cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,120,0)#">
 		select * from getData where collection_object_id > 0
 	</cfquery>
 	<cfquery name="uCollObj" dbtype="query">
 		select distinct(collection_object_id) as collection_object_id from getData
 		 where collection_object_id > 0
 	</cfquery>
-	<cfset collObjIdList = valuelist(uCollObj.collection_object_id)>
-<cfset newQuery=0>
-<cfset newSearch = 1><!---- assign a variable that says we've destroyed the cached query
+	<cfset variables.collObjIdList = valuelist(uCollObj.collection_object_id)>
+<cfset variables.newQuery=0>
+<cfset variables.newSearch = 1><!---- assign a variable that says we've destroyed the cached query
 	and should destroy the cache of it used to navigate pages ---->
 </cfif><!---- end newquery ---->
 
-<cfif not isdefined("order_by") or len(#order_by#) is 0>
-	<cfset order_by = "cat_num">
+<cfif len(variables.order_by) is 0>
+	<cfset variables.order_by = "cat_num">
 </cfif>
-<cfif not isdefined("order_order") or len(#order_order#) is 0>
-	<cfset order_order = "asc">
+<cfif len(variables.order_order) is 0>
+	<cfset variables.order_order = "asc">
 </cfif>
 
-<cfif isdefined("newSearch") and #newSearch# is 1>
+<!--- names in-memory queries; cookie.cfid comes from the browser --->
+<cfset variables.cfidAndToken = REReplace("#cookie.cfid##session.reencodedToken#", "[^A-Za-z0-9_]", "", "all")>
+<cfif variables.newSearch is 1>
 
-	<cfset cfidAndToken = REReplace("#cookie.cfid##session.reencodedToken#", "[^A-Za-z0-9_]", "", "all")><!--- names in-memory queries; cookie.cfid comes from the browser --->
-
-	<cfquery name="SpecRes#cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,0,0)#">
-		select * from SpecRes#cfidAndToken#
+	<cfquery name="SpecRes#variables.cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,0,0)#">
+		select * from SpecRes#variables.cfidAndToken#
 	</cfquery>
-	<cfquery name="mapCount#cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,0,0)#">
-		select * from SpecRes#cfidAndToken#
+	<cfquery name="mapCount#variables.cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,0,0)#">
+		select * from SpecRes#variables.cfidAndToken#
 	</cfquery>
 </cfif>
-<cfif NOT isDefined("cfidAndToken")>
-	<cfset cfidAndToken = REReplace("#cookie.cfid##session.reencodedToken#", "[^A-Za-z0-9_]", "", "all")><!--- names in-memory queries; cookie.cfid comes from the browser --->
-</cfif>
-<cfquery name="SpecRes#cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,120,0)#">
-	select * from SpecRes#cfidAndToken#
+<cfquery name="SpecRes#variables.cfidAndToken#" dbtype="query" cachedwithin="#createtimespan(0,0,120,0)#">
+	select * from SpecRes#variables.cfidAndToken#
 </cfquery>
 
 <!--- order_by and order_order arrive from the reorder form further down this page and name
@@ -374,9 +373,9 @@
 	A term that does not match is dropped rather than throwing, and an order_by left with
 	nothing falls back to the default sort: this page is reachable without a login, and a stale
 	bookmark or a changed set of result columns should not produce an error page. --->
-<cfset variables.resultColumns = variables["SpecRes" & cfidAndToken].columnList>
+<cfset variables.resultColumns = variables["SpecRes" & variables.cfidAndToken].columnList>
 <cfset variables.safeOrderBy = "">
-<cfloop list="#order_by#" index="orderTerm">
+<cfloop list="#variables.order_by#" index="orderTerm">
 	<cfif listfindnocase(variables.resultColumns,trim(orderTerm)) GT 0>
 		<cfset variables.safeOrderBy = listappend(variables.safeOrderBy,trim(orderTerm))>
 	</cfif>
@@ -384,13 +383,13 @@
 <cfif len(variables.safeOrderBy) EQ 0>
 	<cfset variables.safeOrderBy = "cat_num">
 </cfif>
-<cfif listfindnocase("asc,desc",order_order) GT 0>
-	<cfset variables.safeOrderOrder = order_order>
+<cfif listfindnocase("asc,desc",variables.order_order) GT 0>
+	<cfset variables.safeOrderOrder = variables.order_order>
 <cfelse>
 	<cfset variables.safeOrderOrder = "asc">
 </cfif>
 <cfquery name="getBasic" dbtype="query">
-	select * from SpecRes#cfidAndToken# order by #variables.safeOrderBy# #variables.safeOrderOrder#
+	select * from SpecRes#variables.cfidAndToken# order by #variables.safeOrderBy# #variables.safeOrderOrder#
 </cfquery>
 
 <cfquery name="mappable" dbtype="query">
@@ -417,7 +416,7 @@
 	<cfoutput>
 	<div id="suggestOtherForm"></div>
 	<script>
-		document.getElementById('suggestOtherForm').innerHTML='We recommend <a href="/SpecimenResults.cfm?mapurl=#mapurl#">SpecimenResults</a> for JavaScript-capable browsers.';
+		document.getElementById('suggestOtherForm').innerHTML='We recommend <a href="/SpecimenResults.cfm?mapurl=#encodeForJavaScript(encodeForUrl(variables.mapurl))#">SpecimenResults</a> for JavaScript-capable browsers.';
 	</script>
 	<!--- TODO: info/reportBadData.cfm can no longer file bugs, as Bugzilla no longer accepts bugs by email; replace this link with /info/bugs.cfm and remove that page. --->
 	<!--- logged in users only, as on SpecimenResults.cfm --->
@@ -432,32 +431,31 @@
 </cfif>
 <CFOUTPUT>
 <!---- define values used to browse records ---->
-<cfparam name="StartRow" default="1">
-<CFSET ToRow = #StartRow# + (#DisplayRows# - 1)>
+<CFSET ToRow = #variables.StartRow# + (#variables.DisplayRows# - 1)>
 <CFIF ToRow GT collectionObjectIds.RecordCount>
     <CFSET ToRow = collectionObjectIds.RecordCount>
 </CFIF>
-<cfif ToRow lt collectionObjectIds.recordcount AND ToRow lt displayRows>
-	<cfset ToRow = displayRows>
+<cfif ToRow lt collectionObjectIds.recordcount AND ToRow lt variables.displayRows>
+	<cfset ToRow = variables.displayRows>
 </cfif>
-<cfif #StartRow# lt 0>
-	<cfset StartRow = 1>
+<cfif #variables.StartRow# lt 0>
+	<cfset variables.StartRow = 1>
 </cfif>
-<CFSET LastRecs = #collectionObjectIds.RecordCount# - DisplayRows + 1>
-<CFSET Next = StartRow + DisplayRows>
-<CFSET Previous = StartRow - DisplayRows>
-<cfif  #collectionObjectIds.RecordCount# - #toRow#  lt #DisplayRows#>
+<CFSET LastRecs = #collectionObjectIds.RecordCount# - variables.DisplayRows + 1>
+<CFSET Next = variables.StartRow + variables.DisplayRows>
+<CFSET Previous = variables.StartRow - variables.DisplayRows>
+<cfif  #collectionObjectIds.RecordCount# - #toRow#  lt #variables.DisplayRows#>
 	<cfset nextRows = #collectionObjectIds.RecordCount# - #torow#>
 <cfelse>
-	<cfset nextRows = #DisplayRows#>
+	<cfset nextRows = #variables.DisplayRows#>
 </cfif>
 
-<form name="map" method="post" action="/bnhmMaps/bnhmMapData.cfm?#encodeForHtml(mapurl)#" target="_blank">
+<form name="map" method="post" action="/bnhmMaps/bnhmMapData.cfm?#encodeForHtml(variables.mapurl)#" target="_blank">
 
-  <H4>List of specimens #StartRow# through #ToRow# of the #collectionObjectIds.RecordCount# records that matched your criteria.
+  <H4>List of specimens #encodeForHtml(variables.StartRow)# through #ToRow# of the #collectionObjectIds.RecordCount# records that matched your criteria.
   <br>Click on catalog numbers for individual details.
 
-<cfset bnhmUrl="/bnhmMaps/bnhmMapData.cfm?#mapurl#">
+<cfset bnhmUrl="/bnhmMaps/bnhmMapData.cfm?#variables.mapurl#">
 <br>Map #mapCount# of these #collectionObjectIds.RecordCount# records using
 <input type="submit" value="BerkeleyMapper" class="lnkBtn" onmouseover="this.className='lnkBtn btnhov'" onmouseout="this.className='lnkBtn'">
 </td>
@@ -469,9 +467,9 @@ mywin=windowOpener('','myWin','height=300,width=400,resizable,location,menubar ,
 document.getElementById('saveme').submit();
 }
 </script>
-		<cfif isdefined("returnURL")>
+		<cfif structKeyExists(variables,"returnURL")>
 		<form name="saveme" id="saveme" method="post" action="saveSearch.cfm" target="myWin">
-			<cfset variables.saveReturnUrl = "#Application.ServerRootUrl#/SpecimenResultsHTML.cfm?#mapURL#&detail_level=#encodeForURL(detail_level)#">
+			<cfset variables.saveReturnUrl = "#Application.ServerRootUrl#/SpecimenResultsHTML.cfm?#variables.mapURL#&detail_level=#encodeForURL(variables.detail_level)#">
 			<input type="hidden" name="returnURL" value="#encodeForHtml(variables.saveReturnUrl)#" />
 			<input type="button" value="Save This Search" onclick="cForm();" class="savBtn"
    					onmouseover="this.className='savBtn btnhov'" onmouseout="this.className='savBtn'">
@@ -479,19 +477,19 @@ document.getElementById('saveme').submit();
 		</cfif>
 
 <form name="browse" action="SpecimenResultsHTML.cfm" method="post">
-				#searchparams#
+				#variables.searchparams#
 
 
-				<input type="hidden" name="searchParams" value='#searchParams#'>
-				<input name="mapurl" type="hidden" value="#encodeForHtml(mapurl)#">
+				<input type="hidden" name="searchParams" value='#variables.searchParams#'>
+				<input name="mapurl" type="hidden" value="#encodeForHtml(variables.mapurl)#">
 				<input name="StartRow" type="hidden" value="1">
-				<input type="hidden" name="Action" value="#Action#">
+				<input type="hidden" name="Action" value="#encodeForHtml(variables.Action)#">
 				<input name="NewQuery" type="hidden" value="0">
 				<input name="NewSearch" type="hidden" value="0">
-				<input type="hidden" name="detail_level" value="#detail_level#">
-				<input type="hidden" name="collobjidlist" value="#collobjidlist#">
-				<input type="hidden" name="order_by" value="#order_by#">
-				<input type="hidden" name="order_order" value="#order_order#">
+				<input type="hidden" name="detail_level" value="#encodeForHtml(variables.detail_level)#">
+				<input type="hidden" name="collobjidlist" value="#encodeForHtml(variables.collobjidlist)#">
+				<input type="hidden" name="order_by" value="#encodeForHtml(variables.order_by)#">
+				<input type="hidden" name="order_order" value="#encodeForHtml(variables.order_order)#">
 				<input type="hidden" name="displayRows" value="#session.displayRows#">
 				</form>
 
@@ -500,7 +498,7 @@ document.getElementById('saveme').submit();
 	<!---- browse buttons ---->
 	<table cellpadding="10">
 		<tr>
-		<CFIF startrow GT 1>
+		<CFIF variables.startrow GT 1>
 		<td width="20">
 			<span class="infoLink" onclick="document.browse.StartRow.value='1';
 				document.browse.submit();">First&nbsp;Page</span>
@@ -520,14 +518,14 @@ document.getElementById('saveme').submit();
 				document.browse.submit();">Last&nbsp;Page</span>
 		</td>
 	</CFIF>
-	<CFIF displayrows LT getBasic.RecordCount + 1>
+	<CFIF variables.displayrows LT getBasic.RecordCount + 1>
 		<td>
 			<span class="infoLink" onclick="document.browse.StartRow.value='1';
 				document.browse.displayRows.value='#getBasic.RecordCount#';
 				document.browse.submit();">View&nbsp;All</span>
 		</td>
 	</CFIF>
-	<CFIF displayrows is getBasic.RecordCount>
+	<CFIF variables.displayrows is getBasic.RecordCount>
 		<td>
 			<span class="infoLink" onclick="document.browse.StartRow.value='1';
 				document.browse.displayRows.value='#session.displayRows#';
@@ -550,17 +548,17 @@ document.getElementById('saveme').submit();
 
 
 <form name="reorder" action="SpecimenResultsHTML.cfm" method="post">
-				#searchParams#
-				<input type="hidden" name="searchParams" value='#searchParams#'>
-				<input name="mapurl" type="hidden" value="#encodeForHtml(mapurl)#">
+				#variables.searchParams#
+				<input type="hidden" name="searchParams" value='#variables.searchParams#'>
+				<input name="mapurl" type="hidden" value="#encodeForHtml(variables.mapurl)#">
 				<input name="StartRow" type="hidden" value="1">
-				<input type="hidden" name="Action" value="#Action#">
+				<input type="hidden" name="Action" value="#encodeForHtml(variables.Action)#">
 				<input name="NewQuery" type="hidden" value="0">
-				<input type="hidden" name="detail_level" value="#detail_level#">
+				<input type="hidden" name="detail_level" value="#encodeForHtml(variables.detail_level)#">
 				<input name="NewSearch" type="hidden" value="0">
-					<input type="hidden" name="order_by" value="#order_by#">
-					<input type="hidden" name="order_order" value="#order_order#">
-					<input type="hidden" name="collobjidlist" value="#collobjidlist#">
+					<input type="hidden" name="order_by" value="#encodeForHtml(variables.order_by)#">
+					<input type="hidden" name="order_order" value="#encodeForHtml(variables.order_order)#">
+					<input type="hidden" name="collobjidlist" value="#encodeForHtml(variables.collobjidlist)#">
 
 
 <cfquery name="ctAtt" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -587,7 +585,7 @@ document.getElementById('saveme').submit();
 	</cfif>
 </cfloop>
 	<!---- always on --->
-<cfif #detail_level# gte 1>
+<cfif #variables.detail_level# gte 1>
 
 <cfif #session.killrow# is 1>
 	<td nowrap>
@@ -654,15 +652,15 @@ document.getElementById('saveme').submit();
 		<img src="/images/down.gif" border="0" name="scidn"></a>
 	</td>
 </cfif>
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 	<td nowrap><strong>Scientific Name</strong></td>
 	<td nowrap><strong>Identified By</strong></td>
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<td nowrap><strong>Order</strong></td>
 	<td nowrap><strong>Family</strong></td>
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 		<td nowrap>
 			<strong>Other Identifiers</strong>
 	<cfset thisTerm = "OTHERCATALOGNUMBERS">
@@ -745,7 +743,7 @@ document.getElementById('saveme').submit();
 
 		</td>
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 				<td nowrap>
 					<strong>Decimal Latitude</strong>
 					<cfset thisTerm = "dec_lat">
@@ -807,10 +805,10 @@ document.getElementById('saveme').submit();
 					<strong>Lat/Long Remarks</strong>
 				</td>
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<td nowrap><strong>Continent</strong></td>
 </cfif>
-<cfif #detail_level# gte 1>
+<cfif #variables.detail_level# gte 1>
 		<td nowrap><strong>Country</strong>
 		<a href="##"
 			onClick="reorder.order_by.value='country';reorder.order_order.value='asc';reorder.submit();"
@@ -837,10 +835,10 @@ document.getElementById('saveme').submit();
 			<img src="/images/down.gif" border="0" name="stdn">	</a>
 		</td>
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<td nowrap><strong>Sea</strong></td>
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 		<td nowrap><strong>Map Name</strong>
 		<a href="javascript: void"
 		onClick="reorder.order_by.value='quad';reorder.order_order.value='asc';reorder.submit();"
@@ -878,7 +876,7 @@ document.getElementById('saveme').submit();
 		<td nowrap><strong>Microhabitat</strong></td>
 		<td nowrap><strong>Elevation in Meters</strong></td>
 </cfif>
-<cfif #detail_level# gte 1>
+<cfif #variables.detail_level# gte 1>
 	<td nowrap>
 		<strong>Specific Locality</strong>
 		<a href="javascript: void"
@@ -908,14 +906,14 @@ document.getElementById('saveme').submit();
 		<img src="/images/down.gif" border="0" name="#thisName#dn"></a>
 	</td>
 </cfif>
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 	<td nowrap>
 		<strong>
 			Coll Date
 		</strong>
 	</td>
 </cfif>
-<cfif #detail_level# gte 1>
+<cfif #variables.detail_level# gte 1>
 	<td nowrap>
 		<strong>Parts</strong>
 	</td>
@@ -923,7 +921,7 @@ document.getElementById('saveme').submit();
 		<strong>Sex</strong>&nbsp;
 	</td>
 </cfif>
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 	<cfloop list="#attList#" index="val">
 		<cfif #val# is not "sex">
 			<td nowrap>
@@ -932,7 +930,7 @@ document.getElementById('saveme').submit();
 		</cfif>
 	</cfloop>
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 	<td nowrap>
 		<strong>Specimen Remarks</strong>
 	</td>
@@ -963,7 +961,7 @@ document.getElementById('saveme').submit();
 </cfloop>
 </cfif>
 
-<cfoutput query="getBasic" StartRow="#StartRow#" MaxRows="#DisplayRows#" group="collection_object_id">
+<cfoutput query="getBasic" StartRow="#variables.StartRow#" MaxRows="#variables.DisplayRows#" group="collection_object_id">
 
     <tr	#iif(i MOD 2,DE("class='evenRow'"),DE("class='oddRow'"))#	>
 
@@ -1001,16 +999,16 @@ document.getElementById('saveme').submit();
 		<td nowrap>
 			<i>#replace(Scientific_Name," or ","</i> or <i>")#</i>
 		</td>
-		<cfif #detail_level# gte 3>
+		<cfif #variables.detail_level# gte 3>
 			<td nowrap>#sci_name_with_auth#</td>
 			<td nowrap>#identified_by#</td>
 		</cfif>
-		<cfif #detail_level# gte 4>
+		<cfif #variables.detail_level# gte 4>
 	<td>#phylorder#</td>
 	<td>#family#</td>
 </cfif>
 
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 
 		<td nowrap>
 		<cfset oid = #replace(OTHERCATALOGNUMBERS,";","<br>","all")#>
@@ -1032,7 +1030,7 @@ document.getElementById('saveme').submit();
 				#c#
 		</td>
 		</cfif>
-	<cfif #detail_level# gte 2>
+	<cfif #variables.detail_level# gte 2>
 
 			<td nowrap>
 
@@ -1045,7 +1043,7 @@ document.getElementById('saveme').submit();
 						#verbatimLongitude#&nbsp;
 			</td>
 	</cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 				<td nowrap>
 
 
@@ -1076,17 +1074,17 @@ document.getElementById('saveme').submit();
 				</td>
 
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<td>#CONTINENT_OCEAN#&nbsp;</td>
 </cfif>
 
 			<td>#Country#&nbsp;</td>
 
 		 <td>#State_Prov#&nbsp;</td>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<td>#sea#&nbsp;</td>
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 		 <td>#quad#&nbsp;</td>
 
 		<td nowrap>
@@ -1114,7 +1112,7 @@ document.getElementById('saveme').submit();
 			#verbatim_date#&nbsp;
 		</td>
 
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 	<cfif began_date is ended_date AND len(began_date) gt 0>
 		<cfset collDate = began_date>
 	<cfelseif len(ended_date) is 0 AND len(began_date) is 0>
@@ -1132,12 +1130,12 @@ document.getElementById('saveme').submit();
 		<cfset p = #replace(p,"<br>&nbsp;","<br>","all")#>
 		#p#&nbsp;
 	</td>
-	<cfif #detail_level# gte 1>
+	<cfif #variables.detail_level# gte 1>
 		<td nowrap>
 			#sex#&nbsp;
 		</td>
 	</cfif>
-	<cfif #detail_level# gte 3>
+	<cfif #variables.detail_level# gte 3>
 		<cfloop list="#attList#" index="val">
 			<cfset thisName = #val#>
 			<cfset thisName = #replace(thisName," ","_","all")#>
@@ -1152,7 +1150,7 @@ document.getElementById('saveme').submit();
 		</cfloop>
 	</cfif>
 
-	<cfif #detail_level# gte 2>
+	<cfif #variables.detail_level# gte 2>
 		<td nowrap>
 			#remarks#&nbsp;
 		</td>
@@ -1186,7 +1184,7 @@ document.getElementById('saveme').submit();
 	<!---- browse buttons ---->
 	<table cellpadding="10">
 		<tr>
-		<CFIF startrow GT 1>
+		<CFIF variables.startrow GT 1>
 		<td width="20">
 			<span class="infoLink" onclick="document.browse.StartRow.value='1';
 				document.browse.submit();">First&nbsp;Page</span>
@@ -1206,14 +1204,14 @@ document.getElementById('saveme').submit();
 				document.browse.submit();">Last&nbsp;Page</span>
 		</td>
 	</CFIF>
-	<CFIF displayrows LT getBasic.RecordCount + 1>
+	<CFIF variables.displayrows LT getBasic.RecordCount + 1>
 		<td>
 			<span class="infoLink" onclick="document.browse.StartRow.value='1';
 				document.browse.displayRows.value='#getBasic.RecordCount#';
 				document.browse.submit();">View&nbsp;All</span>
 		</td>
 	</CFIF>
-	<CFIF displayrows is getBasic.RecordCount>
+	<CFIF variables.displayrows is getBasic.RecordCount>
 		<td>
 			<span class="infoLink" onclick="document.browse.StartRow.value='1';
 				document.browse.displayRows.value='#session.displayRows#';
@@ -1226,7 +1224,7 @@ document.getElementById('saveme').submit();
 	<!---
 <!---- browse buttons ---->
 	<table>
-		<CFIF startrow GT 1>
+		<CFIF variables.startrow GT 1>
 		<td width="20">
 			<img src="/images/first.gif"
 				border="0"
@@ -1284,15 +1282,15 @@ document.getElementById('saveme').submit();
 	<!---- end browse buttons ---------------------->
 	---->
 <form name="level" action="SpecimenResultsHTML.cfm" method="post">
-#searchParams#
-				<input name="mapurl" type="hidden" value="#encodeForHtml(mapurl)#">
-				<input type="hidden" name="searchParams" value='#searchParams#'>
+#variables.searchParams#
+				<input name="mapurl" type="hidden" value="#encodeForHtml(variables.mapurl)#">
+				<input type="hidden" name="searchParams" value='#variables.searchParams#'>
 				<input name="StartRow" type="hidden" value="1">
-				<input type="hidden" name="Action" value="#Action#">
+				<input type="hidden" name="Action" value="#encodeForHtml(variables.Action)#">
 				<input name="NewQuery" type="hidden" value="1">
 				<input type="hidden" name="detail_level">
 				<input name="NewSearch" type="hidden" value="0">
-				<input type="hidden" name="collobjidlist" value="#collobjidlist#">
+				<input type="hidden" name="collobjidlist" value="#encodeForHtml(variables.collobjidlist)#">
 
 				<!----
 				<cfif isdefined("transaction_id")>
@@ -1316,7 +1314,7 @@ document.getElementById('saveme').submit();
 							   onmouseover="this.className='lnkBtn btnhov'" onmouseout="this.className='lnkBtn'"
 							   onClick="level.detail_level.value='1';submit();">
 						  </div>
-							  <cfif #detail_level# is 1>
+							  <cfif #variables.detail_level# is 1>
 							  	<SCRIPT language="javascript" type="text/javascript">
 									document.getElementById('lev1').style.backgroundColor = 'red';
 								</script>
@@ -1328,7 +1326,7 @@ document.getElementById('saveme').submit();
 							   onmouseover="this.className='lnkBtn btnhov'" onmouseout="this.className='lnkBtn'"
 							   onClick="level.detail_level.value='2';submit();">
 						  </div>
-							  <cfif #detail_level# is 2>
+							  <cfif #variables.detail_level# is 2>
 							  	<SCRIPT language="javascript" type="text/javascript">
 									document.getElementById('lev2').style.backgroundColor = 'red';
 								</script>
@@ -1340,7 +1338,7 @@ document.getElementById('saveme').submit();
 							   onmouseover="this.className='lnkBtn btnhov'" onmouseout="this.className='lnkBtn'"
 							   onClick="level.detail_level.value='3';submit();">
 						  </div>
-							  <cfif #detail_level# is 3>
+							  <cfif #variables.detail_level# is 3>
 							  	<SCRIPT language="javascript" type="text/javascript">
 									document.getElementById('lev3').style.backgroundColor = 'red';
 								</script>
@@ -1352,7 +1350,7 @@ document.getElementById('saveme').submit();
 							   onmouseover="this.className='lnkBtn btnhov'" onmouseout="this.className='lnkBtn'"
 							   onClick="level.detail_level.value='4';submit();">
 						  </div>
-							  <cfif #detail_level# is 4>
+							  <cfif #variables.detail_level# is 4>
 							  	<SCRIPT language="javascript" type="text/javascript">
 									document.getElementById('lev4').style.backgroundColor = 'red';
 								</script>
@@ -1366,23 +1364,23 @@ document.getElementById('saveme').submit();
 </cfoutput>
 <!---------------------------- reload this page -------------------------------------------->
 <cfoutput>
-<cfif not isdefined("ExclCollObjId")>
+<cfif NOT structKeyExists(variables,"exclCollObjId") OR len(variables.exclCollObjId) is 0>
 	<cfset passExclCollObjId = "">
 <cfelse>
 	<!---- append any passed values ---->
-	<cfset passExclCollObjId = #ExclCollObjId#>
-	<cfset ExclCollObjId = "">
-	<cfset searchParams = replace(searchParams,"ExclCollObjId","nothing","all")>
+	<cfset passExclCollObjId = #variables.ExclCollObjId#>
+	<cfset variables.ExclCollObjId = "">
+	<cfset variables.searchParams = replace(variables.searchParams,"ExclCollObjId","nothing","all")>
 </cfif>
 <form name="reloadThis" action="SpecimenResultsHTML.cfm" method="post" id="reloadThis">
-	<input type="hidden" name="exclCollObjId" value="#passExclCollObjId#">
-#searchParams#
-				<input name="mapurl" type="hidden" value="#encodeForHtml(mapurl)#">
-				<input type="hidden" name="searchParams" value='#searchParams#'>
+	<input type="hidden" name="exclCollObjId" value="#encodeForHtml(passExclCollObjId)#">
+#variables.searchParams#
+				<input name="mapurl" type="hidden" value="#encodeForHtml(variables.mapurl)#">
+				<input type="hidden" name="searchParams" value='#variables.searchParams#'>
 				<input name="StartRow" type="hidden" value="1">
-				<input type="hidden" name="Action" value="#Action#">
+				<input type="hidden" name="Action" value="#encodeForHtml(variables.Action)#">
 				<input name="NewQuery" type="hidden" value="1">
-				<input type="hidden" name="detail_level" value="#detail_level#">
+				<input type="hidden" name="detail_level" value="#encodeForHtml(variables.detail_level)#">
 				<input name="NewSearch" type="hidden" value="1">
 
 				<!----
@@ -1401,17 +1399,17 @@ document.getElementById('saveme').submit();
 
 <cfoutput>
 <form name="dlData" action="SpecimenResultsHTML.cfm" method="post">
-			<input type="hidden" name="searchParams" value='#searchParams#'>
-				<input type="hidden" name="detail_level" value="#detail_level#">
-				<input name="mapurl" type="hidden" value="#encodeForHtml(mapurl)#">
+			<input type="hidden" name="searchParams" value='#variables.searchParams#'>
+				<input type="hidden" name="detail_level" value="#encodeForHtml(variables.detail_level)#">
+				<input name="mapurl" type="hidden" value="#encodeForHtml(variables.mapurl)#">
 				<input type="hidden" name="cnt" value="#getBasic.recordcount#">
 				<input type="hidden" name="Action" value="Download">
 				<input name="NewQuery" type="hidden" value="0">
 				<input name="NewSearch" type="hidden" value="0">
-				<input type="hidden" name="detail_level" value="#detail_level#">
-				<input type="hidden" name="order_by" value="#order_by#">
-				<input type="hidden" name="order_order" value="#order_order#">
-				<input type="hidden" name="collobjidlist" value="#collobjidlist#">
+				<input type="hidden" name="detail_level" value="#encodeForHtml(variables.detail_level)#">
+				<input type="hidden" name="order_by" value="#encodeForHtml(variables.order_by)#">
+				<input type="hidden" name="order_order" value="#encodeForHtml(variables.order_order)#">
+				<input type="hidden" name="collobjidlist" value="#encodeForHtml(variables.collobjidlist)#">
 				<!----
 				<cfif isdefined("transaction_id")>
 					<input type="hidden" name="transaction_id" value="#transaction_id#">
@@ -1431,7 +1429,7 @@ document.getElementById('saveme').submit();
 	<cfoutput>
 	<form name="goSomewhereElseNow" method="post">
 		<select name="goWhere" size="1">
-			<option value="/containers/Containers.cfm?collection_object_id=#collObjIdList#&execute=true">
+			<option value="/containers/Containers.cfm?collection_object_id=#encodeForHtml(variables.collObjIdList)#&execute=true">
 				Part Locations
 			</option>
 			<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_specimens")>
@@ -1457,7 +1455,7 @@ document.getElementById('saveme').submit();
 </div>
 
 <!------------------------- make download ----------------------------------------------------------->
-<cfif #Action# is "download">
+<cfif #variables.Action# is "download">
 <cfset dlPath = "#Application.DownloadPath#">
 <cfset dlFile = "#session.DownloadFileName#">
 	<cfset header = "Catalog_Number">
@@ -1465,42 +1463,42 @@ document.getElementById('saveme').submit();
 		<cfset header = "#header##chr(9)##session.CustomOtherIdentifier#">
 	</cfif>
 	<cfset header = "#header##chr(9)#Identified_As">
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 	<cfset header = "#header##chr(9)#Scientific_Name#chr(9)#Identified_By">
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<cfset header = "#header##chr(9)#Order#chr(9)#Family">
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 	<cfset header = "#header##chr(9)#Other_Identifiers#chr(9)#Accession#chr(9)#Collectors#chr(9)#Latitude#chr(9)#Longitude">
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<cfset header = "#header##chr(9)#Decimal_Latitude#chr(9)#Decimal_Longitude#chr(9)#Maximum_Error#chr(9)#Datum#chr(9)#Original_Lat_Long_Units#chr(9)#Georeferenced_By#chr(9)#Lat_Long_Reference#chr(9)#Lat_Long_Remarks">
 
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<cfset header = "#header##chr(9)#Continent">
 </cfif>
-<cfif #detail_level# gte 1>
+<cfif #variables.detail_level# gte 1>
 	<cfset header = "#header##chr(9)#Country#chr(9)#State">
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<cfset header = "#header##chr(9)#Sea">
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 	<cfset header = "#header##chr(9)#Map_Name#chr(9)#Feature#chr(9)#Water_Feature#chr(9)#County#chr(9)#Island_Group#chr(9)#Island#chr(9)#Associated_Species#chr(9)#Microhabitat#chr(9)#Elevation_In_Meters">
 </cfif>
-<cfif #detail_level# gte 1>
+<cfif #variables.detail_level# gte 1>
 	<cfset header = "#header##chr(9)#Specific_Locality#chr(9)#Verbatim_Date">
 </cfif>
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 	<cfset header = "#header##chr(9)#Coll_Date">
 </cfif>
-<cfif #detail_level# gte 1>
+<cfif #variables.detail_level# gte 1>
 	<cfset header = "#header##chr(9)#Parts#chr(9)#Sex">
 </cfif>
 
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 	<cfloop list="#attList#" index="val">
 		<cfif #val# is not "sex">
 			<cfset val = #replace(val," ","_","all")#>
@@ -1509,7 +1507,7 @@ document.getElementById('saveme').submit();
 	</cfloop>
 </cfif>
 
-	<cfif #detail_level# gte 2>
+	<cfif #variables.detail_level# gte 2>
 	<cfset header = "#header##chr(9)#Specimen_Remarks#chr(9)#Specimen_Disposition">
 
 	</cfif>
@@ -1523,34 +1521,34 @@ document.getElementById('saveme').submit();
 		<cfset oneLine = "#oneLine##chr(9)##CustomID#">
 	</cfif>
 	<cfset oneLine = "#oneLine##chr(9)##Scientific_Name#">
-	<cfif #detail_level# gte 3>
+	<cfif #variables.detail_level# gte 3>
 		<cfset oneLine = "#oneLine##chr(9)##sci_name_with_auth##chr(9)##Identified_By#">
 	</cfif>
 
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<cfset oneLine = "#oneLine##chr(9)##phylorder##chr(9)##family#">
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 	<cfset oneLine = "#oneLine##chr(9)##OTHERCATALOGNUMBERS##chr(9)##Accession##chr(9)##Collectors#">
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 					<cfset oneLine = "#oneLine##chr(9)##verbatimLatitude##chr(9)##verbatimLongitude#">
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 					<cfset oneLine = "#oneLine##chr(9)##dec_lat##chr(9)##dec_long##chr(9)##COORDINATEUNCERTAINTYINMETERS##chr(9)##datum##chr(9)##orig_lat_long_units##chr(9)##lat_long_determiner##chr(9)##lat_long_ref_source##chr(9)##lat_long_remarks#">
 </cfif>
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<cfset oneLine = "#oneLine##chr(9)##CONTINENT_OCEAN#">
 </cfif>
 <cfset oneLine = "#oneLine##chr(9)##Country##chr(9)##State_Prov#">
-<cfif #detail_level# gte 4>
+<cfif #variables.detail_level# gte 4>
 	<cfset oneLine = "#oneLine##chr(9)##sea#">
 </cfif>
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 	<cfset oneLine = "#oneLine##chr(9)##quad##chr(9)##feature##chr(9)##water_feature##chr(9)##county##chr(9)##island_group##chr(9)##island##chr(9)##Associated_Species##chr(9)##habitat##chr(9)##MIN_ELEV_IN_M#-#MAX_ELEV_IN_M#">
 </cfif>
 <cfset oneLine = "#oneLine##chr(9)##spec_locality##chr(9)##verbatim_date#">
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 	<cfif began_date is ended_date AND len(began_date) gt 0>
 		<cfset collDate = "#began_date#">
 	<cfelseif len(#ended_date#) is 0 AND len(#began_date#) is 0>
@@ -1561,7 +1559,7 @@ document.getElementById('saveme').submit();
 	<cfset oneLine = "#oneLine##chr(9)##collDate#">
 </cfif>
 <cfset oneLine = "#oneLine##chr(9)##parts##chr(9)##sex#">
-<cfif #detail_level# gte 3>
+<cfif #variables.detail_level# gte 3>
 		<cfloop list="#attList#" index="val">
 			<cfset thisName = #val#>
 			<cfset thisName = #replace(thisName," ","_","all")#>
@@ -1575,7 +1573,7 @@ document.getElementById('saveme').submit();
 		</cfloop>
 	</cfif>
 
-<cfif #detail_level# gte 2>
+<cfif #variables.detail_level# gte 2>
 	<cfset oneLine = "#oneLine##chr(9)##remarks##chr(9)##coll_obj_disposition#">
 </cfif>
 <cfset oneLine = trim(#oneLine#)>
@@ -1589,7 +1587,7 @@ document.getElementById('saveme').submit();
 </cfif>
 
 	<!------------------------------------- end download ----------------------------------->
-<cfif #Action# is "labels">
+<cfif #variables.Action# is "labels">
 
 <cfset dlPath = "#Application.DownloadPath#">
 <cfset dlFile = "#session.DownloadFileName#">

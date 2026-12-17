@@ -19,10 +19,16 @@ limitations under the License.
 
 --->
 
-<cfif not isdefined("action")>
-	<cfset action="search">
+<!--- Parameters, from the url (including the link to this search, with execute=true to run it on load). --->
+<cfset variables.PARAMETERS = "action,execute,category,hidden,column_name,label,access_role,sql_element,search_category,table_name,description,ui_function">
+<cfloop list="#variables.PARAMETERS#" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = url[variables.parameterName]>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "search">
 </cfif>
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 		<cfset pageTitle = "Manage Specimen Search Fields">
 	</cfcase>
@@ -43,7 +49,7 @@ limitations under the License.
 <cfset includeJQXMoreInputs="true">
 <cfinclude template = "/shared/_header.cfm">
 <!---------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="newsearchfield">
 		<cfthrow message="Not implemented yet">
 	</cfcase>
@@ -58,19 +64,6 @@ limitations under the License.
 	</cfcase>
 	<cfcase value="results">
 		<div id="overlaycontainer" style="position: relative;"> 
-			<!--- ensure fields have empty values present if not defined. --->
-			<cfif not isdefined("category")>
-				<cfset category="">
-			</cfif>
-			<cfif not isdefined("hidden")>
-				<cfset hidden="">
-			</cfif>
-			<cfif not isdefined("column_name")>
-				<cfset column_name="">
-			</cfif>
-			<cfif not isdefined("label")>
-				<cfset label="">
-			</cfif>
 			<!--- Search Form ---> 
 			<cfoutput>
 				<main id="content">
@@ -85,9 +78,8 @@ limitations under the License.
 										<input type="hidden" name="method" value="getcf_spec_res_cols" class="keeponclear">
 										<div class="form-row mt-1 mb-2">
 											<div class="col-md-2">
-												<cfif NOT isDefined("category")><cfset category=""></cfif>
 												<label for="category" class="data-entry-label" id="category_label">Category (= ! ~ !~ ,)</label>
-												<input type="text" id="category" name="category" class="data-entry-input" value="#category#" aria-labelledby="category_label" >
+												<input type="text" id="category" name="category" class="data-entry-input" value="#encodeForHtmlAttribute(variables.category)#" aria-labelledby="category_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('category','category');
@@ -95,9 +87,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-md-2">
-												<cfif NOT isDefined("column_name")><cfset column_name=""></cfif>
 												<label for="column_name" class="data-entry-label" id="column_name_label">Column Name (= ! ~ !~ ,)</label>
-												<input type="text" id="column_name" name="column_name" class="data-entry-input" value="#column_name#" aria-labelledby="column_name_label" >
+												<input type="text" id="column_name" name="column_name" class="data-entry-input" value="#encodeForHtmlAttribute(variables.column_name)#" aria-labelledby="column_name_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('column_name','column_name');
@@ -105,9 +96,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-md-2">
-												<cfif NOT isDefined("label")><cfset label=""></cfif>
 												<label for="label" class="data-entry-label" id="label_label">Label (= ! ~ !~ ,)</label>
-												<input type="text" id="label" name="label" class="data-entry-input" value="#label#" aria-labelledby="label_label" >
+												<input type="text" id="label" name="label" class="data-entry-input" value="#encodeForHtmlAttribute(variables.label)#" aria-labelledby="label_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('label','label');
@@ -115,9 +105,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-md-2">
-												<cfif NOT isDefined("hidden")><cfset hidden=""></cfif>
 												<label for="hiddenctl" class="data-entry-label" id="hidden_label">Hidden (= ! ~ !~ ,)</label>
-												<input type="text" id="hiddenctl" name="hidden" class="data-entry-input" value="#hidden#" aria-labelledby="hidden_label" >
+												<input type="text" id="hiddenctl" name="hidden" class="data-entry-input" value="#encodeForHtmlAttribute(variables.hidden)#" aria-labelledby="hidden_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('hiddenctl','hidden');
@@ -125,9 +114,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("access_role")><cfset access_role=""></cfif>
 												<label for="access_role" class="data-entry-label" id="label_access_role">Access Role (= ! ~ !~ ,)</label>
-												<input type="text" id="access_role" name="access_role" class="data-entry-input" value="#access_role#" aria-labelledby="label_access_role" >
+												<input type="text" id="access_role" name="access_role" class="data-entry-input" value="#encodeForHtmlAttribute(variables.access_role)#" aria-labelledby="label_access_role" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('access_role','access_role');
@@ -135,9 +123,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("sql_element")><cfset sql_element=""></cfif>
 												<label for="sql_element" class="data-entry-label" id="label_sql_element">SQL (= ! ~ !~ ,)</label>
-												<input type="text" id="sql_element" name="sql_element" class="data-entry-input" value="#sql_element#" aria-labelledby="label_sql_element" >
+												<input type="text" id="sql_element" name="sql_element" class="data-entry-input" value="#encodeForHtmlAttribute(variables.sql_element)#" aria-labelledby="label_sql_element" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('sql_element','sql_element');
@@ -158,19 +145,19 @@ limitations under the License.
 						</div><!--- row --->
 					</section>
 					<section class="container-fluid mt-1 mb-3">
-						<cfset openAccord = "collapse">
-						<cfset btnAccord = "">
-						<cfset ariaExpanded ="false">
+						<cfset variables.openAccord = "collapse">
+						<cfset variables.btnAccord = "">
+						<cfset variables.ariaExpanded ="false">
 						<div class="accordion w-100" id="itemAccordion">
 							<div class="card bg-light">
 								<div class="card-header" id="itemAccordHeadingOne">
 									<h3 class="h4 my-0">
-										<button class="headerLnk w-100 text-left #btnAccord#" type="button" data-toggle="collapse" data-target="##itemCollapseOne" aria-expanded="#ariaExpanded#" aria-controls="itemCollapseOne">
+										<button class="headerLnk w-100 text-left #variables.btnAccord#" type="button" data-toggle="collapse" data-target="##itemCollapseOne" aria-expanded="#variables.ariaExpanded#" aria-controls="itemCollapseOne">
 											Add Specimen Results Column
 										</button>
 									</h3>
 								</div>
-								<div id="itemCollapseOne" class="#openAccord#" aria-labelledby="itemAccordHeadingOne" data-parent="##itemAccordion">
+								<div id="itemCollapseOne" class="#variables.openAccord#" aria-labelledby="itemAccordHeadingOne" data-parent="##itemAccordion">
 									<div class="card-body px-3">
 										<form id="addSpecResColForm">
 											<div class="row mx-0">
@@ -319,7 +306,7 @@ limitations under the License.
 						</div>
 					</section>
 				</main>
-				<cfset cellRenderClasses = "ml-1">
+				<cfset variables.cellRenderClasses = "ml-1">
 				<script>
 					function deleteSpecResRow(id) {
 						jQuery.ajax({
@@ -362,9 +349,9 @@ limitations under the License.
 								var result = "";
 								var itemid = rowData['CF_SPEC_RES_COLS_ID'];
 								if (itemid) {
-									result = '<span class="#cellRenderClasses# float-left mt-1"' + columnproperties.cellsalign + '; "><a name="deleteRow" type="button" value="Delete" onclick="deleteSpecResRow(' + itemid+ ');" class="btn btn-xs btn-danger">Delete</a></span>';
+									result = '<span class="#variables.cellRenderClasses# float-left mt-1"' + columnproperties.cellsalign + '; "><a name="deleteRow" type="button" value="Delete" onclick="deleteSpecResRow(' + itemid+ ');" class="btn btn-xs btn-danger">Delete</a></span>';
 								} else { 
-									result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">'+value+'</span>';
+									result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">'+value+'</span>';
 								}
 								return result;
 							};
@@ -527,7 +514,7 @@ limitations under the License.
 						/* End Setup jqxgrid for Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif len(variables.execute) GT 0>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
@@ -635,19 +622,6 @@ limitations under the License.
 	</cfcase>
 	<cfcase value="search">
 		<div id="overlaycontainer" style="position: relative;"> 
-			<!--- ensure fields have empty values present if not defined. --->
-			<cfif not isdefined("search_category")>
-				<cfset search_category="">
-			</cfif>
-			<cfif not isdefined("table_name")>
-				<cfset table_name="">
-			</cfif>
-			<cfif not isdefined("column_name")>
-				<cfset column_name="">
-			</cfif>
-			<cfif not isdefined("label")>
-				<cfset label="">
-			</cfif>
 			<!--- Search Form ---> 
 			<cfoutput>
 				<main id="content">
@@ -662,9 +636,8 @@ limitations under the License.
 										<input type="hidden" name="method" value="getcf_spec_search_cols" class="keeponclear">
 										<div class="form-row mt-1 mb-2">
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("search_category")><cfset search_category=""></cfif>
 												<label for="search_category" class="data-entry-label" id="search_category_label">Search Category (= ! ~ !~ ,)</label>
-												<input type="text" id="search_category" name="search_category" class="data-entry-input" value="#search_category#" aria-labelledby="search_category_label" >
+												<input type="text" id="search_category" name="search_category" class="data-entry-input" value="#encodeForHtmlAttribute(variables.search_category)#" aria-labelledby="search_category_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('search_category','search_category');
@@ -672,9 +645,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("table_name")><cfset table_name=""></cfif>
 												<label for="table_name" class="data-entry-label" id="table_name_label">Table Name (= ! ~ !~ ,)</label>
-												<input type="text" id="table_name" name="table_name" class="data-entry-input" value="#table_name#" aria-labelledby="table_name_label" >
+												<input type="text" id="table_name" name="table_name" class="data-entry-input" value="#encodeForHtmlAttribute(variables.table_name)#" aria-labelledby="table_name_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('table_name','table_name');
@@ -682,9 +654,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("column_name")><cfset column_name=""></cfif>
 												<label for="column_name" class="data-entry-label" id="column_name_label">Column Name (= ! ~ !~ ,)</label>
-												<input type="text" id="column_name" name="column_name" class="data-entry-input" value="#column_name#" aria-labelledby="column_name_label" >
+												<input type="text" id="column_name" name="column_name" class="data-entry-input" value="#encodeForHtmlAttribute(variables.column_name)#" aria-labelledby="column_name_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('column_name','column_name');
@@ -692,9 +663,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("label")><cfset label=""></cfif>
 												<label for="label" class="data-entry-label" id="label_label">Label (= ! ~ !~ ,)</label>
-												<input type="text" id="label" name="label" class="data-entry-input" value="#label#" aria-labelledby="label_label" >
+												<input type="text" id="label" name="label" class="data-entry-input" value="#encodeForHtmlAttribute(variables.label)#" aria-labelledby="label_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('label','label');
@@ -702,9 +672,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("access_role")><cfset access_role=""></cfif>
 												<label for="access_role" class="data-entry-label" id="label_access_role">Access Role (= ! ~ !~ ,)</label>
-												<input type="text" id="access_role" name="access_role" class="data-entry-input" value="#access_role#" aria-labelledby="label_access_role" >
+												<input type="text" id="access_role" name="access_role" class="data-entry-input" value="#encodeForHtmlAttribute(variables.access_role)#" aria-labelledby="label_access_role" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('access_role','access_role');
@@ -712,9 +681,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("ui_function")><cfset ui_function=""></cfif>
 												<label for="ui_function" class="data-entry-label" id="label_ui_function">UI Function (NOT NULL = ! ~ !~ , NULL)</label>
-												<input type="text" id="ui_function" name="ui_function" class="data-entry-input" value="#ui_function#" aria-labelledby="label_ui_function" >
+												<input type="text" id="ui_function" name="ui_function" class="data-entry-input" value="#encodeForHtmlAttribute(variables.ui_function)#" aria-labelledby="label_ui_function" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('ui_function','ui_function');
@@ -722,9 +690,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("description")><cfset description=""></cfif>
 												<label for="description" class="data-entry-label" id="label_description">Description <span class="small">(NULL, NOT NULL)</span></label>
-												<input type="text" id="description" name="description" class="data-entry-input" value="#description#" aria-labelledby="label_description" >
+												<input type="text" id="description" name="description" class="data-entry-input" value="#encodeForHtmlAttribute(variables.description)#" aria-labelledby="label_description" >
 											</div>
 										</div>
 										<div class="form-row mt-2 mx-0">
@@ -740,19 +707,19 @@ limitations under the License.
 						</div><!--- row --->
 					</section>
 					<section class="container-fluid mt-1 mb-3">
-						<cfset openAccord = "collapse">
-						<cfset btnAccord = "">
-						<cfset ariaExpanded ="false">
+						<cfset variables.openAccord = "collapse">
+						<cfset variables.btnAccord = "">
+						<cfset variables.ariaExpanded ="false">
 						<div class="accordion w-100" id="itemAccordion">
 							<div class="card bg-light">
 								<div class="card-header" id="itemAccordHeadingOne">
 									<h3 class="h4 my-0">
-										<button class="headerLnk w-100 text-left #btnAccord#" type="button" data-toggle="collapse" data-target="##itemCollapseOne" aria-expanded="#ariaExpanded#" aria-controls="itemCollapseOne">
+										<button class="headerLnk w-100 text-left #variables.btnAccord#" type="button" data-toggle="collapse" data-target="##itemCollapseOne" aria-expanded="#variables.ariaExpanded#" aria-controls="itemCollapseOne">
 											Add Specimen Search Field
 										</button>
 									</h3>
 								</div>
-								<div id="itemCollapseOne" class="#openAccord#" aria-labelledby="itemAccordHeadingOne" data-parent="##itemAccordion">
+								<div id="itemCollapseOne" class="#variables.openAccord#" aria-labelledby="itemAccordHeadingOne" data-parent="##itemAccordion">
 									<div class="card-body px-3">
 										<form id="addSpecSearchColForm">
 											<div class="row mx-0">
@@ -915,7 +882,7 @@ limitations under the License.
 					</section>
 				</main>
 		
-				<cfset cellRenderClasses = "ml-1">
+				<cfset variables.cellRenderClasses = "ml-1">
 				<script>
 					function deleteSpecSearchRow(id) {
 						jQuery.ajax({
@@ -958,9 +925,9 @@ limitations under the License.
 								var result = "";
 								var itemid = rowData['ID'];
 								if (itemid) {
-									result = '<span class="#cellRenderClasses# float-left mt-1"' + columnproperties.cellsalign + '; "><a name="deleteRow" type="button" value="Delete" onclick="deleteSpecSearchRow(' + itemid+ ');" class="btn btn-xs btn-danger">Delete</a></span>';
+									result = '<span class="#variables.cellRenderClasses# float-left mt-1"' + columnproperties.cellsalign + '; "><a name="deleteRow" type="button" value="Delete" onclick="deleteSpecSearchRow(' + itemid+ ');" class="btn btn-xs btn-danger">Delete</a></span>';
 								} else { 
-									result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">'+value+'</span>';
+									result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + columnproperties.cellsalign + '; ">'+value+'</span>';
 								}
 								return result;
 							};
@@ -1115,7 +1082,7 @@ limitations under the License.
 						/* End Setup jqxgrid for Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif len(variables.execute) GT 0>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */

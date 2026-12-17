@@ -17,14 +17,19 @@ limitations under the License.
 
 --->
 
-<cfif not isDefined("transaction_id") OR len(transaction_id) EQ 0>
+<!--- Opened by links from the loan page.  cf_getLoanFormInfo reads caller.transaction_id, so the
+	page sets variables.transaction_id to each loan it prints before calling it. --->
+<cfparam name="url.transaction_id" default="">
+<cfparam name="url.sort" default="">
+<cfparam name="url.groupBy" default="">
+<cfset variables.transaction_id = url.transaction_id>
+<cfset variables.sort = url.sort>
+<cfset variables.groupBy = url.groupBy>
+<cfif len(variables.transaction_id) EQ 0>
 	<cfthrow message = "No transaction_id provided for loan to print.">
 </cfif>
-<cfif not isDefined("action") OR len(action) EQ 0>
-	<cfset action="entryPoint">
-</cfif>
-<cfif not isDefined("sort")>
-	<cfset sort="cat_num">
+<cfif len(variables.sort) EQ 0>
+	<cfset variables.sort = "cat_num">
 </cfif>
 
 <cf_rolecheck>
@@ -33,7 +38,7 @@ limitations under the License.
 	select * from getLoanMCZ
 </cfquery>
 <cfif getLoan.recordcount EQ 0>
-	<cfthrow message = "No loan found for provided transaction_id [#encodeForHtml(transaction_id)#].">
+	<cfthrow message = "No loan found for provided transaction_id [#encodeForHtml(variables.transaction_id)#].">
 </cfif>
 <cfset top_loan_type = getLoan.loan_type>
 <cfset top_loan_status = getLoan.loan_status>
@@ -53,7 +58,7 @@ limitations under the License.
 			join trans on loan.transaction_id = trans.transaction_id	
 			join collection on trans.collection_id = collection.collection_id
 		WHERE
-			loan_relations.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#">
+			loan_relations.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 			AND
 			loan_relations.relation_type = 'Subloan'
 	</cfquery>
@@ -65,7 +70,7 @@ limitations under the License.
 			WHERE transaction_id in (
 				SELECT related_transaction_id 
 				FROM loan_relations 
-				WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#">
+				WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 			)
 	</cfquery>
 </cfif>
@@ -79,12 +84,12 @@ limitations under the License.
 			loan_relations
 			join loan on loan_relations.transaction_id = loan.transaction_id
 		WHERE
-			loan_relations.related_transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#">
+			loan_relations.related_transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 			AND
 			loan_relations.relation_type = 'Subloan'
 	</cfquery>
 </cfif>
-<cfif isDefined("groupBy") AND groupBy EQ "part">
+<cfif variables.groupBy EQ "part">
 	<cfquery name="getLoanItems" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT DISTINCT
 			collection.collection AS collection,
@@ -139,12 +144,12 @@ limitations under the License.
 			left join locality on collecting_event.locality_id = locality.locality_id 
 			left join geog_auth_rec on locality.geog_auth_rec_id = geog_auth_rec.geog_auth_rec_id 
 		WHERE 
-			loan.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#">
-		<cfif sort eq "cat_num"> 
+			loan.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.transaction_id#">
+		<cfif variables.sort eq "cat_num">
 			ORDER BY cat_num
-		<cfelseif sort eq "cat_num_pre_int"> 
+		<cfelseif variables.sort eq "cat_num_pre_int">
 			ORDER BY cat_num_prefix, cat_num_integer
-		<cfelseif sort eq "scientific_name"> 
+		<cfelseif variables.sort eq "scientific_name">
 			ORDER BY scientific_name
 		</cfif>
 	</cfquery>
@@ -152,11 +157,11 @@ limitations under the License.
 	<cfquery name="getLoanItems" dbtype="query">
 		SELECT * 
 		FROM getLoanItemsMCZ
-		<cfif sort eq "cat_num"> 
+		<cfif variables.sort eq "cat_num">
 			ORDER BY cat_num
-		<cfelseif sort eq "cat_num_pre_int"> 
+		<cfelseif variables.sort eq "cat_num_pre_int">
 			ORDER BY cat_num_prefix, cat_num_integer
-		<cfelseif sort eq "scientific_name"> 
+		<cfelseif variables.sort eq "scientific_name">
 			ORDER BY scientific_name
 		</cfif>
 	</cfquery>
@@ -179,7 +184,7 @@ limitations under the License.
 		join accn on ci.accn_id = accn.transaction_id
 		join permit_trans on accn.transaction_id = permit_trans.transaction_id
 		join permit on permit_trans.permit_id = permit.permit_id
-	where li.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#transaction_id#">
+	where li.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 		and (permit.restriction_summary is not null
 		 or permit.benefits_summary is not null)
 	UNION
@@ -189,7 +194,7 @@ limitations under the License.
 		join shipment on loan.transaction_id = shipment.transaction_id
 		join permit_shipment on shipment.shipment_id = permit_shipment.shipment_id
 		join permit on permit_shipment.permit_id = permit.permit_id
-	where loan.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#transaction_id#">
+	where loan.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 		and (permit.restriction_summary is not null
 		 or permit.benefits_summary is not null)
 	)
@@ -204,12 +209,22 @@ limitations under the License.
 		left join addr to_addr on shipment.shipped_to_addr_id = to_addr.addr_id
 		left join addr from_addr on shipment.shipped_from_addr_id = from_addr.addr_id 
 	WHERE 
-		shipment.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#transaction_id#">
+		shipment.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 </cfquery>
 
 <!--------------------------------------------------------------------------------->
 <cfset font = "font: Helvetica, Arial, 'sans-serif'; ">
 <cfset font_dq = replace(font,"'",'"')>
+<!--- Shipping labels are the last page only for a loan, other than an exhibition subloan, with one shipment. --->
+<cfset variables.includeShippingLabels = false>
+<cfif getShipments.recordcount EQ 1 AND getLoan.loan_type NEQ "exhibition-subloan">
+	<cfset variables.includeShippingLabels = true>
+</cfif>
+<!--- Paperwork for an exhibition subloan alone is not the full set sent, which is printed from the master loan. --->
+<cfset variables.pageCountNote = "">
+<cfif getLoan.loan_type EQ "exhibition-subloan">
+	<cfset variables.pageCountNote = " (of exhibition subloan)">
+</cfif>
 <cfdocument format="pdf" saveAsName="MCZ_Loan_#getLoan.loan_number#.pdf" pageType="letter" marginTop="0.6" marginBottom="0.6" marginLeft="0.5" marginRight="0.5" fontEmbed="yes">
 	<cfoutput query="getLoan">
 
@@ -219,14 +234,16 @@ limitations under the License.
 			</div>
 		</cfdocumentitem>
 		
-		<!--- Footer, last page is shipping labels, not included in page count --->
+		<!--- Footer; a shipping labels page is the last page, and is not included in the page count --->
 		<cfdocumentitem type="footer" evalAtPrint="true">
 			<div style="text-align: center; #font# font-size: x-small;">
-		   <cfif cfdocument.currentPageNumber eq cfdocument.totalPageCount>
-        		Shipping Labels Generated: #dateFormat(now(),'yyyy-mm-dd')#
-    		<cfelse>
-				PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount - 1#
-    		</cfif>
+				<cfif variables.includeShippingLabels AND cfdocument.currentPageNumber EQ cfdocument.totalPageCount>
+					Shipping Labels Generated: #dateFormat(now(),'yyyy-mm-dd')#
+				<cfelseif variables.includeShippingLabels>
+					PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount - 1#
+				<cfelse>
+					PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount##variables.pageCountNote#
+				</cfif>
 			</div>
 		</cfdocumentitem>
 	
@@ -236,12 +253,12 @@ limitations under the License.
 				SELECT loan.transaction_id, loan.loan_number
 				FROM loan
 					left join loan_relations on loan.transaction_id = loan_relations.transaction_id
-				WHERE loan_relations.related_transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#">
+				WHERE loan_relations.related_transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 					AND loan_relations.relation_type = 'Subloan'
 			</cfquery>
-			<cfset master_transaction_id = getParent.transaction_id>
+			<cfset variables.master_transaction_id = getParent.transaction_id>
 			<cfset parent_loan_number = getParent.loan_number>
-			<cf_getLoanFormInfo transaction_id="#transaction_id#">
+			<cf_getLoanFormInfo transaction_id="#variables.transaction_id#">
 			<cfquery name="getSubloan" dbtype="query">
 				select * from getLoanMCZ
 			</cfquery>
@@ -798,9 +815,9 @@ limitations under the License.
 		<cfset accumulated_description= "">
 		<cfset accumulated_nature= "">
 		<cfif getLoan.loan_type EQ "exhibition-master">
-			<cfset master_transaction_id = transaction_id>
+			<cfset variables.master_transaction_id = variables.transaction_id>
 			<cfloop query="getSubloans">
-				<cfset transaction_id = getSubloans.transaction_id>
+				<cfset variables.transaction_id = getSubloans.transaction_id>
 				<cf_getLoanFormInfo transaction_id="#getSubloans.transaction_id#">
 				<cfquery name="getSubloan" dbtype="query">
 					select * from getLoanMCZ
@@ -924,7 +941,7 @@ limitations under the License.
 					</table>
 				</cfdocumentsection>
 			</cfloop>
-			<cfset transaction_id = master_transaction_id>
+			<cfset variables.transaction_id = variables.master_transaction_id>
 		</cfif>
 
 		<!--- Sumarize restrictions on material in loan inherited from accession permission and rights documents, and overflow long text from first page. --->
@@ -1037,13 +1054,13 @@ limitations under the License.
 				</div>
 			</cfif>
 			<cfif top_loan_type EQ "exhibition-master">
-				<cfset master_transaction_id = transaction_id>
+				<cfset variables.master_transaction_id = variables.transaction_id>
 				<cfset masterTotal = 0>
 				<cfset masterLotTotal = 0>
 				<cfloop query="getSubloans">
-					<cfset transaction_id = getSubloans.transaction_id>
+					<cfset variables.transaction_id = getSubloans.transaction_id>
 					<cf_getLoanFormInfo transaction_id="#getSubloans.transaction_id#">
-					<cfif isDefined("groupBy") AND groupBy EQ "part">
+					<cfif variables.groupBy EQ "part">
 						<cfquery name="getLoanItems" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 							SELECT DISTINCT
 								collection.collection AS collection,
@@ -1097,12 +1114,12 @@ limitations under the License.
 								left join locality on collecting_event.locality_id = locality.locality_id 
 								left join geog_auth_rec on locality.geog_auth_rec_id = geog_auth_rec.geog_auth_rec_id 
 							WHERE 
-								loan.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#">
-							<cfif sort eq "cat_num"> 
+								loan.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.transaction_id#">
+							<cfif variables.sort eq "cat_num">
 		  						ORDER BY cat_num
-							<cfelseif sort eq "cat_num_pre_int"> 
+							<cfelseif variables.sort eq "cat_num_pre_int">
 		  						ORDER BY cat_num_prefix, cat_num_integer
-							<cfelseif sort eq "scientific_name"> 
+							<cfelseif variables.sort eq "scientific_name">
 			  					ORDER BY scientific_name
 							</cfif>
 						</cfquery>
@@ -1110,11 +1127,11 @@ limitations under the License.
 						<cfquery name="getLoanItems" dbtype="query">
 							SELECT * 
 							FROM getLoanItemsMCZ
-							<cfif sort eq "cat_num"> 
+							<cfif variables.sort eq "cat_num">
 		  						order by cat_num
-							<cfelseif sort eq "cat_num_pre_int"> 
+							<cfelseif variables.sort eq "cat_num_pre_int">
 		  						order by cat_num_prefix, cat_num_integer
-							<cfelseif sort eq "scientific_name"> 
+							<cfelseif variables.sort eq "scientific_name">
 			  					order by scientific_name
 							</cfif>
 						</cfquery>
@@ -1130,7 +1147,7 @@ limitations under the License.
 						</tr>
 						<cfset totalLotCount = 0>
 						<cfset totalSpecimens = 0>
-						<cfif isDefined("groupBy") AND groupBy EQ "part">
+						<cfif variables.groupBy EQ "part">
 							<cfquery name="getLoanItemsLoop" dbtype="query">
 								SELECT distinct 
 									collection_object_id,
@@ -1150,7 +1167,7 @@ limitations under the License.
 							<tr>
 								<td style="width: 25%; vertical-align: top; #font# font-size: small;">
 									#institution_acronym#:#collection_cde#:#cat_num#
-									<cfif NOT (isDefined("groupBy") AND groupBy EQ "part")>
+									<cfif NOT (variables.groupBy EQ "part")>
 										<!--- if reconciled_date (added loan item) is more than 30 days after the loan date, show the reconciled date to indicate material added later --->
 										<cfset addedDate = parseDateTime(reconciled_date,'yyyy-mm-dd')>
 										<cfset loanDate = parseDateTime(getLoan.trans_date_iso,'yyyy-mm-dd')>
@@ -1172,14 +1189,14 @@ limitations under the License.
 										</cfif>
 										<cfif Len(spec_locality) GT 0><BR>#spec_locality#</cfif>
 										<cfif Len(collectors) GT 0><BR>#collectors#</cfif>
-										<cfif NOT (isDefined("groupBy") AND groupBy EQ "part")>
+										<cfif NOT (variables.groupBy EQ "part")>
 											<cfif Len(loan_item_remarks) GT 0><BR>Loan Comments: #loan_item_remarks#</cfif>
 											<cfif Len(item_instructions) GT 0><BR>Instructions: #item_instructions#</cfif>
 										</cfif>
 									</div>
 								</td>
 								<td style="width: 30%; vertical-align: top; #font# font-size: small;">
-									<cfif isDefined("groupBy") AND groupBy EQ "part">
+									<cfif variables.groupBy EQ "part">
 										<cfquery name="getLoanItemsParts" dbtype="query">
 											SELECT sum(lot_count) slc, lot_count_one_part, lot_count_modifier, part_name, preserve_method, 
 												loan_item_remarks, item_instructions, loan_item_state, return_date, reconciled_date
@@ -1230,7 +1247,7 @@ limitations under the License.
 												join accn on ci.accn_id = accn.transaction_id
 												join permit_trans on accn.transaction_id = permit_trans.transaction_id
 												join permit on permit_trans.permit_id = permit.permit_id
-											WHERE li.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#transaction_id#">
+											WHERE li.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 												and ci.collection_object_id  = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#getLoanItemsLoop.collection_object_id#">
 												and (permit.restriction_summary is not null
 													or permit.benefits_summary is not null)
@@ -1265,8 +1282,8 @@ limitations under the License.
 					<cfif masterLotTotal EQ 1><cfset lplural = ""><cfelse><cfset lplural = "s"></cfif>
 					<strong>Loan #loan_number# #chr(69)#ncludes a total of #masterTotal# specimen#splural# in #masterLotTotal# lot#lplural#.</strong>
 				</div>
-				<cfset transaction_id = master_transaction_id >
-				<cf_getLoanFormInfo transaction_id="#master_transaction_id#">
+				<cfset variables.transaction_id = variables.master_transaction_id >
+				<cf_getLoanFormInfo transaction_id="#variables.master_transaction_id#">
 			<cfelse>
 				<table style="#font# font-size: 1em;">
 					<tr>
@@ -1276,7 +1293,7 @@ limitations under the License.
 					</tr>
 					<cfset totalLotCount = 0>
 					<cfset totalSpecimens = 0>
-					<cfif isDefined("groupBy") AND groupBy EQ "part">
+					<cfif variables.groupBy EQ "part">
 						<cfquery name="getLoanItemsLoop" dbtype="query">
 							SELECT distinct 
 								collection_object_id,
@@ -1296,7 +1313,7 @@ limitations under the License.
 						<tr>
 							<td style="width: 25%; vertical-align: top; #font# font-size: small;">
 								#institution_acronym#:#collection_cde#:#cat_num#
-								<cfif NOT (isDefined("groupBy") AND groupBy EQ "part")>
+								<cfif NOT (variables.groupBy EQ "part")>
 									<!--- if reconciled_date (added loan item) is more than 30 days after the loan date, show the reconciled date to indicate material added later --->
 									<cfset addedDate = parseDateTime(reconciled_date,'yyyy-mm-dd')>
 									<cfset loanDate = parseDateTime(getLoan.trans_date_iso,'yyyy-mm-dd')>
@@ -1318,14 +1335,14 @@ limitations under the License.
 									</cfif>
 									<cfif Len(spec_locality) GT 0><BR>#spec_locality#</cfif>
 									<cfif Len(collectors) GT 0><BR>#collectors#</cfif>
-									<cfif NOT (isDefined("groupBy") AND groupBy EQ "part")>
+									<cfif NOT (variables.groupBy EQ "part")>
 										<cfif Len(loan_item_remarks) GT 0><BR>Loan Comments: #loan_item_remarks#</cfif>
 										<cfif Len(item_instructions) GT 0><BR>Instructions: #item_instructions#</cfif>
 									</cfif>
 								</div>
 							</td>
 							<td style="width: 30%; vertical-align: top; #font# font-size: small;">
-								<cfif isDefined("groupBy") AND groupBy EQ "part">
+								<cfif variables.groupBy EQ "part">
 									<cfquery name="getLoanItemsParts" dbtype="query">
 										SELECT 
 											lot_count as lot_count_one_part,
@@ -1382,7 +1399,7 @@ limitations under the License.
 											join accn on ci.accn_id = accn.transaction_id
 											join permit_trans on accn.transaction_id = permit_trans.transaction_id
 											join permit on permit_trans.permit_id = permit.permit_id
-										WHERE li.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#transaction_id#">
+										WHERE li.transaction_id = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#variables.transaction_id#">
 											and ci.collection_object_id  = <cfqueryparam CFSQLType="CF_SQL_DECIMAL" value="#getLoanItemsLoop.collection_object_id#">
 											and (permit.restriction_summary is not null
 												or permit.benefits_summary is not null)
@@ -1407,7 +1424,7 @@ limitations under the License.
 			</cfif>
 		</cfdocumentsection>
 
-		<cfif getShipments.recordcount EQ 1 AND getLoan.loan_type NEQ "exhibition-subloan">
+		<cfif variables.includeShippingLabels>
 			<cfdocumentsection name="Shipping Labels">
 			<cfloop query="getShipments">
 				<div style="#font# font-size: 1em; margin-bottom: 2em;">

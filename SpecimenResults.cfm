@@ -2,16 +2,15 @@
 <!--- Parameters this page reads from the request, put in the variables scope explicitly
 	rather than resolved implicitly across the url and form scopes, which is deprecated.
 	A name that was not supplied is omitted, so the defaults below still apply. --->
-<cfset REQUEST_PARAMETERS = "accentInsensitive,action,customID,debug,detail_level,displayrows,goWhere,killrow,
-	killRowList,killRows,mapurl,oidOper,orderBy1,orderBy2,
-	page_record,result_sort,resultList,returnURL,searchParams,sciNameOper">
+<cfset REQUEST_PARAMETERS = "accentInsensitive,action,detail_level,mapurl,oidOper,sciNameOper">
 <cfset structAppend(variables,requestScopeValues(REQUEST_PARAMETERS),true)>
-<!--- These are read without an isdefined guard, so they need a value even when the
-	request omits them. --->
+<!--- Defaults for names the request omits. --->
 <cfparam name="variables.action" default="">
-<cfparam name="variables.killrow" default="">
-<cfparam name="variables.result_sort" default="">
-<cfparam name="variables.resultList" default="">
+<cfparam name="variables.detail_level" default="">
+<cfparam name="variables.sciNameOper" default="LIKE">
+<cfparam name="variables.oidOper" default="LIKE">
+<cfparam name="variables.mapurl" default="null">
+<cfparam name="variables.accentInsensitive" default="">
 <script type='text/javascript' language="javascript" src='/includes/SpecimenResults.js'></script>
 <cfif len(session.displayrows) is 0>
 	<cfset session.displayrows=20>
@@ -124,33 +123,18 @@ function removeHelpDiv() {
 <cfelse>
 	<cfset flatTableName = "filtered_flat">
 </cfif>
-<cfif not isdefined("detail_level") OR len(#detail_level#) is 0>
+<cfif len(variables.detail_level) is 0>
 	<cfif isdefined("session.detailLevel") AND #session.detailLevel# gt 0>
-		<cfset detail_level = #session.detailLevel#>
+		<cfset variables.detail_level = #session.detailLevel#>
 	<cfelse>
-		<cfset detail_level = 1>
+		<cfset variables.detail_level = 1>
 	</cfif>
 </cfif>
-<cfif not isdefined("displayrows")>
-	<cfset displayrows = session.displayrows>
+<cfif #variables.action# contains ",">
+	<cfset variables.action = #left(variables.action,find(",",variables.action)-1)#>
 </cfif>
-<cfif not isdefined("SearchParams")>
-	<cfset SearchParams = "">
-</cfif>
-<cfif not isdefined("sciNameOper")>
-	<cfset sciNameOper = "LIKE">
-</cfif>
-<cfif not isdefined("oidOper")>
-	<cfset oidOper = "LIKE">
-</cfif>
-<cfif not isdefined("mapurl")>
-	<cfset mapurl = "null">
-</cfif>
-<cfif #action# contains ",">
-	<cfset action = #left(action,find(",",action)-1)#>
-</cfif>
-<cfif #detail_level# contains ",">
-	<cfset detail_level = #left(detail_level,find(",",detail_level)-1)#>
+<cfif #variables.detail_level# contains ",">
+	<cfset variables.detail_level = #left(variables.detail_level,find(",",variables.detail_level)-1)#>
 </cfif>
 
 <!--- make sure session.resultColumnList has all the required stuff here --->
@@ -206,7 +190,7 @@ they also need special handling at TAG:SORTRESULT (do find in this document)--->
 	<cfset basWhere = " WHERE flatTableName.collection_object_id IS NOT NULL ">
 
 	<cfset basOrder = "">
-	<cfset mapurl="">
+	<cfset variables.mapurl="">
 	<cfinclude template="includes/SearchSql.cfm">
 	<!--- wrap everything up in a string --->
 	<cfset SqlString = "#basSelect# #basFrom# #basJoin# #basWhere# #whereClausesToSql(variables.whereClauses)# #basOrder#">
@@ -216,7 +200,7 @@ they also need special handling at TAG:SORTRESULT (do find in this document)--->
 
 	<!--- require some actual searching --->
 	<cfset srchTerms="">
-	<cfloop list="#mapurl#" delimiters="&" index="t">
+	<cfloop list="#variables.mapurl#" delimiters="&" index="t">
 		<cfset tt=listgetat(t,1,"=")>
 		<cfset srchTerms=listappend(srchTerms,tt)>
 	</cfloop>
@@ -279,7 +263,7 @@ they also need special handling at TAG:SORTRESULT (do find in this document)--->
 <cfset variables.buildShellSql = "CREATE TABLE #session.SpecSrchTab# AS #variables.shellSelect#">
 <cfset variables.buildInsertSql = "INSERT INTO #session.SpecSrchTab# #SqlString#">
     <cfset linguisticFlag = false>
-    <cfif isdefined("accentInsensitive") AND accentInsensitive EQ 1><cfset linguisticFlag=true></cfif>
+    <cfif variables.accentInsensitive EQ 1><cfset linguisticFlag=true></cfif>
     <cfif linguisticFlag >
         <cftransaction>
         <!--- Set up the session to run an accent insensitive search --->
@@ -324,9 +308,9 @@ they also need special handling at TAG:SORTRESULT (do find in this document)--->
 <form name="defaults">
 	<input type="hidden" name="killrow" id="killrow" value="#session.killrow#">
 	<input type="hidden" name="displayrows" id="displayrows" value="#session.displayrows#">
-	<input type="hidden" name="action" id="action" value="#action#">
-	<input type="hidden" name="mapURL" id="mapURL" value="#encodeForHtml(mapURL)#">
-	<cfset session.mapURL = mapURL>
+	<input type="hidden" name="action" id="action" value="#encodeForHtml(variables.action)#">
+	<input type="hidden" name="mapURL" id="mapURL" value="#encodeForHtml(variables.mapURL)#">
+	<cfset session.mapURL = variables.mapURL>
 </form>
 	<cfquery name="summary" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" timeout="#Application.query_timeout#">
 		select distinct collection_object_id from #session.SpecSrchTab#
@@ -403,14 +387,14 @@ they also need special handling at TAG:SORTRESULT (do find in this document)--->
 </cfquery>
 
 <form name="saveme" id="saveme" method="post" action="saveSearch.cfm" target="myWin">
-	<input type="hidden" name="returnURL" value="#encodeForHtml(Application.ServerRootUrl & "/SpecimenResults.cfm?" & mapURL)#" />
+	<input type="hidden" name="returnURL" value="#encodeForHtml(Application.ServerRootUrl & "/SpecimenResults.cfm?" & variables.mapURL)#" />
 </form>
 <!--- clean up things we'll let them sort by --->
-<cfset resultList = session.resultColumnList>
+<cfset variables.resultList = session.resultColumnList>
 <cfset tabooItems="institution_acronym,collection_id,collection_cde">
 <cfloop list="#tabooItems#" index="item">
-		<cfif ListContainsNoCase(resultList,item)>
-		<cfset resultList = ListDeleteAt(resultList, ListFindNoCase(resultList,item))>
+		<cfif ListContainsNoCase(variables.resultList,item)>
+		<cfset variables.resultList = ListDeleteAt(variables.resultList, ListFindNoCase(variables.resultList,item))>
 	</cfif>
 </cfloop>
 <!--- things that start with _ require special handling here as well --->
@@ -418,30 +402,30 @@ they also need special handling at TAG:SORTRESULT (do find in this document)--->
 if you have an item that starts with _, you must change how it is sorted!
 For example, if your item cannot be sorted, then remove it from resultList.
 If your item needs to be sorted in a special way, then do that here. --->
-<cfif ListContainsNoCase(resultList,"_elev_in_m")>
+<cfif ListContainsNoCase(variables.resultList,"_elev_in_m")>
 <cfflush>
 	<cftry>
         <!-- 
         // This looks like a remaining element of a previous? generalized add/remove elevation in meters control
-	<cfset resultList = listappend(resultList,"min_elev_in_m")>
-	<cfset resultList = listappend(resultList,"max_elev_in_m")>
+	<cfset variables.resultList = listappend(variables.resultList,"min_elev_in_m")>
+	<cfset variables.resultList = listappend(variables.resultList,"max_elev_in_m")>
         -->
-	<cfset resultList = ListDeleteAt(resultList, ListFindNoCase(resultList,"_elev_in_m"))>
+	<cfset variables.resultList = ListDeleteAt(variables.resultList, ListFindNoCase(variables.resultList,"_elev_in_m"))>
 	<cfcatch></cfcatch>
 	</cftry>
 </cfif>
-<cfif ListContainsNoCase(resultList,"_original_elevation")>
+<cfif ListContainsNoCase(variables.resultList,"_original_elevation")>
 	<cftry>
-	<cfset resultList = listappend(resultList,"minimum_elevation")>
-	<cfset resultList = listappend(resultList,"maximum_elevation")>
-	<cfset resultList = listappend(resultList,"orig_elev_units")>
-	<cfset resultList = ListDeleteAt(resultList, ListFindNoCase(resultList,"_original_elevation"))>
+	<cfset variables.resultList = listappend(variables.resultList,"minimum_elevation")>
+	<cfset variables.resultList = listappend(variables.resultList,"maximum_elevation")>
+	<cfset variables.resultList = listappend(variables.resultList,"orig_elev_units")>
+	<cfset variables.resultList = ListDeleteAt(variables.resultList, ListFindNoCase(variables.resultList,"_original_elevation"))>
 	<cfcatch></cfcatch>
 	</cftry>
 </cfif>
 <form name="controls">
 	<!--- keep stuff around for JS to get at --->
-	<input type="hidden" name="resultList" id="resultList" value="#resultList#">
+	<input type="hidden" name="resultList" id="resultList" value="#variables.resultList#">
 	<input type="hidden" name="customID" id="customID" value="#session.customOtherIdentifier#">
 	<input type="hidden" name="result_sort" id="result_sort" value="#session.result_sort#">
 	<input type="hidden" name="displayRows" id="displayRows" value="#session.displayRows#">
@@ -449,12 +433,12 @@ If your item needs to be sorted in a special way, then do that here. --->
         <cfif #mappable.cnt# gt 0>
           and can be displayed with
 			<span class="controlButton"
-				onclick="window.open('/bnhmMaps/bnhmMapData.cfm?#encodeForHtml(mapurl)#','_blank');">BerkeleyMapper</span>
+				onclick="window.open('/bnhmMaps/bnhmMapData.cfm?#encodeForHtml(variables.mapurl)#','_blank');">BerkeleyMapper</span>
 			<span class="controlButton"
-				onclick="window.open('/bnhmMaps/bnhmMapData.cfm?showRangeMaps=true&#encodeForHtml(mapurl)#','_blank');">BerkeleyMapper+Rangemaps</span>
+				onclick="window.open('/bnhmMaps/bnhmMapData.cfm?showRangeMaps=true&#encodeForHtml(variables.mapurl)#','_blank');">BerkeleyMapper+Rangemaps</span>
 			<a href="bnhmMaps/kml.cfm">Google Earth/Maps</a>
             <cfelse></cfif>
-			<a href="SpecimenResultsHTML.cfm?#encodeForHtml(mapurl)#" class="infoLink" style="display:block;">Problems viewing this page? Click for HTML version</a>
+			<a href="SpecimenResultsHTML.cfm?#encodeForHtml(variables.mapurl)#" class="infoLink" style="display:block;">Problems viewing this page? Click for HTML version</a>
 			<!--- TODO: info/reportBadData.cfm can no longer file bugs, as Bugzilla no longer accepts bugs by email; replace this link with /info/bugs.cfm and remove that page. This page is linked from the loan reminder emails (ScheduledTasks/reminder.cfm, exhibitionreminder.cfm, tools/manualreminder.cfm), assess that use before changing it. --->
          <cfif isDefined("session.username") AND len(session.username) gt 0>
 				<a class="infoLink" href="/info/reportBadData.cfm?collection_object_id=#collObjIdList#">Report Bad Data</a>	
@@ -495,7 +479,7 @@ If your item needs to be sorted in a special way, then do that here. --->
 					<option <cfif session.result_sort is "custom_id">selected="selected" </cfif>value="CustomID">#session.CustomOtherIdentifier#</option>
 					<option value="CustomIDInt">#session.CustomOtherIdentifier# (INT)</option>
 				</cfif>
-				<cfloop list="#resultList#" index="i">
+				<cfloop list="#variables.resultList#" index="i">
 					<option <cfif #session.result_sort# is #i#>selected="selected" </cfif>value="#i#">#i#</option>
 				</cfloop>
 			</select>
@@ -503,7 +487,7 @@ If your item needs to be sorted in a special way, then do that here. --->
 		<td>
 			<label for="orderBy2">...then order by</label>
 			<select name="orderBy2" id="orderBy2" size="1">
-				<cfloop list="#resultList#" index="i">
+				<cfloop list="#variables.resultList#" index="i">
 					<option value="#i#">#i#</option>
 				</cfloop>
 			</select>
@@ -563,7 +547,7 @@ If your item needs to be sorted in a special way, then do that here. --->
 			<span class="controlButton"
 			onmouseover="this.className='controlButton btnhov'"
 				onmouseout="this.className='controlButton'"
-                  onclick="saveSearch('#encodeForHtml(Application.ServerRootUrl & "/SpecimenResults.cfm?" & mapURL)#');">Save Search</span></cfif>
+                  onclick="saveSearch('#encodeForHtml(Application.ServerRootUrl & "/SpecimenResults.cfm?" & variables.mapURL)#');">Save Search</span></cfif>
 		</td>
 		<td nowrap="nowrap">
 			<cfif summary.recordcount lt 1000 and (isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user"))>
