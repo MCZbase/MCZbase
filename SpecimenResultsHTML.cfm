@@ -416,7 +416,7 @@
 	<cfoutput>
 	<div id="suggestOtherForm"></div>
 	<script>
-		document.getElementById('suggestOtherForm').innerHTML='We recommend <a href="/SpecimenResults.cfm?mapurl=#encodeForJavaScript(encodeForUrl(variables.mapurl))#">SpecimenResults</a> for JavaScript-capable browsers.';
+		document.getElementById('suggestOtherForm').innerHTML='We recommend <a href="/SpecimenResults.cfm?#encodeForJavaScript(encodeForHtml(variables.mapurl))#">SpecimenResults</a> for JavaScript-capable browsers.';
 	</script>
 	<!--- TODO: info/reportBadData.cfm can no longer file bugs, as Bugzilla no longer accepts bugs by email; replace this link with /info/bugs.cfm and remove that page. --->
 	<!--- logged in users only, as on SpecimenResults.cfm --->
