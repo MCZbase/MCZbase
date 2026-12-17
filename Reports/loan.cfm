@@ -145,11 +145,11 @@ limitations under the License.
 			left join geog_auth_rec on locality.geog_auth_rec_id = geog_auth_rec.geog_auth_rec_id 
 		WHERE 
 			loan.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.transaction_id#">
-		<cfif variables.sort eq "cat_num"> 
+		<cfif variables.sort eq "cat_num">
 			ORDER BY cat_num
-		<cfelseif variables.sort eq "cat_num_pre_int"> 
+		<cfelseif variables.sort eq "cat_num_pre_int">
 			ORDER BY cat_num_prefix, cat_num_integer
-		<cfelseif variables.sort eq "scientific_name"> 
+		<cfelseif variables.sort eq "scientific_name">
 			ORDER BY scientific_name
 		</cfif>
 	</cfquery>
@@ -157,11 +157,11 @@ limitations under the License.
 	<cfquery name="getLoanItems" dbtype="query">
 		SELECT * 
 		FROM getLoanItemsMCZ
-		<cfif variables.sort eq "cat_num"> 
+		<cfif variables.sort eq "cat_num">
 			ORDER BY cat_num
-		<cfelseif variables.sort eq "cat_num_pre_int"> 
+		<cfelseif variables.sort eq "cat_num_pre_int">
 			ORDER BY cat_num_prefix, cat_num_integer
-		<cfelseif variables.sort eq "scientific_name"> 
+		<cfelseif variables.sort eq "scientific_name">
 			ORDER BY scientific_name
 		</cfif>
 	</cfquery>
@@ -1103,11 +1103,11 @@ limitations under the License.
 								left join geog_auth_rec on locality.geog_auth_rec_id = geog_auth_rec.geog_auth_rec_id 
 							WHERE 
 								loan.transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.transaction_id#">
-							<cfif variables.sort eq "cat_num"> 
+							<cfif variables.sort eq "cat_num">
 		  						ORDER BY cat_num
-							<cfelseif variables.sort eq "cat_num_pre_int"> 
+							<cfelseif variables.sort eq "cat_num_pre_int">
 		  						ORDER BY cat_num_prefix, cat_num_integer
-							<cfelseif variables.sort eq "scientific_name"> 
+							<cfelseif variables.sort eq "scientific_name">
 			  					ORDER BY scientific_name
 							</cfif>
 						</cfquery>
@@ -1115,11 +1115,11 @@ limitations under the License.
 						<cfquery name="getLoanItems" dbtype="query">
 							SELECT * 
 							FROM getLoanItemsMCZ
-							<cfif variables.sort eq "cat_num"> 
+							<cfif variables.sort eq "cat_num">
 		  						order by cat_num
-							<cfelseif variables.sort eq "cat_num_pre_int"> 
+							<cfelseif variables.sort eq "cat_num_pre_int">
 		  						order by cat_num_prefix, cat_num_integer
-							<cfelseif variables.sort eq "scientific_name"> 
+							<cfelseif variables.sort eq "scientific_name">
 			  					order by scientific_name
 							</cfif>
 						</cfquery>
