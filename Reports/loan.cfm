@@ -220,6 +220,11 @@ limitations under the License.
 <cfif getShipments.recordcount EQ 1 AND getLoan.loan_type NEQ "exhibition-subloan">
 	<cfset variables.includeShippingLabels = true>
 </cfif>
+<!--- Paperwork for an exhibition subloan alone is not the full set sent, which is printed from the master loan. --->
+<cfset variables.pageCountNote = "">
+<cfif getLoan.loan_type EQ "exhibition-subloan">
+	<cfset variables.pageCountNote = " (of exhibition subloan)">
+</cfif>
 <cfdocument format="pdf" saveAsName="MCZ_Loan_#getLoan.loan_number#.pdf" pageType="letter" marginTop="0.6" marginBottom="0.6" marginLeft="0.5" marginRight="0.5" fontEmbed="yes">
 	<cfoutput query="getLoan">
 
@@ -237,7 +242,7 @@ limitations under the License.
 				<cfelseif variables.includeShippingLabels>
 					PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount - 1#
 				<cfelse>
-					PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount#
+					PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount##variables.pageCountNote#
 				</cfif>
 			</div>
 		</cfdocumentitem>
