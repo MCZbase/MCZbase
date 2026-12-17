@@ -78,8 +78,10 @@ limitations under the License.
 <cfset variables.NARROW_RANGE_YEARS = 10>
 <!--- an agent whose dated collecting spans more than this many years is probably more than one person --->
 <cfset variables.LONG_SPAN_YEARS = 80>
-<!--- written into agent remarks by recordNotSameAgent in /agents/component/functions.cfc, followed by the other agent_id and ] --->
-<cfset variables.NOT_SAME_MARKER = "[not the same agent as agent_id ">
+<!--- written into agent remarks by recordNotSameAgent in /agents/component/functions.cfc, as
+	[not the same agent as person 'J. D. Smith' (Agent ID: 51120)] --->
+<cfset variables.NOT_SAME_MARKER = "[not the same agent as ">
+<cfset variables.AGENT_ID_MARKER = "(Agent ID: ">
 
 <cfset pageTitle = "Duplicate Agents">
 <cfinclude template="/shared/_header.cfm">
@@ -466,8 +468,10 @@ limitations under the License.
 							THEN 1 ELSE 0 END long_span1,
 						CASE WHEN activity2.collecting_last_year - activity2.collecting_first_year > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.LONG_SPAN_YEARS#">
 							THEN 1 ELSE 0 END long_span2,
-						CASE WHEN instr(agent1.agent_remarks, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.NOT_SAME_MARKER#"> || candidates.id2 || ']') > 0
-								OR instr(agent2.agent_remarks, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.NOT_SAME_MARKER#"> || candidates.id1 || ']') > 0
+						CASE WHEN (instr(agent1.agent_remarks, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.NOT_SAME_MARKER#">) > 0
+									AND instr(agent1.agent_remarks, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.AGENT_ID_MARKER#"> || candidates.id2 || ')]') > 0)
+								OR (instr(agent2.agent_remarks, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.NOT_SAME_MARKER#">) > 0
+									AND instr(agent2.agent_remarks, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.AGENT_ID_MARKER#"> || candidates.id1 || ')]') > 0)
 							THEN 1 ELSE 0 END recorded_different,
 						CASE WHEN activity1.first_year IS NOT NULL AND activity2.first_year IS NOT NULL
 							THEN greatest(activity1.first_year - nvl(activity2.last_year, activity2.first_year), activity2.first_year - nvl(activity1.last_year, activity1.first_year), 0)
@@ -1216,7 +1220,7 @@ limitations under the License.
 				<textarea id="notSameReason" class="data-entry-textarea w-100" rows="5" maxlength="1000" aria-describedby="notSameReasonHelp"></textarea>
 				<small id="notSameReasonHelp" class="d-block text-muted">
 					At least 20 characters, for example: collected a malacology specimen in Georgia in 1855; the other collected an ichthyology specimen in Wisconsin in 1925.
-					Your reasons, the date and your username are added to the internal remarks of both agents, each naming the other.
+					Your reasons, the date, and your name and login are added to the internal remarks of both agents, each naming the other.
 				</small>
 				<output id="notSameDialogFeedback" class="d-block small text-danger"></output>
 			</div>

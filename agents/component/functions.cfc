@@ -754,8 +754,9 @@ limitations under the License.
 	<cfargument name="other_agent_id" type="string" required="yes">
 	<cfargument name="reason" type="string" required="yes">
 
-	<!--- /info/dupAgent.cfm finds this marker, followed by the other agent_id and ], to stop listing the pair --->
-	<cfset var NOT_SAME_MARKER = "[not the same agent as agent_id ">
+	<!--- /info/dupAgent.cfm finds these two markers, the second with the other agent's id, to stop listing the pair --->
+	<cfset var NOT_SAME_MARKER = "[not the same agent as ">
+	<cfset var AGENT_ID_MARKER = "(Agent ID: ">
 	<cfset var MIN_REASON = 20>
 	<cfset var MAX_REASON = 1000>
 	<cfset var MAX_REMARKS_BYTES = 4000>
@@ -767,7 +768,8 @@ limitations under the License.
 	<cfset var newRemarks = structNew()>
 	<cfset var thisId = "">
 	<cfset var otherId = "">
-	<cfset var recorded = "#dateFormat(now(), 'yyyy-mm-dd')# by #session.username#">
+	<cfset var agentTypes = structNew()>
+	<cfset var recordedBy = session.username>
 	<cftransaction>
 		<cftry>
 			<cfif NOT isValid("integer", arguments.agent_id) OR NOT isValid("integer", arguments.other_agent_id) OR arguments.agent_id EQ arguments.other_agent_id>
@@ -781,6 +783,7 @@ limitations under the License.
 			<cfquery name="agentsToRecord" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="agentsToRecord_result">
 				SELECT
 					agent.agent_id,
+					agent.agent_type,
 					agent.agent_remarks,
 					agent_name.agent_name
 				FROM
@@ -796,7 +799,22 @@ limitations under the License.
 			<cfloop query="agentsToRecord">
 				<cfset agentNames[agentsToRecord.agent_id] = agentsToRecord.agent_name>
 				<cfset agentRemarks[agentsToRecord.agent_id] = agentsToRecord.agent_remarks>
+				<cfset agentTypes[agentsToRecord.agent_id] = agentsToRecord.agent_type>
 			</cfloop>
+			<!--- the user's own agent name, with their login, as the agent page shows who made a change --->
+			<cfif isDefined("session.myagentid") AND isValid("integer", session.myagentid)>
+				<cfquery name="recorder" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="recorder_result">
+					SELECT agent_name.agent_name
+					FROM
+						agent
+						JOIN agent_name ON agent.preferred_agent_name_id = agent_name.agent_name_id
+					WHERE
+						agent.agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#session.myagentid#">
+				</cfquery>
+				<cfif recorder.recordcount EQ 1>
+					<cfset recordedBy = "#recorder.agent_name# (#session.username#)">
+				</cfif>
+			</cfif>
 			<!--- remarks are HTML, edited in a rich text editor and shown unescaped on the agent page, so the text is encoded here --->
 			<cfloop list="#arguments.agent_id#,#arguments.other_agent_id#" index="thisId">
 				<cfif thisId EQ arguments.agent_id>
@@ -804,10 +822,11 @@ limitations under the License.
 				<cfelse>
 					<cfset otherId = arguments.agent_id>
 				</cfif>
-				<cfif len(problem) EQ 0 AND findNoCase("#NOT_SAME_MARKER##otherId#]", agentRemarks[thisId]) GT 0>
+				<cfif len(problem) EQ 0 AND findNoCase(NOT_SAME_MARKER, agentRemarks[thisId]) GT 0 AND findNoCase("#AGENT_ID_MARKER##otherId#)]", agentRemarks[thisId]) GT 0>
 					<cfset problem = "Agent #thisId# is already recorded as not the same agent as agent #otherId#.">
 				</cfif>
-				<cfset newRemarks[thisId] = "<p>#NOT_SAME_MARKER##otherId#] #encodeForHtml(agentNames[otherId])#: #encodeForHtml(reasonText)# (recorded #encodeForHtml(recorded)#)</p>">
+				<!--- in the form of the heading of the agent edit page, e.g. [not the same agent as person 'J. D. Smith' (Agent ID: 51120)] --->
+				<cfset newRemarks[thisId] = "<p>#NOT_SAME_MARKER##encodeForHtml(agentTypes[otherId])# '#encodeForHtml(agentNames[otherId])#' #AGENT_ID_MARKER##otherId#)] Reasoning: #encodeForHtml(reasonText)# (recorded #dateFormat(now(), 'yyyy-mm-dd')# by #encodeForHtml(recordedBy)#)</p>">
 			</cfloop>
 			<cfif len(problem) GT 0>
 				<cfset queryAddRow(theResult, 1)>
