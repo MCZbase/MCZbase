@@ -74,6 +74,8 @@ limitations under the License.
 <cfset variables.THIN_USES = 5>
 <cfset variables.NEAR_YEARS = 10>
 <cfset variables.FAR_YEARS = 50>
+<!--- a collecting event whose date range is this many years or less is weaker evidence than one known to a year, but still evidence --->
+<cfset variables.NARROW_RANGE_YEARS = 10>
 <!--- an agent whose dated collecting spans more than this many years is probably more than one person --->
 <cfset variables.LONG_SPAN_YEARS = 80>
 <!--- written into agent remarks by recordNotSameAgent in /agents/component/functions.cfc, followed by the other agent_id and ] --->
@@ -119,11 +121,18 @@ limitations under the License.
 					<p class="mb-1">
 						Active years are the years of the specimens an agent collected or prepared, counting only collecting events known to a year
 						(began and ended in the same year), and the years of the identifications they made.
+						Many collecting events are known only to a range of dates, often with a placeholder beginning, such as 1700, and an end that
+						may be the date the specimen was cataloged or entered. The end of a range is still a firm upper bound, as the specimen was
+						collected no later than that; the beginning of a broad range says nothing.
 						An agent whose dated collecting spans more than #variables.LONG_SPAN_YEARS# years is marked as probably more than one person.
 						Points for being the same agent:
 					</p>
 					<ul class="mb-1">
-						<li>Active years overlap: 3; or are within #variables.NEAR_YEARS# years of each other: 2. Not counted when either agent's dated collecting spans more than #variables.LONG_SPAN_YEARS# years.</li>
+						<li>
+							Active years overlap: 3; or are within #variables.NEAR_YEARS# years of each other: 2; or, failing these, overlap or are within
+							#variables.NEAR_YEARS# years when collecting events with date ranges of #variables.NARROW_RANGE_YEARS# years or less are included: 1.
+							Not counted when either agent's dated collecting spans more than #variables.LONG_SPAN_YEARS# years.
+						</li>
 						<li>Both collected or prepared for the same collection: 2.</li>
 						<li>One agent is unvetted, has no GUID, and has #variables.THIN_USES# or fewer specimens and identifications: 2.</li>
 						<li>The two share more than one name: 1 for each further name, up to 2.</li>
@@ -132,7 +141,8 @@ limitations under the License.
 					<p class="mb-1">
 						Likely duplicates score #variables.LIKELY_SCORE# or more, possible duplicates #variables.POSSIBLE_SCORE# to #variables.LIKELY_SCORE - 1#.
 						Evidence that the two are different agents: their recorded birth or death dates differ, they have different GUIDs of the same type,
-						both are collectors of the same specimen, their active years are more than #variables.FAR_YEARS# years apart,
+						both are collectors of the same specimen, one agent's earliest dated activity (known to a year, or the beginning of a range of
+						#variables.NARROW_RANGE_YEARS# years or less) is more than #variables.FAR_YEARS# years after the end of the other agent's latest date range or identification,
 						or they have been recorded in their remarks as not the same agent.
 					</p>
 				</details>
@@ -355,50 +365,68 @@ limitations under the License.
 					UNION
 					SELECT id2 FROM candidates
 				),
+				<!--- dated_first and dated_last include short date ranges; latest_year is the end of the agent's latest range or identification --->
 				activity AS (
 					SELECT /*+ MATERIALIZE */
-						agent_id,
-						MIN(first_year) first_year,
-						MAX(last_year) last_year,
-						MIN(collecting_first_year) collecting_first_year,
-						MAX(collecting_last_year) collecting_last_year,
-						SUM(ct) uses
+						activity_years.*,
+						least(nvl(first_year, range_first_year), nvl(range_first_year, first_year)) dated_first_year,
+						greatest(nvl(last_year, range_last_year), nvl(range_last_year, last_year)) dated_last_year
 					FROM (
-						<!--- only collecting events known to a year: an undated event may carry a placeholder range, such as 1700 to the date it was entered --->
 						SELECT
-							collector.agent_id,
-							MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
-								THEN to_number(substr(collecting_event.began_date,1,4)) END) first_year,
-							MAX(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
-								THEN to_number(substr(collecting_event.began_date,1,4)) END) last_year,
-							MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
-								THEN to_number(substr(collecting_event.began_date,1,4)) END) collecting_first_year,
-							MAX(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
-								THEN to_number(substr(collecting_event.began_date,1,4)) END) collecting_last_year,
-							COUNT(*) ct
-						FROM
-							collector
-							JOIN cataloged_item ON collector.collection_object_id = cataloged_item.collection_object_id
-							JOIN collecting_event ON cataloged_item.collecting_event_id = collecting_event.collecting_event_id
-						WHERE
-							collector.agent_id IN (SELECT agent_id FROM pair_agents)
-						GROUP BY collector.agent_id
-						UNION ALL
-						SELECT
-							identification_agent.agent_id,
-							MIN(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
-							MAX(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
-							NULL,
-							NULL,
-							COUNT(*)
-						FROM
-							identification_agent
-							JOIN identification ON identification_agent.identification_id = identification.identification_id
-						WHERE
-							identification_agent.agent_id IN (SELECT agent_id FROM pair_agents)
-						GROUP BY identification_agent.agent_id
-					)
-					GROUP BY agent_id
+							agent_id,
+							MIN(first_year) first_year,
+							MAX(last_year) last_year,
+							MIN(collecting_first_year) collecting_first_year,
+							MAX(collecting_last_year) collecting_last_year,
+							MIN(range_first_year) range_first_year,
+							MAX(range_last_year) range_last_year,
+							MAX(latest_year) latest_year,
+							SUM(ct) uses
+						FROM (
+							<!--- first and last years count only events known to a year, as a broad range may begin with a placeholder such as 1700; short ranges, and the end of any range as an upper bound, are kept separately --->
+							SELECT
+								collector.agent_id,
+								MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+									THEN to_number(substr(collecting_event.began_date,1,4)) END) first_year,
+								MAX(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+									THEN to_number(substr(collecting_event.began_date,1,4)) END) last_year,
+								MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+									THEN to_number(substr(collecting_event.began_date,1,4)) END) collecting_first_year,
+								MAX(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+									THEN to_number(substr(collecting_event.began_date,1,4)) END) collecting_last_year,
+								MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND regexp_like(collecting_event.ended_date, '^[0-9]{4}') AND to_number(substr(collecting_event.ended_date,1,4)) - to_number(substr(collecting_event.began_date,1,4)) BETWEEN 1 AND <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.NARROW_RANGE_YEARS#">
+									THEN to_number(substr(collecting_event.began_date,1,4)) END) range_first_year,
+								MAX(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND regexp_like(collecting_event.ended_date, '^[0-9]{4}') AND to_number(substr(collecting_event.ended_date,1,4)) - to_number(substr(collecting_event.began_date,1,4)) BETWEEN 1 AND <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.NARROW_RANGE_YEARS#">
+									THEN to_number(substr(collecting_event.ended_date,1,4)) END) range_last_year,
+								MAX(CASE WHEN regexp_like(collecting_event.ended_date, '^[0-9]{4}') THEN to_number(substr(collecting_event.ended_date,1,4)) END) latest_year,
+								COUNT(*) ct
+							FROM
+								collector
+								JOIN cataloged_item ON collector.collection_object_id = cataloged_item.collection_object_id
+								JOIN collecting_event ON cataloged_item.collecting_event_id = collecting_event.collecting_event_id
+							WHERE
+								collector.agent_id IN (SELECT agent_id FROM pair_agents)
+							GROUP BY collector.agent_id
+							UNION ALL
+							SELECT
+								identification_agent.agent_id,
+								MIN(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
+								MAX(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
+								NULL,
+								NULL,
+								NULL,
+								NULL,
+								MAX(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
+								COUNT(*)
+							FROM
+								identification_agent
+								JOIN identification ON identification_agent.identification_id = identification.identification_id
+							WHERE
+								identification_agent.agent_id IN (SELECT agent_id FROM pair_agents)
+							GROUP BY identification_agent.agent_id
+						)
+						GROUP BY agent_id
+					) activity_years
 				),
 				agent_collections AS (
 					SELECT /*+ MATERIALIZE */ DISTINCT collector.agent_id, cataloged_item.collection_id
@@ -444,6 +472,17 @@ limitations under the License.
 						CASE WHEN activity1.first_year IS NOT NULL AND activity2.first_year IS NOT NULL
 							THEN greatest(activity1.first_year - nvl(activity2.last_year, activity2.first_year), activity2.first_year - nvl(activity1.last_year, activity1.first_year), 0)
 						END year_gap,
+						activity1.dated_first_year dated_first_year1,
+						activity1.dated_last_year dated_last_year1,
+						activity1.latest_year latest_year1,
+						activity2.dated_first_year dated_first_year2,
+						activity2.dated_last_year dated_last_year2,
+						activity2.latest_year latest_year2,
+						CASE WHEN activity1.dated_first_year IS NOT NULL AND activity2.dated_first_year IS NOT NULL
+							THEN greatest(activity1.dated_first_year - activity2.dated_last_year, activity2.dated_first_year - activity1.dated_last_year, 0)
+						END range_gap,
+						activity1.dated_first_year - activity2.latest_year bound_gap1,
+						activity2.dated_first_year - activity1.latest_year bound_gap2,
 						CASE WHEN EXISTS (
 							SELECT 1
 							FROM agent_collections collections1
@@ -528,13 +567,15 @@ limitations under the License.
 						CASE WHEN long_span1 = 1 OR long_span2 = 1 THEN 0
 							WHEN year_gap = 0 THEN 3
 							WHEN year_gap <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.NEAR_YEARS#"> THEN 2
+							WHEN range_gap <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.NEAR_YEARS#"> THEN 1
 							ELSE 0 END
 						+ 2 * same_collection
 						+ CASE WHEN thin1 = 1 OR thin2 = 1 THEN 2 ELSE 0 END
 						+ least(shared_name_count - 1, 2)
 						- 3 * both_vetted score,
 						CASE WHEN date_conflict = 1 OR guid_conflict = 1 OR co_collected = 1 OR recorded_different = 1
-							OR year_gap > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.FAR_YEARS#">
+							OR bound_gap1 > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.FAR_YEARS#">
+							OR bound_gap2 > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.FAR_YEARS#">
 							THEN 1 ELSE 0 END distinct_evidence
 					FROM evidence
 				)
@@ -694,7 +735,11 @@ limitations under the License.
 						min(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
 							THEN to_number(substr(collecting_event.began_date,1,4)) END) first_year,
 						max(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
-							THEN to_number(substr(collecting_event.began_date,1,4)) END) last_year
+							THEN to_number(substr(collecting_event.began_date,1,4)) END) last_year,
+						sum(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND regexp_like(collecting_event.ended_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) <> substr(collecting_event.ended_date,1,4)
+							THEN 1 ELSE 0 END) ranged_ct,
+						max(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND regexp_like(collecting_event.ended_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) <> substr(collecting_event.ended_date,1,4)
+							THEN to_number(substr(collecting_event.ended_date,1,4)) END) ranged_latest_year
 					FROM
 						collector
 						JOIN cataloged_item ON collector.collection_object_id = cataloged_item.collection_object_id
@@ -708,7 +753,7 @@ limitations under the License.
 						collector.agent_id, collector.collector_role, collection.collection
 				</cfquery>
 				<cfloop query="collecting">
-					<cfset variables.yearRange = "no events dated to a year">
+					<cfset variables.yearRange = "">
 					<cfif len(collecting.first_year) GT 0>
 						<cfset variables.yearRange = collecting.first_year>
 						<cfif collecting.last_year NEQ collecting.first_year>
@@ -721,6 +766,17 @@ limitations under the License.
 						<cfif len(variables.span.last) EQ 0 OR collecting.last_year GT variables.span.last>
 							<cfset variables.span.last = collecting.last_year>
 						</cfif>
+					</cfif>
+					<cfif collecting.ranged_ct GT 0>
+						<cfset variables.rangedText = "#collecting.ranged_ct# with date ranges ending by #collecting.ranged_latest_year#">
+						<cfif len(variables.yearRange) GT 0>
+							<cfset variables.yearRange = "#variables.yearRange#, and #variables.rangedText#">
+						<cfelse>
+							<cfset variables.yearRange = variables.rangedText>
+						</cfif>
+					</cfif>
+					<cfif len(variables.yearRange) EQ 0>
+						<cfset variables.yearRange = "no dates">
 					</cfif>
 					<cfset arrayAppend(variables.agentCollecting[collecting.agent_id], {
 						role = collecting.collector_role,
@@ -929,20 +985,41 @@ limitations under the License.
 						<cfif pairs.long_span2[variables.row] EQ 1>
 							<cfset variables.longSpanIds = listAppend(variables.longSpanIds, variables.id2)>
 						</cfif>
-						<cfif len(variables.longSpanIds) GT 0 AND len(variables.yearGap) GT 0 AND variables.yearGap LTE variables.NEAR_YEARS>
+						<cfset variables.rangeGap = pairs.range_gap[variables.row]>
+						<cfif len(variables.longSpanIds) GT 0 AND len(variables.rangeGap) GT 0 AND variables.rangeGap LTE variables.NEAR_YEARS>
 							<cfset arrayAppend(variables.reasonsAgainst, "active years overlap, not counted as agent #listChangeDelims(variables.longSpanIds, ' and ')# is probably more than one person")>
-						<cfelseif len(variables.yearGap) GT 0>
+						<cfelseif len(variables.yearGap) GT 0 AND variables.yearGap LTE variables.NEAR_YEARS>
 							<cfset variables.years = "#pairs.first_year1[variables.row]##chr(8211)##pairs.last_year1[variables.row]# and #pairs.first_year2[variables.row]##chr(8211)##pairs.last_year2[variables.row]#">
 							<cfif variables.yearGap EQ 0>
 								<cfset arrayAppend(variables.reasonsFor, "active years overlap (#variables.years#)")>
 							<cfelseif variables.yearGap LTE variables.NEAR_YEARS>
 								<cfset arrayAppend(variables.reasonsFor, "active years #variables.yearGap# apart (#variables.years#)")>
-							<cfelseif variables.yearGap GT variables.FAR_YEARS>
-								<cfset arrayAppend(variables.reasonsAgainst, "active years #variables.yearGap# apart (#variables.years#)")>
-							<cfelse>
-								<cfset arrayAppend(variables.reasonsAgainst, "active years #variables.yearGap# apart, no points (#variables.years#)")>
 							</cfif>
+						<cfelseif len(variables.rangeGap) GT 0 AND variables.rangeGap LTE variables.NEAR_YEARS>
+							<cfset variables.years = "#pairs.dated_first_year1[variables.row]##chr(8211)##pairs.dated_last_year1[variables.row]# and #pairs.dated_first_year2[variables.row]##chr(8211)##pairs.dated_last_year2[variables.row]#">
+							<cfset arrayAppend(variables.reasonsFor, "active years overlap or are near when date ranges of #variables.NARROW_RANGE_YEARS# years or less are included (#variables.years#)")>
+						<cfelseif len(variables.rangeGap) GT 0>
+							<cfset variables.years = "#pairs.dated_first_year1[variables.row]##chr(8211)##pairs.dated_last_year1[variables.row]# and #pairs.dated_first_year2[variables.row]##chr(8211)##pairs.dated_last_year2[variables.row]#">
+							<cfset arrayAppend(variables.reasonsAgainst, "dated active years #variables.rangeGap# apart, no points (#variables.years#)")>
 						</cfif>
+						<!--- the end of the latest date range is a firm upper bound, so a gap beyond it is evidence of different agents --->
+						<cfloop list="1,2" index="variables.side">
+							<cfif variables.side EQ 1>
+								<cfset variables.laterId = variables.id1>
+								<cfset variables.earlierId = variables.id2>
+								<cfset variables.otherSide = 2>
+							<cfelse>
+								<cfset variables.laterId = variables.id2>
+								<cfset variables.earlierId = variables.id1>
+								<cfset variables.otherSide = 1>
+							</cfif>
+							<cfset variables.boundGap = pairs["bound_gap" & variables.side][variables.row]>
+							<cfif len(variables.boundGap) GT 0 AND variables.boundGap GT variables.FAR_YEARS>
+								<cfset variables.laterFirst = pairs["dated_first_year" & variables.side][variables.row]>
+								<cfset variables.earlierLatest = pairs["latest_year" & variables.otherSide][variables.row]>
+								<cfset arrayAppend(variables.reasonsAgainst, "agent #variables.laterId#'s earliest dated activity (#variables.laterFirst#) is #variables.boundGap# years after agent #variables.earlierId#'s latest possible date (#variables.earlierLatest#)")>
+							</cfif>
+						</cfloop>
 						<cfif pairs.same_collection[variables.row] EQ 1>
 							<cfset arrayAppend(variables.reasonsFor, "collected or prepared for the same collection")>
 						</cfif>
