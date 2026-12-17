@@ -29,6 +29,8 @@ limitations under the License.
 
 	<!--- Content negotiation, pick highest priority content type that we can deliver from the http accept header list --->
 	<!--- default to human readable web page --->
+	<!--- the path terminator removed below, kept for handlers such as /namedGroup/ that serve their own formats --->
+	<cfset variables.pathFormat = "">
 	<cfif NOT isDefined("deliver")>
 		<cftry>
 			<cfset accept = GetHttpRequestData().Headers['accept'] >
@@ -48,15 +50,19 @@ limitations under the License.
 		<!--- allow path terminator /{json|json-ld|turtle|rdf} to override accept header. --->
 		<cfif refind('/json$',rdurl) GT 0>
 			<cfset rdurl = rereplace(rdurl,"/json$","")>
+			<cfset variables.pathFormat = "json">
 	  		<cfset deliver = "application/ld+json">
 		<cfelseif refind('/json-ld$',rdurl) GT 0>
 			<cfset rdurl = rereplace(rdurl,"/json-ld$","")>
+			<cfset variables.pathFormat = "json-ld">
 	  		<cfset deliver = "application/ld+json">
 		<cfelseif refind('/turtle$',rdurl) GT 0>
 			<cfset rdurl = rereplace(rdurl,"/turtle$","")>
+			<cfset variables.pathFormat = "turtle">
 	  		<cfset deliver = "text/turtle">
 		<cfelseif refind('/rdf$',rdurl) GT 0>
 			<cfset rdurl = rereplace(rdurl,"/rdf$","")>
+			<cfset variables.pathFormat = "rdf">
 	  		<cfset deliver = "application/xhtml+xml">
 		</cfif>
 	<cfelse>
@@ -258,6 +264,9 @@ limitations under the License.
 			<cfset requestedformat = "">
 			<cfif listLen(rdurl,"/") GTE gPos+2>
 				<cfset requestedformat = listgetat(rdurl,gPos+2,"/")>
+			<cfelse>
+				<!--- /json, /json-ld, /turtle and /rdf were removed from rdurl above --->
+				<cfset requestedformat = variables.pathFormat>
 			</cfif>
 			<cfif lookupByLinkName.recordcount EQ 0 AND isNumeric(trim(rawLinkName))>
 				<cfquery name="lookupById" datasource="cf_dbuser" timeout="#Application.short_timeout#">

@@ -20,7 +20,7 @@ limitations under the License.
 <cfinclude template="/shared/component/contentNegotiation.cfc" runOnce="true">
 
 <!--- resolveNamedGroupExportFormat determine supported named-group export format.
- @param format explicit requested format (jsonld|ttl|rdfxml).
+ @param format explicit requested format (jsonld|ttl|rdfxml, or json|json-ld|ldjson, turtle, rdf|rdf-xml).
  @param acceptHeader optional HTTP Accept header fallback when format is blank.
  @return normalized format token (jsonld|ttl|rdfxml) or blank.
 --->
@@ -30,7 +30,7 @@ limitations under the License.
 
 	<cfset local.formatToken = lcase(trim(arguments.format))>
 
-	<cfif local.formatToken EQ "jsonld" OR local.formatToken EQ "json-ld" OR local.formatToken EQ "ldjson">
+	<cfif local.formatToken EQ "jsonld" OR local.formatToken EQ "json-ld" OR local.formatToken EQ "ldjson" OR local.formatToken EQ "json">
 		<cfreturn "jsonld">
 	<cfelseif local.formatToken EQ "ttl" OR local.formatToken EQ "turtle">
 		<cfreturn "ttl">
