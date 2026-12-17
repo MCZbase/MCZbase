@@ -187,8 +187,14 @@ limitations under the License.
 
 <!--- (3) Display the page header ---> 
 <!--- Successfully found a specimen, set the pageTitle plus page metadata and call the header to reflect this ---> 
-<!--- the header writes these into the page as they are --->
-<cfset addedMetaDescription=encodeForHtml("Specimen Record for: #variables.guid# in the #header.collection# collection; #header.scientific_name#; #header.higher_geog#; #header.spec_locality#; #header.typestatusplain#")>
+<!--- the header writes these into the page as they are; empty fields are left out of the description --->
+<cfset variables.descriptionParts = ["Specimen Record for: #variables.guid# in the #header.collection# collection"]>
+<cfloop list="scientific_name,higher_geog,spec_locality,typestatusplain" index="variables.descriptionField">
+	<cfif len(trim(header[variables.descriptionField][1])) GT 0>
+		<cfset arrayAppend(variables.descriptionParts, trim(header[variables.descriptionField][1]))>
+	</cfif>
+</cfloop>
+<cfset addedMetaDescription=encodeForHtml(arrayToList(variables.descriptionParts, "; "))>
 <cfset addedKeywords=encodeForHtml(",#header.full_taxon_name#,#header.higher_geog#,#header.typestatuswords#")>
 <cfset pageTitle = "MCZbase #encodeForHtml(variables.guid)# specimen record">
 <cfset pageHasContainers = "true"><!--- for containers/js/containers.js's openContainerPickerDialog/loadPlacementWarningBadge, used by the Edit Parts dialog's Container field --->
