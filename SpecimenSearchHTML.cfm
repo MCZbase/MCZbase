@@ -1,4 +1,10 @@
 <cfinclude template="/includes/_header.cfm">
+<!--- Fields the search form can be prefilled with from url parameters. --->
+<cfset variables.PREFILL_PARAMETERS = "action,collection_id,transaction_id">
+<cfloop list="#variables.PREFILL_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
 <cfset title="Specimen Search">
 <cfset helpBaseUrl="">
 <cfoutput>
@@ -34,15 +40,15 @@ using the <a href="/SpecimenSearch.cfm">standard search form</a>.
 		</td>
 	</tr>
 </table>
-<input type="hidden" name="Action" value="#Action#">
+<input type="hidden" name="Action" value="#encodeForHtml(variables.action)#">
 <div class="secDiv">
 	<cfquery name="ctInst" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT institution_acronym, collection, collection_id FROM collection order by collection
 	</cfquery>
-	<cfif isdefined("collection_id") and len(#collection_id#) gt 0>
-		<cfset thisCollId = #collection_id#>
+	<cfif len(variables.collection_id) GT 0>
+		<cfset variables.thisCollId = variables.collection_id>
 	<cfelse>
-		<cfset thisCollId = "">
+		<cfset variables.thisCollId = "">
 	</cfif>
 	<table class="ssrch">
 		<tr>
@@ -58,7 +64,7 @@ using the <a href="/SpecimenSearch.cfm">standard search form</a>.
 				<select name="collection_id" id="collection_id" size="1">
 						<option value="">All</option>
 					<cfloop query="ctInst">
-						<option <cfif #thisCollId# is #ctInst.collection_id#>
+						<option <cfif variables.thisCollId is ctInst.collection_id>
 					 		selected </cfif>
 							value="#ctInst.collection_id#">
 							#ctInst.collection#</option>
@@ -253,8 +259,8 @@ using the <a href="/SpecimenSearch.cfm">standard search form</a>.
 		</td>
 	</tr>
 </table> 
-<cfif isdefined("transaction_id") and len(#transaction_id#) gt 0>
-	<input type="hidden" name="transaction_id" value="#transaction_id#">
+<cfif len(variables.transaction_id) GT 0>
+	<input type="hidden" name="transaction_id" value="#encodeForHtml(variables.transaction_id)#">
 </cfif>
 <input type="hidden" name="newQuery" value="1"><!--- pass this to the next form so we clear the cache and run the proper queries--->
 </form>
