@@ -191,13 +191,23 @@ What still requires file edits:
 <cfquery name="ctcollcde" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 	select distinct collection_cde from ctcollection_cde
 </cfquery>
-<cfset tbl="">
 <cfset variables.hasGlobalAdmin = isdefined("session.roles") AND listfindnocase(session.roles,"global_admin")>
-<!--- obtain tbl variable from form post or get parameter with url scope taking precedence, and force to uppercase --->
-<cfif isdefined("url.tbl")>
-	<cfset tbl = ucase(url.tbl)>
-<cfelseif isdefined("form.tbl")>
-	<cfset tbl = ucase(form.tbl)>
+<!--- listTables and edit are reached by GET; the edit forms post newValue, saveEdit and deleteValue. --->
+<cfparam name="url.tbl" default="">
+<cfparam name="form.tbl" default="">
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<!--- tbl from the url, or the form post, forced to uppercase --->
+<cfset variables.tbl = ucase(url.tbl)>
+<cfif len(variables.tbl) EQ 0>
+	<cfset variables.tbl = ucase(form.tbl)>
+</cfif>
+<cfset variables.action = "listTables">
+<cfif len(url.action) GT 0>
+	<cfset variables.action = url.action>
+</cfif>
+<cfif len(form.action) GT 0>
+	<cfset variables.action = form.action>
 </cfif>
 <!--- tbl names a table, and fld, pkExtraCols and extraCols name columns, in statements this page
 	assembles; an identifier cannot be bound, so each is checked against the data dictionary here
@@ -205,7 +215,7 @@ What still requires file edits:
 	them.  The column lists in particular are derived from the dictionary when the edit form is
 	built and then written into hidden fields, so they arrive back as caller input.  Same approach
 	as setSrchVal in component/functions.cfc: compare against a known list, throw otherwise. --->
-<cfif len(tbl) GT 0>
+<cfif len(variables.tbl) GT 0>
 	<cfquery name="isCodeTable" datasource="uam_god">
 		SELECT table_name
 		FROM (
@@ -215,7 +225,7 @@ What still requires file edits:
 			UNION
 			SELECT 'CTGEOLOGY_ATTRIBUTE_HIERARCHY' table_name FROM dual
 		)
-		WHERE table_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#tbl#">
+		WHERE table_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.tbl#">
 	</cfquery>
 	<cfif isCodeTable.recordCount EQ 0>
 		<cfthrow type="InvalidParameter" message="Not a controlled vocabulary table.">
@@ -223,7 +233,7 @@ What still requires file edits:
 	<cfquery name="getLegalColumns" datasource="uam_god">
 		SELECT column_name
 		FROM sys.user_tab_columns
-		WHERE table_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#tbl#">
+		WHERE table_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.tbl#">
 	</cfquery>
 	<cfparam name="form.fld" default="">
 	<cfparam name="form.pkExtraCols" default="">
@@ -237,8 +247,7 @@ What still requires file edits:
 	<!--- The save, delete and new statements read fld from here, never from url, which is not checked. --->
 	<cfset variables.fld = form.fld>
 </cfif>
-<cfif not isdefined("action")><cfset action="listTables"></cfif>
-<cfif action is "entryPoint"><cfset action="listTables"></cfif>
+<cfif variables.action EQ "entryPoint"><cfset variables.action="listTables"></cfif>
 <!--- TODO: Not all actions involve output, move them to a backing method put this block only in actions that have output --->
 <cfoutput>
 	<main id="content" aria-labelledby="pageHeading">
@@ -246,7 +255,7 @@ What still requires file edits:
 			<div class="row">
 				<div class="col-12">
 
-					<cfswitch expression="#action#">
+					<cfswitch expression="#variables.action#">
 						<cfcase value="listTables">
 							<cfquery name="getCTName" datasource="uam_god">
 								SELECT
@@ -442,24 +451,24 @@ What still requires file edits:
 						</cfcase>
 					</cfswitch>
 
-<cfif action is "edit">
-	<cfset variables.editTitle = trim(replaceNoCase(REReplace(tbl, "(?i)^CT", ""), "_", " ", "ALL"))>
+<cfif variables.action is "edit">
+	<cfset variables.editTitle = trim(replaceNoCase(REReplace(variables.tbl, "(?i)^CT", ""), "_", " ", "ALL"))>
 	<div class="d-flex justify-content-between align-items-center mt-3 mb-2">
 		<h2 class="h4 mb-0">Edit: #variables.editTitle#</h2>
 		<a href="/vocabularies/manageControlledVocabulary.cfm" class="btn btn-xs btn-outline-primary">Go to controlled vocabulary list</a>
 	</div>
-	<cfif tbl is "CTGEOLOGY_ATTRIBUTE_HIERARCHY"><!---------------------------------------------------->
+	<cfif variables.tbl is "CTGEOLOGY_ATTRIBUTE_HIERARCHY"><!---------------------------------------------------->
 		<cflocation url="/vocabularies/GeologicalHierarchies.cfm" addtoken="false">
-	<cfelseif tbl is "CTJOURNAL_NAME"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "CTJOURNAL_NAME"><!---------------------------------------------------->
 		<cflocation url="/publications/Journals.cfm" addtoken="false">
-	<cfelseif tbl is "ctspecimen_part_name"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctspecimen_part_name"><!---------------------------------------------------->
 		<cflocation url="/vocabularies/ctspecimen_part_name.cfm" addtoken="false">
-	<cfelseif tbl is "ctspec_part_att_att"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctspec_part_att_att"><!---------------------------------------------------->
 		<cflocation url="/vocabularies/ctspec_part_att_att.cfm" addtoken="false">
-	<cfelseif tbl is "ctmedia_license"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctmedia_license"><!---------------------------------------------------->
 		<cflocation url="/vocabularies/ctmedia_license.cfm" addtoken="false">
 	<!--- RETAINED SPECIAL CASE: Composite PK; two FK selects (value_code_table, units_code_table) from all CT* tables; NULL in composite WHERE clauses. --->
-	<cfelseif tbl is "ctattribute_code_tables"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctattribute_code_tables"><!---------------------------------------------------->
 		<cfquery name="ctAttribute_type" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select distinct(attribute_type) from ctAttribute_type
 		</cfquery>
@@ -474,7 +483,7 @@ What still requires file edits:
 		<div class="row border rounded my-2 mx-1 p-2 bg-light">
 			<form method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 				<input type="hidden" name="action" value="newValue">
-				<input type="hidden" name="tbl" value="#tbl#">
+				<input type="hidden" name="tbl" value="#variables.tbl#">
 				<div class="form-row mb-1">
 					<div class="col">				
 						<label class="form-label" for="add_attribute_type">Attribute</label>
@@ -488,7 +497,7 @@ What still requires file edits:
 					</div>
 					<div class="col">
 						<label class="form-label" for="add_value_code_table">Value Controlled Vocabulary</label>
-						<cfset thisValueTable = #thisRec.value_code_table#>
+						<cfset variables.thisValueTable = #thisRec.value_code_table#>
 						<select id="add_value_code_table" class="data-entry-select" name="value_code_table" size="1">
 							<option value="">none</option>
 							<cfloop query="allCTs">
@@ -499,7 +508,7 @@ What still requires file edits:
 					</div>
 					<div class="col">
 						<label class="form-label" for="add_units_code_table">Units Controlled Vocabulary</label>
-						<cfset thisUnitsTable = #thisRec.units_code_table#>
+						<cfset variables.thisUnitsTable = #thisRec.units_code_table#>
 						<select id="add_units_code_table" class="data-entry-select" name="units_code_table" size="1">
 							<option value="">none</option>
 							<cfloop query="allCTs">
@@ -525,41 +534,41 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Units Controlled Vocabulary</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i=1>
+			<cfset variables.i=1>
 			<cfloop query="thisRec">
-				<form class="d-table-row" name="att#i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+				<form class="d-table-row" name="att#variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 					<input type="hidden" name="action" value="">
-					<input type="hidden" name="tbl" value="#tbl#">
+					<input type="hidden" name="tbl" value="#variables.tbl#">
 					<input type="hidden" name="oldAttribute_type" value="#Attribute_type#">
 					<input type="hidden" name="oldvalue_code_table" value="#value_code_table#">
 					<input type="hidden" name="oldunits_code_table" value="#units_code_table#">
 					<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-						<cfset thisAttType = #thisRec.attribute_type#>
+						<cfset variables.thisAttType = #thisRec.attribute_type#>
 							<select class="data-entry-select w-100" name="attribute_type" size="1">
 								<option value=""></option>
 								<cfloop query="ctAttribute_type">
 								<option 
-											<cfif #thisAttType# is "#ctAttribute_type.attribute_type#"> selected </cfif>value="#ctAttribute_type.attribute_type#">#ctAttribute_type.attribute_type#</option>
+											<cfif #variables.thisAttType# is "#ctAttribute_type.attribute_type#"> selected </cfif>value="#ctAttribute_type.attribute_type#">#ctAttribute_type.attribute_type#</option>
 								</cfloop>
 							</select>
 					</div>
 					<div class="d-table-cell py-1 pr-3 align-middle">
-						<cfset thisValueTable = #thisRec.value_code_table#>
+						<cfset variables.thisValueTable = #thisRec.value_code_table#>
 						<select class="data-entry-select" name="value_code_table" size="1">
 							<option value="">none</option>
 							<cfloop query="allCTs">
 							<option 
-							<cfif #thisValueTable# is "#allCTs.tablename#"> selected </cfif>value="#allCTs.tablename#">#allCTs.tablename#</option>
+							<cfif #variables.thisValueTable# is "#allCTs.tablename#"> selected </cfif>value="#allCTs.tablename#">#allCTs.tablename#</option>
 							</cfloop>
 						</select>
 					</div>
 					<div class="d-table-cell py-1 pr-3 align-middle">
-						<cfset thisUnitsTable = #thisRec.units_code_table#>
+						<cfset variables.thisUnitsTable = #thisRec.units_code_table#>
 						<select class="data-entry-select" name="units_code_table" size="1">
 							<option value="">none</option>
 							<cfloop query="allCTs">
 							<option 
-							<cfif #thisUnitsTable# is "#allCTs.tablename#"> selected </cfif>value="#allCTs.tablename#">#allCTs.tablename#</option>
+							<cfif #variables.thisUnitsTable# is "#allCTs.tablename#"> selected </cfif>value="#allCTs.tablename#">#allCTs.tablename#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -567,19 +576,19 @@ What still requires file edits:
 						<input type="button" 
 							value="Save" 
 							class="btn btn-xs btn-primary"
-						 	onclick="att#i#.action.value='saveEdit';submit();">	
+							onclick="att#variables.i#.action.value='saveEdit';submit();">
 						<input type="button" 
 							value="Delete" 
 							class="btn btn-xs btn-danger"
-							onclick="att#i#.action.value='deleteValue';submit();">	
+							onclick="att#variables.i#.action.value='deleteValue';submit();">
 					</div>
 				</form>
-			<cfset i=#i#+1>
+			<cfset variables.i=#variables.i#+1>
 		</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: Dual-key layout (country + code); contextual help text about ISO codes and historical name exclusions. --->
-	<cfelseif tbl is "ctcountry_code"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctcountry_code"><!---------------------------------------------------->
 		<p>ISO 2 letter country codes for country names.  A country name can appear more than once to represent alternative forms of the name for the country, all mapping to the same country code, but each country name string must be unique.   Do not include strings which map onto historical country names which may map onto more than one current country, even if on ISO list (e.g. 'Congo').</p>
 		<!---   Country/Country Code code table includes fields for country and country code, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -588,7 +597,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Country Code</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -615,11 +624,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Country</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#country#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -632,20 +641,20 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 
 	<!--- RETAINED SPECIAL CASE: Eight specialized fields (pattern_regex, resolver_regex, resolver_replacement, search_uri, etc.) with per-field contextual help text. --->
-	<cfelseif tbl is "ctguid_type"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctguid_type"><!---------------------------------------------------->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select guid_type, description, applies_to, placeholder, pattern_regex, resolver_regex, resolver_replacement, search_uri
 			from ctguid_type
@@ -654,7 +663,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add GUID Type</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -714,11 +723,11 @@ What still requires file edits:
 		</form>
 		<h3 class="h5 mt-3 mb-2">Edit GUID Types</h3>
 		<div class="row border rounded my-2 mx-1 p-2">
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#guid_type#">
 					<div class="row border rounded my-2 mx-1 p-2">
@@ -783,23 +792,23 @@ What still requires file edits:
 								<input type="button" 
 									value="Save" 
 									class="btn btn-xs btn-primary"
-									onclick="#tbl##i#.action.value='saveEdit';submit();">
+									onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							</div>
 							<div class="col">
 								<input type="button" 
 									value="Delete" 
 									class="btn btn-xs btn-danger"
-									onclick="#tbl##i#.action.value='deleteValue';submit();">
+									onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 							</div>
 						</div>
 					</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 		</div>
 
 	<!--- RETAINED SPECIAL CASE: Hard-coded scope select domain (Loan/Gift); not stored in schema. --->
-	<cfelseif tbl is "ctloan_type"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctloan_type"><!---------------------------------------------------->
 		<!---   Loan type code table includes fields for scope (loan or gift) and sort order, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select loan_type, scope, ordinal from ctloan_type order by scope desc, ordinal, loan_type
@@ -807,7 +816,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Loan Type</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -842,11 +851,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Sort Order</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#loan_type#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -854,15 +863,15 @@ What still requires file edits:
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif scope EQ "Loan"> 
-								<cfset scopeloanselected = "selected='selected'">
-								<cfset scopegiftselected = "">
+								<cfset variables.scopeloanselected = "selected='selected'">
+								<cfset variables.scopegiftselected = "">
 							<cfelse>
-								<cfset scopeloanselected = "">
-								<cfset scopegiftselected = "selected='selected'">
+								<cfset variables.scopeloanselected = "">
+								<cfset variables.scopegiftselected = "selected='selected'">
 							</cfif>
 							<select class="data-entry-select" name="scope">
-								<option value="Loan" #scopeloanselected# >Loan</option>
-								<option value="Gift" #scopegiftselected# >Gift</option>
+								<option value="Loan" #variables.scopeloanselected# >Loan</option>
+								<option value="Gift" #variables.scopegiftselected# >Gift</option>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
@@ -872,19 +881,19 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: FK select for permit_type from ctpermit_type; boolean select for accn_show_on_shipment. --->
-	<cfelseif tbl is "ctspecific_permit_type">
+	<cfelseif variables.tbl is "ctspecific_permit_type">
 		<!---------------------------------------------------->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select * from ctspecific_permit_type order by specific_type
@@ -927,7 +936,7 @@ What still requires file edits:
 				</div>
 			</div>
 		</form>
-		<cfset i = 1>
+		<cfset variables.i = 1>
 		<h3 class="h5 mt-3 mb-2">Edit Specific Permit Types</h3>
 		<div class="row border rounded my-2 mx-1 p-2">
 			<div class="d-table w-100">
@@ -938,7 +947,7 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctspecific_permit_type">
 						<input type="hidden" name="origData" value="#q.specific_type#">
@@ -964,19 +973,19 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: FK select for nomenclatural_code from ctnomenclatural_code; ordinal integer field. --->
-	<cfelseif tbl is "CTAUTHORSHIP_ROLE"><!-------------------------------------------------------->
+	<cfelseif variables.tbl is "CTAUTHORSHIP_ROLE"><!-------------------------------------------------------->
 		<!--- Authorship Role code table includes fields for nomenclatural code and sort order, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT authorship_role, ordinal, nomenclatural_code, description	
@@ -990,7 +999,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Authorship Role</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -1029,11 +1038,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Description</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#authorship_role#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -1043,11 +1052,11 @@ What still requires file edits:
 							<input class="data-entry-input" type="text" name="ordinal" value="#ordinal#" pattern="\d*" title="Integer value only">
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
-							<cfset thisNomenclaturalCode = #q.nomenclatural_code#>
+							<cfset variables.thisNomenclaturalCode = #q.nomenclatural_code#>
 							<select class="data-entry-select" name="nomenclatural_code" >
 								<cfloop query="getNomenclaturalCodes">
-									<cfif thisNomenclaturalCode is "#getNomenclaturalCodes.nomenclatural_code#" ><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-									<option value="#nomenclatural_code#" #selected#>#nomenclatural_code#</option>
+									<cfif variables.thisNomenclaturalCode is "#getNomenclaturalCodes.nomenclatural_code#" ><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+									<option value="#nomenclatural_code#" #variables.selected#>#nomenclatural_code#</option>
 								</cfloop>
 							</select>
 						</div>
@@ -1058,19 +1067,19 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: Hard-coded category select (Primary/Secondary/Voucher/Voucher Not); values not in schema. --->
-	<cfelseif tbl is "ctcitation_type_status"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctcitation_type_status"><!---------------------------------------------------->
 		<!---  Type status code table includes fields for category and sort order, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT type_status, description, category, ordinal 
@@ -1081,7 +1090,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Citation Type Status</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -1126,11 +1135,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Description</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#type_status#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -1138,32 +1147,32 @@ What still requires file edits:
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif category EQ "Primary"> 
-								<cfset scopepriselected = "selected='selected'">
-								<cfset scopesecselected = "">
-								<cfset scopevouselected = "">
-								<cfset scopenvouselected = "">
+								<cfset variables.scopepriselected = "selected='selected'">
+								<cfset variables.scopesecselected = "">
+								<cfset variables.scopevouselected = "">
+								<cfset variables.scopenvouselected = "">
 							<cfelseif category EQ "Secondary"> 
-								<cfset scopepriselected = "">
-								<cfset scopesecselected = "selected='selected'">
-								<cfset scopevouselected = "">
-								<cfset scopenvouselected = "">
+								<cfset variables.scopepriselected = "">
+								<cfset variables.scopesecselected = "selected='selected'">
+								<cfset variables.scopevouselected = "">
+								<cfset variables.scopenvouselected = "">
 							<cfelseif category EQ "Voucher Not"> 
-								<cfset scopepriselected = "">
-								<cfset scopesecselected = "">
-								<cfset scopevouselected = "">
-								<cfset scopenvouselected = "selected='selected'">
+								<cfset variables.scopepriselected = "">
+								<cfset variables.scopesecselected = "">
+								<cfset variables.scopevouselected = "">
+								<cfset variables.scopenvouselected = "selected='selected'">
 							<cfelse>
 								<!-- Caution: failover case will select Voucher as the value --->
-								<cfset scopepriselected = "">
-								<cfset scopesecselected = "">
-								<cfset scopevouselected = "selected='selected'">
-								<cfset scopenvouselected = "">
+								<cfset variables.scopepriselected = "">
+								<cfset variables.scopesecselected = "">
+								<cfset variables.scopevouselected = "selected='selected'">
+								<cfset variables.scopenvouselected = "">
 							</cfif>
 							<select class="data-entry-select" name="category">
-								<option value="Primary" #scopepriselected# >Primary</option>
-								<option value="Secondary" #scopesecselected# >Secondary</option>
-								<option value="Voucher" #scopevouselected# >Voucher (non-type)</option>
-								<option value="Voucher Not" #scopenvouselected#>Not Voucher (non-type)</option>
+								<option value="Primary" #variables.scopepriselected# >Primary</option>
+								<option value="Secondary" #variables.scopesecselected# >Secondary</option>
+								<option value="Voucher" #variables.scopevouselected# >Voucher (non-type)</option>
+								<option value="Voucher Not" #variables.scopenvouselected#>Not Voucher (non-type)</option>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
@@ -1177,19 +1186,19 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: Hard-coded type select (lithologic/lithostratigraphic/chronostratigraphic); values not in schema. --->
-	<cfelseif tbl is "ctgeology_attributes"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctgeology_attributes"><!---------------------------------------------------->
 		<!---  geology attributes code table includes fields for typing and sort order, thus needs custom form  --->
 		<!--- note, ctgeology_attribute (singluar), is view with sort by ordinal on table ctgeology_attributes (plural) --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -1202,7 +1211,7 @@ What still requires file edits:
 					<h3 class="h5 mt-3 mb-2 text-success">Add Geology Attribute</h3>
 					<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="newValue">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<div class="row border rounded my-2 mx-1 p-2 bg-light">
 							<div class="form-row mb-1">
 								<div class="col">
@@ -1244,11 +1253,11 @@ What still requires file edits:
 							<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Description</div>
 							<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 						</div>
-						<cfset i = 1>
+						<cfset variables.i = 1>
 						<cfloop query="q">
-								<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+								<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 									<input type="hidden" name="action" value="">
-									<input type="hidden" name="tbl" value="#tbl#">
+									<input type="hidden" name="tbl" value="#variables.tbl#">
 									<!---  Need to pass current value as it is the PK for the code table --->
 									<input type="hidden" name="origData" value="#geology_attribute#">
 									<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -1256,22 +1265,22 @@ What still requires file edits:
 									</div>
 									<div class="d-table-cell py-1 pr-3 align-middle">
 										<cfif type EQ "lithologic"> 
-											<cfset scopelithselected = "selected='selected'">
-											<cfset scopestratselected = "">
-											<cfset scopechronselected = "">
+											<cfset variables.scopelithselected = "selected='selected'">
+											<cfset variables.scopestratselected = "">
+											<cfset variables.scopechronselected = "">
 										<cfelseif type EQ "lithostratigraphic"> 
-											<cfset scopelithselected = "">
-											<cfset scopestratselected = "selected='selected'">
-											<cfset scopechronselected = "">
+											<cfset variables.scopelithselected = "">
+											<cfset variables.scopestratselected = "selected='selected'">
+											<cfset variables.scopechronselected = "">
 										<cfelse> 
-											<cfset scopelithselected = "">
-											<cfset scopestratselected = "">
-											<cfset scopechronselected = "selected='selected'">
+											<cfset variables.scopelithselected = "">
+											<cfset variables.scopestratselected = "">
+											<cfset variables.scopechronselected = "selected='selected'">
 										</cfif>
 										<select name="type" class="data-entry-select">
-											<option value="lithologic" #scopelithselected# >Lithologic</option>
-											<option value="lithostratigraphic" #scopestratselected# >Lithostratigraphic</option>
-											<option value="chronostratigraphic" #scopechronselected# >Geochronologic/Chronostratigraphic</option>
+											<option value="lithologic" #variables.scopelithselected# >Lithologic</option>
+											<option value="lithostratigraphic" #variables.scopestratselected# >Lithostratigraphic</option>
+											<option value="chronostratigraphic" #variables.scopechronselected# >Geochronologic/Chronostratigraphic</option>
 										</select>
 									</div>
 									<div class="d-table-cell py-1 pr-3 align-middle">
@@ -1285,19 +1294,19 @@ What still requires file edits:
 										<input type="button" 
 											value="Save" 
 											class="btn btn-xs btn-primary"
-											onclick="#tbl##i#.action.value='saveEdit';submit();">
+											onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 										<input type="button" 
 											value="Delete" 
 											class="btn btn-xs btn-danger px-2"
-											onclick="#tbl##i#.action.value='deleteValue';submit();">
+											onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 									</div>
 								</form>
-							<cfset i = #i#+1>
+							<cfset variables.i = #variables.i#+1>
 						</cfloop>
 						</div>
 					</div>
 	<!--- RETAINED SPECIAL CASE: FK select for control from all CT* tables; mcz_publication_fg decimal field. --->
-	<cfelseif tbl is "ctpublication_attribute"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctpublication_attribute"><!---------------------------------------------------->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT * 
 			FROM ctpublication_attribute 
@@ -1360,7 +1369,7 @@ What still requires file edits:
 				</div>
 			</div>
 		</form>
-		<cfset i = 1>
+		<cfset variables.i = 1>
 		<h3 class="h5 mt-3 mb-2">Edit Publication Attributes</h3>
 		<div class="row border rounded my-2 mx-1 p-2">
 			<div class="d-table w-100">
@@ -1373,7 +1382,7 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctpublication_attribute">
 						<input type="hidden" name="origData" value="#publication_attribute#">
@@ -1393,26 +1402,26 @@ What still requires file edits:
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
 							<cfif q.mcz_publication_fg EQ 1>
-								<cfset pubselected = "selected='selected'">
-								<cfset nopubselected = "">
+								<cfset variables.pubselected = "selected='selected'">
+								<cfset variables.nopubselected = "">
 							<cfelse>
-								<cfset pubselected = "">
-								<cfset nopubselected = "selected='selected'">
+								<cfset variables.pubselected = "">
+								<cfset variables.nopubselected = "selected='selected'">
 							</cfif>
 							<select class="data-entry-select" name="mcz_publication_fg">
-								<option value="1" #pubselected#>Yes</option>
-								<option value="0" #nopubselected#>No</option>
+								<option value="1" #variables.pubselected#>Yes</option>
+								<option value="0" #variables.nopubselected#>No</option>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<select class="data-entry-select" name="guid_type" aria-label="Guid Type for #encodeForHtmlAttribute(q.publication_attribute)#">
 								<option value=""></option>
 								<cfloop query="publicationGuidTypes">
-									<cfset guidTypeSelected = "">
+									<cfset variables.guidTypeSelected = "">
 									<cfif q.guid_type EQ publicationGuidTypes.guid_type>
-										<cfset guidTypeSelected = "selected">
+										<cfset variables.guidTypeSelected = "selected">
 									</cfif>
-									<option value="#encodeForHtmlAttribute(publicationGuidTypes.guid_type)#" #guidTypeSelected#>#encodeForHtml(publicationGuidTypes.guid_type)#</option>
+									<option value="#encodeForHtmlAttribute(publicationGuidTypes.guid_type)#" #variables.guidTypeSelected#>#encodeForHtml(publicationGuidTypes.guid_type)#</option>
 								</cfloop>
 							</select>
 						</div>
@@ -1420,19 +1429,19 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: Hard-coded rel_type select (biological/curatorial/functional); values not in schema. --->
-	<cfelseif tbl is "ctbiol_relations"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctbiol_relations"><!---------------------------------------------------->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select * from ctbiol_relations order by biol_indiv_relationship
 		</cfquery>
@@ -1466,7 +1475,7 @@ What still requires file edits:
 				</div>
 			</div>
 		</form>
-		<cfset i = 1>
+		<cfset variables.i = 1>
 		<h3 class="h5 mt-3 mb-2">Edit Biological Relationships</h3>
 		<div class="row border rounded my-2 mx-1 p-2">
 			<div class="d-table w-100">
@@ -1477,7 +1486,7 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctbiol_relations">
 						<input type="hidden" name="origData" value="#biol_indiv_relationship#">
@@ -1489,41 +1498,41 @@ What still requires file edits:
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif rel_type EQ "biological">
-								<cfset scopepriselected = "selected='selected'">
-								<cfset scopesecselected = "">
-								<cfset scopevouselected = "">
+								<cfset variables.scopepriselected = "selected='selected'">
+								<cfset variables.scopesecselected = "">
+								<cfset variables.scopevouselected = "">
 							<cfelseif rel_type EQ "curatorial">
-								<cfset scopepriselected = "">
-								<cfset scopesecselected = "selected='selected'">
-								<cfset scopevouselected = "">
+								<cfset variables.scopepriselected = "">
+								<cfset variables.scopesecselected = "selected='selected'">
+								<cfset variables.scopevouselected = "">
 							<cfelse>
-								<cfset scopepriselected = "">
-								<cfset scopesecselected = "">
-								<cfset scopevouselected = "selected='selected'">
+								<cfset variables.scopepriselected = "">
+								<cfset variables.scopesecselected = "">
+								<cfset variables.scopevouselected = "selected='selected'">
 							</cfif>
 							<select class="data-entry-select" name="rel_type">
-								<option value="biological" #scopepriselected# >Biological</option>
-								<option value="curatorial" #scopesecselected# >Curatorial</option>
-								<option value="functional" #scopevouselected# >Functional</option>
+								<option value="biological" #variables.scopepriselected# >Biological</option>
+								<option value="curatorial" #variables.scopesecselected# >Curatorial</option>
+								<option value="functional" #variables.scopevouselected# >Functional</option>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: Boolean select for encumber_as_field_num; boolean semantics need select not free-text. --->
-	<cfelseif tbl is "ctcoll_other_id_type"><!--------------------------------------------------------------->
+	<cfelseif variables.tbl is "ctcoll_other_id_type"><!--------------------------------------------------------------->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select * from ctcoll_other_id_type order by other_id_type
 		</cfquery>	
@@ -1560,7 +1569,7 @@ What still requires file edits:
 				</div>
 			</div>
 		</form>
-		<cfset i = 1>
+		<cfset variables.i = 1>
 		<h3 class="h5 mt-3 mb-2">Edit Other ID Types</h3>
 		<div class="row border rounded my-2 mx-1 p-2">
 			<div class="d-table w-100">
@@ -1572,7 +1581,7 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctcoll_other_id_type">
 						<input type="hidden" name="origData" value="#other_id_type#">
@@ -1587,34 +1596,34 @@ What still requires file edits:
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif encumber_as_field_num EQ "1">
-								<cfset select1 = "selected">
-								<cfset select0 = "">
+								<cfset variables.select1 = "selected">
+								<cfset variables.select0 = "">
 							<cfelse>
-								<cfset select1 = "">
-								<cfset select0 = "1">
+								<cfset variables.select1 = "">
+								<cfset variables.select0 = "1">
 							</cfif>
 							<select class="data-entry-select" name="encumber_as_field_num">
-								<option value="0" #select0#>No</option>
-								<option value="1" #select1#>Yes</option>
+								<option value="0" #variables.select0#>No</option>
+								<option value="1" #variables.select1#>Yes</option>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: Delete suppressed when taxon_relations usage count > 0; business rule requires cross-table join and conditional button. --->
-	<cfelseif tbl is "cttaxon_relation"><!--------------------------------------------------------------->
+	<cfelseif variables.tbl is "cttaxon_relation"><!--------------------------------------------------------------->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT count(taxon_relations.taxon_name_id) ct, cttaxon_relation.taxon_relationship, description, inverse_relation
 			FROM cttaxon_relation 
@@ -1654,7 +1663,7 @@ What still requires file edits:
 				</div>
 			</div>
 		</form>
-		<cfset i = 1>
+		<cfset variables.i = 1>
 		<h3 class="h5 mt-3 mb-2">Edit Taxon Relationships</h3>
 		<div class="row border rounded my-2 mx-1 p-2">
 			<div class="d-table w-100">
@@ -1666,7 +1675,7 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Instances</div>
 			</div>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="cttaxon_relation">
 						<input type="hidden" name="origData" value="#taxon_relationship#">
@@ -1683,24 +1692,24 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<cfif q.ct EQ 0>
 								<input type="button" 
 									value="Delete" 
 									class="btn btn-xs btn-danger"
-									onclick="#tbl##i#.action.value='deleteValue';submit();">
+									onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 							</cfif>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							#ct#
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: sort_order integer field with numeric ordering semantics. --->
-	<cfelseif tbl is "ctnomenclatural_code"><!--------------------------------------------------------------->
+	<cfelseif variables.tbl is "ctnomenclatural_code"><!--------------------------------------------------------------->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select nomenclatural_code, description, sort_order from ctnomenclatural_code order by sort_order
 		</cfquery>	
@@ -1730,7 +1739,7 @@ What still requires file edits:
 				</div>
 			</div>
 		</form>
-		<cfset i = 1>
+		<cfset variables.i = 1>
 		<h3 class="h5 mt-3 mb-2">Edit Nomenclatural Codes</h3>
 		<div class="row border rounded my-2 mx-1 p-2">
 			<div class="d-table w-100">
@@ -1741,7 +1750,7 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
 						<input type="hidden" name="tbl" value="ctnomenclatural_code">
 						<input type="hidden" name="origData" value="#nomenclatural_code#">
@@ -1758,18 +1767,18 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
-	<cfelseif tbl is "ctspecimen_part_list_order"><!--- special section to handle  another  funky code table --->
+	<cfelseif variables.tbl is "ctspecimen_part_list_order"><!--- special section to handle  another  funky code table --->
 		<cfquery name="thisRec" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select * from ctspecimen_part_list_order order by
 			list_order,partname
@@ -1789,11 +1798,11 @@ What still requires file edits:
 		<div class="row border rounded my-2 mx-1 p-2 bg-light">
 			<form name="newPart" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 				<input type="hidden" name="action" value="newValue">
-				<input type="hidden" name="tbl" value="#tbl#">
+				<input type="hidden" name="tbl" value="#variables.tbl#">
 				<div class="form-row mb-1">
 					<div class="col">
 						<label class="form-label" for="add_partname">Part Name</label>
-						<cfset thisPart = #thisRec.partname#>
+						<cfset variables.thisPart = #thisRec.partname#>
 						<select id="add_partname" class="data-entry-select" name="partname" size="1">
 							<cfloop query="ctspecimen_part_name">
 							<option 
@@ -1806,7 +1815,7 @@ What still requires file edits:
 					</cfquery>
 					<div class="col">
 						<label class="form-label" for="add_list_order">List Order</label>
-						<cfset thisLO = #thisRec.list_order#>
+						<cfset variables.thisLO = #thisRec.list_order#>
 						<select id="add_list_order" class="data-entry-select" name="list_order" size="1">
 							<cfloop from="1" to="#mo.maxNum#" index="n">
 								<option value="#n#">#n#</option>
@@ -1829,27 +1838,27 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">List Order</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i=1>
+			<cfset variables.i=1>
 			<cfloop query="thisRec">
-				<form class="d-table-row" name="part#i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+				<form class="d-table-row" name="part#variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 					<input type="hidden" name="action" value="ctspecimen_part_list_order">
-					<input type="hidden" name="tbl" value="#tbl#">
+					<input type="hidden" name="tbl" value="#variables.tbl#">
 					<input type="hidden" name="oldlist_order" value="#list_order#">
 					<input type="hidden" name="oldpartname" value="#partname#">
 					<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
-						<cfset thisPart = #thisRec.partname#>
+						<cfset variables.thisPart = #thisRec.partname#>
 						<select class="data-entry-select w-100" name="partname" size="1">
 							<cfloop query="ctspecimen_part_name">
 							<option 
-							<cfif #thisPart# is "#ctspecimen_part_name.partname#"> selected </cfif>value="#ctspecimen_part_name.partname#">#ctspecimen_part_name.partname#</option>
+							<cfif #variables.thisPart# is "#ctspecimen_part_name.partname#"> selected </cfif>value="#ctspecimen_part_name.partname#">#ctspecimen_part_name.partname#</option>
 							</cfloop>
 						</select>
 					</div>
 					<div class="d-table-cell py-1 pr-3 align-middle">
-						<cfset thisLO = #thisRec.list_order#>
+						<cfset variables.thisLO = #thisRec.list_order#>
 						<select class="data-entry-select" name="list_order" size="1">
 							<cfloop from="1" to="#mo.maxNum#" index="n">
-								<option <cfif #thisLO# is "#n#"> selected </cfif>value="#n#">#n#</option>
+								<option <cfif #variables.thisLO# is "#n#"> selected </cfif>value="#n#">#n#</option>
 							</cfloop>
 						</select>
 					</div>
@@ -1857,19 +1866,19 @@ What still requires file edits:
 						<input type="button" 
 							value="Save" 
 							class="btn btn-xs btn-primary"
-							onclick="part#i#.action.value='saveEdit';submit();">	
+							onclick="part#variables.i#.action.value='saveEdit';submit();">
 						<input type="button" 
 							value="Delete" 
 							class="btn btn-xs btn-danger"
-						 	onclick="part#i#.action.value='deleteValue';submit();">	
+							onclick="part#variables.i#.action.value='deleteValue';submit();">
 					</div>
 				</form>
-				<cfset i=#i#+1>
+				<cfset variables.i=#variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: Important contextual description text for operators; operational help required. --->
-	<cfelseif tbl is "ctunderscore_collection_type">
+	<cfelseif variables.tbl is "ctunderscore_collection_type">
 		<cfquery name="thisRec" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT * FROM ctunderscore_collection_type 
 			ORDER BY
@@ -1882,7 +1891,7 @@ What still requires file edits:
 		<div class="row border rounded my-2 mx-1 p-2 bg-light">
 			<form name="newType" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 				<input type="hidden" name="action" value="newValue">
-				<input type="hidden" name="tbl" value="#tbl#">
+				<input type="hidden" name="tbl" value="#variables.tbl#">
 				<div class="form-row mb-1">
 					<div class="col">
 						<label class="form-label" for="add_newData">Type</label>
@@ -1913,11 +1922,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Allowed Agent Roles</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i=1>
+			<cfset variables.i=1>
 			<cfloop query="thisRec">
-				<form class="d-table-row" name="type#i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+				<form class="d-table-row" name="type#variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 					<input type="hidden" name="action" value="replacedinbuttonclick">
-					<input type="hidden" name="tbl" value="#tbl#">
+					<input type="hidden" name="tbl" value="#variables.tbl#">
 					<input type="hidden" name="oldunderscore_collection_type" value="#underscore_collection_type#">
 					<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
 						<input class="data-entry-input w-100" type="text" name="underscore_collection_type" value="#underscore_collection_type#" >
@@ -1932,19 +1941,19 @@ What still requires file edits:
 						<input type="button" 
 							value="Save" 
 							class="btn btn-xs btn-primary"
-							onclick="type#i#.action.value='saveEdit';submit();">	
+							onclick="type#variables.i#.action.value='saveEdit';submit();">
 						<input type="button" 
 							value="Delete" 
 							class="btn btn-xs btn-danger"
-						 	onclick="type#i#.action.value='deleteValue';submit();">	
+							onclick="type#variables.i#.action.value='deleteValue';submit();">
 					</div>
 				</form>
-				<cfset i=#i#+1>
+				<cfset variables.i=#variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: ordinal integer field; label/inverse_label fields with specific semantics. --->
-	<cfelseif tbl is "ctunderscore_coll_agent_role"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctunderscore_coll_agent_role"><!---------------------------------------------------->
 		<!---   underscore_collection agent role table has sort order and labels, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT role, description, ordinal, label, inverse_label
@@ -1954,7 +1963,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Collection Agent Role</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -1996,11 +2005,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Inverse Label</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#role#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -2022,19 +2031,19 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: Essential warning text: last word must be a table name; adding new relationship requires code changes to MCZBASE.get_media_descriptor and MCZBASE.get_media_title; a relationship to a new table also needs a CFK_{table} column on MCZBASE.TAB_MEDIA_REL_FKEY. --->
-	<cfelseif tbl is "ctmedia_relationship"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "ctmedia_relationship"><!---------------------------------------------------->
 		<!---  Media relationship code table includes field for label, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select media_relationship, description, label, auto_table from ctmedia_relationship order by media_relationship
@@ -2046,7 +2055,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Media Relationship</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -2079,11 +2088,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Description</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#media_relationship#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -2102,19 +2111,19 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: hidden_fg boolean select; category_type field with functional meaning. --->
-	<cfelseif tbl is "CTTAXON_CATEGORY"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "CTTAXON_CATEGORY"><!---------------------------------------------------->
 		<!---  taxon category code table includes field for category type, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select taxon_category, category_type, description, hidden_fg from cttaxon_category order by taxon_category
@@ -2124,7 +2133,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Taxon Category</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -2164,11 +2173,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Visibility</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#taxon_category#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -2182,34 +2191,34 @@ What still requires file edits:
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif hidden_fg EQ 0>
-								<cfset publicselected = "selected='selected'">
-								<cfset hiddenselected = "">
+								<cfset variables.publicselected = "selected='selected'">
+								<cfset variables.hiddenselected = "">
 							<cfelse>
-								<cfset publicselected = "">
-								<cfset hiddenselected = "selected='selected'">
+								<cfset variables.publicselected = "">
+								<cfset variables.hiddenselected = "selected='selected'">
 							</cfif>
 							<select class="data-entry-select" name="hidden_fg">
-								<option value="0" #publicselected#>Public</option>
-								<option value="1" #hiddenselected#>Hidden</option>
+								<option value="0" #variables.publicselected#>Public</option>
+								<option value="1" #variables.hiddenselected#>Hidden</option>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 align-middle text-nowrap">
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: hidden_fg boolean select controlling public/hidden visibility. --->
-	<cfelseif tbl is "CTTAXON_ATTRIBUTE_TYPE"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "CTTAXON_ATTRIBUTE_TYPE"><!---------------------------------------------------->
 		<!---  taxon attribute type table includes field for visibility, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select taxon_attribute_type, hidden_fg, description from cttaxon_attribute_type order by taxon_attribute_type
@@ -2219,7 +2228,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Taxon Attribute Type</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -2254,11 +2263,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Description</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#taxon_attribute_type#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -2266,15 +2275,15 @@ What still requires file edits:
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
 							<cfif hidden_fg EQ 0>
-								<cfset publicselected = "selected='selected'">
-								<cfset hiddenselected = "">
+								<cfset variables.publicselected = "selected='selected'">
+								<cfset variables.hiddenselected = "">
 							<cfelse>
-								<cfset publicselected = "">
-								<cfset hiddenselected = "selected='selected'">
+								<cfset variables.publicselected = "">
+								<cfset variables.hiddenselected = "selected='selected'">
 							</cfif>
 							<select class="data-entry-select" name="hidden_fg">
-								<option value="0" #publicselected#>Public</option>
-								<option value="1" #hiddenselected#>Hidden</option>
+								<option value="0" #variables.publicselected#>Public</option>
+								<option value="1" #variables.hiddenselected#>Hidden</option>
 							</select>
 						</div>
 						<div class="d-table-cell py-1 pr-3 align-middle">
@@ -2284,19 +2293,19 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
 	<!--- RETAINED SPECIAL CASE: state_curie field with CURIE-format semantics; important format explanation for correct data entry. --->
-	<cfelseif tbl is "CTSTATE"><!---------------------------------------------------->
+	<cfelseif variables.tbl is "CTSTATE"><!---------------------------------------------------->
 		<!---  ctstate annotation state table includes field for state_curie, thus needs custom form  --->
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT 
@@ -2309,7 +2318,7 @@ What still requires file edits:
 		<h3 class="h5 mt-3 mb-2 text-success">Add Annotation State</h3>
 		<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 			<input type="hidden" name="action" value="newValue">
-			<input type="hidden" name="tbl" value="#tbl#">
+			<input type="hidden" name="tbl" value="#variables.tbl#">
 			<div class="row border rounded my-2 mx-1 p-2 bg-light">
 				<div class="form-row mb-1">
 					<div class="col">
@@ -2341,11 +2350,11 @@ What still requires file edits:
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Description</div>
 				<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 			</div>
-			<cfset i = 1>
+			<cfset variables.i = 1>
 			<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="action" value="">
-						<input type="hidden" name="tbl" value="#tbl#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
 						<!---  Need to pass current value as it is the PK for the code table --->
 						<input type="hidden" name="origData" value="#state#">
 						<div class="d-table-cell py-1 pr-3 align-middle" style="min-width:10rem">
@@ -2361,14 +2370,14 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.action.value='deleteValue';submit();">
 						</div>
 					</form>
-				<cfset i = #i#+1>
+				<cfset variables.i = #variables.i#+1>
 			</cfloop>
 			</div>
 		</div>
@@ -2376,7 +2385,7 @@ What still requires file edits:
 		<cfquery name="getCols" datasource="uam_god">
 			SELECT column_name, column_id
 			FROM sys.user_tab_columns 
-			WHERE table_name = <cfqueryparam value="#ucase(tbl)#" cfsqltype="CF_SQL_VARCHAR">
+			WHERE table_name = <cfqueryparam value="#ucase(variables.tbl)#" cfsqltype="CF_SQL_VARCHAR">
 			ORDER BY column_id
 		</cfquery>
 		<!--- Query primary key columns ordered by position within the constraint --->
@@ -2384,39 +2393,39 @@ What still requires file edits:
 			SELECT ucc.column_name, ucc.position
 			FROM sys.user_constraints uc
 			JOIN sys.user_cons_columns ucc ON uc.constraint_name = ucc.constraint_name
-			WHERE uc.table_name = <cfqueryparam value="#ucase(tbl)#" cfsqltype="CF_SQL_VARCHAR">
+			WHERE uc.table_name = <cfqueryparam value="#ucase(variables.tbl)#" cfsqltype="CF_SQL_VARCHAR">
 				AND uc.constraint_type = 'P'
 			ORDER BY ucc.position
 		</cfquery>
 		<cfset variables.pkColList = valuelist(getPKCols.column_name)>
-		<cfset collcde = listfindnocase(valuelist(getCols.column_name), "collection_cde")>
-		<cfset hasDescn = listfindnocase(valuelist(getCols.column_name), "description")>
+		<cfset variables.collcde = listfindnocase(valuelist(getCols.column_name), "collection_cde")>
+		<cfset variables.hasDescn = listfindnocase(valuelist(getCols.column_name), "description")>
 		<!--- fld: first non-collection_cde PK column by PK position;
 				fallback to first non-collection_cde/description column if no PK is defined --->
-		<cfset fld = "">
+		<cfset variables.fld = "">
 		<cfif variables.pkColList neq "">
 			<cfloop list="#variables.pkColList#" index="variables.pkc">
-				<cfif fld eq "" and not listfindnocase("collection_cde", variables.pkc)>
-					<cfset fld = variables.pkc>
+				<cfif variables.fld eq "" and not listfindnocase("collection_cde", variables.pkc)>
+					<cfset variables.fld = variables.pkc>
 				</cfif>
 			</cfloop>
 		</cfif>
-		<cfif fld eq "">
+		<cfif variables.fld eq "">
 			<cfloop list="#valuelist(getCols.column_name)#" index="variables.c">
-				<cfif fld eq "" and not listfindnocase("collection_cde,description", variables.c)>
-					<cfset fld = variables.c>
+				<cfif variables.fld eq "" and not listfindnocase("collection_cde,description", variables.c)>
+					<cfset variables.fld = variables.c>
 				</cfif>
 			</cfloop>
 		</cfif>
-		<cfif fld eq "" and getCols.recordCount gt 0>
-			<cfset fld = listFirst(valuelist(getCols.column_name))>
+		<cfif variables.fld eq "" and getCols.recordCount gt 0>
+			<cfset variables.fld = listFirst(valuelist(getCols.column_name))>
 		</cfif>
 		<!--- pkExtraCols: additional PK columns that are not fld and not collection_cde;
 				included in WHERE clauses for uniqueness with multi-column primary keys --->
 		<cfset variables.pkExtraCols = "">
 		<cfif variables.pkColList neq "">
 			<cfloop list="#variables.pkColList#" index="variables.pkc">
-				<cfif variables.pkc neq fld and not listfindnocase("collection_cde", variables.pkc)>
+				<cfif variables.pkc neq variables.fld and not listfindnocase("collection_cde", variables.pkc)>
 					<cfset variables.pkExtraCols = listAppend(variables.pkExtraCols, variables.pkc)>
 				</cfif>
 			</cfloop>
@@ -2424,48 +2433,48 @@ What still requires file edits:
 		<!--- extraCols: non-PK, non-collection_cde, non-description, non-fld columns (descriptive/data columns) --->
 		<cfset variables.extraCols = "">
 		<cfloop list="#valuelist(getCols.column_name)#" index="variables.c">
-			<cfif variables.c neq fld
+			<cfif variables.c neq variables.fld
 				and not listfindnocase("collection_cde,description", variables.c)
 				and (variables.pkColList eq "" or not listfindnocase(variables.pkColList, variables.c))>
 				<cfset variables.extraCols = listAppend(variables.extraCols, variables.c)>
 			</cfif>
 		</cfloop>
 		<cfquery name="q" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-			SELECT #fld# as data 
+			SELECT #variables.fld# as data
 			<cfif variables.pkExtraCols neq "">
 				,#variables.pkExtraCols#
 			</cfif>
 			<cfif variables.extraCols neq "">
 				,#variables.extraCols#
 			</cfif>
-			<cfif collcde gt 0>
+			<cfif variables.collcde gt 0>
 				,collection_cde
 			</cfif>
-			<cfif hasDescn gt 0>
+			<cfif variables.hasDescn gt 0>
 				,description
 			</cfif>
-			FROM #tbl#
+			FROM #variables.tbl#
 			ORDER BY
-			<cfif collcde gt 0>
+			<cfif variables.collcde gt 0>
 				collection_cde,
 			</cfif>
 			<cfif variables.pkExtraCols neq "">
 				#variables.pkExtraCols#,
 			</cfif>
-			#fld#
+			#variables.fld#
 		</cfquery>
-		<h3 class="h5 mt-3 mb-2 text-success">Add New Value to #fld#</h3>
+		<h3 class="h5 mt-3 mb-2 text-success">Add New Value to #variables.fld#</h3>
 		<div class="row border rounded my-2 mx-1 p-2 bg-light">
 			<form name="newData" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
-				<input type="hidden" name="collcde" value="#collcde#">
+				<input type="hidden" name="collcde" value="#variables.collcde#">
 				<input type="hidden" name="action" value="newValue">
-				<input type="hidden" name="tbl" value="#tbl#">
-				<input type="hidden" name="hasDescn" value="#hasDescn#">
-				<input type="hidden" name="fld" value="#fld#">
+				<input type="hidden" name="tbl" value="#variables.tbl#">
+				<input type="hidden" name="hasDescn" value="#variables.hasDescn#">
+				<input type="hidden" name="fld" value="#variables.fld#">
 				<input type="hidden" name="pkExtraCols" value="#variables.pkExtraCols#">
 				<input type="hidden" name="extraCols" value="#variables.extraCols#">
 				<div class="form-row mb-1 flex-nowrap align-items-end">
-					<cfif collcde gt 0>
+					<cfif variables.collcde gt 0>
 						<div class="col">
 							<label class="form-label" for="add_collection_cde">Collection Type</label>
 							<select id="add_collection_cde" class="data-entry-select" name="collection_cde" size="1">
@@ -2476,26 +2485,26 @@ What still requires file edits:
 						</div>
 					</cfif>
 					<div class="col">
-						<label class="form-label" for="newData_#tbl#">#fld#</label>
-						<input class="data-entry-input reqdClr" type="text" name="newData" id="newData_#tbl#" required>
+						<label class="form-label" for="newData_#variables.tbl#">#variables.fld#</label>
+						<input class="data-entry-input reqdClr" type="text" name="newData" id="newData_#variables.tbl#" required>
 					</div>
 					<cfif variables.pkExtraCols neq "">
 						<cfloop list="#variables.pkExtraCols#" index="variables.pkc">
 							<div class="col">
-								<label class="form-label" for="ec_#variables.pkc#_#tbl#">#variables.pkc#</label>
-								<input class="data-entry-input" type="text" name="ec_#variables.pkc#" id="ec_#variables.pkc#_#tbl#">
+								<label class="form-label" for="ec_#variables.pkc#_#variables.tbl#">#variables.pkc#</label>
+								<input class="data-entry-input" type="text" name="ec_#variables.pkc#" id="ec_#variables.pkc#_#variables.tbl#">
 							</div>
 						</cfloop>
 					</cfif>
 					<cfif variables.extraCols neq "">
 						<cfloop list="#variables.extraCols#" index="variables.ec">
 							<div class="col">
-								<label class="form-label" for="ec_#variables.ec#_#tbl#">#variables.ec#</label>
-								<input class="data-entry-input" type="text" name="ec_#variables.ec#" id="ec_#variables.ec#_#tbl#">
+								<label class="form-label" for="ec_#variables.ec#_#variables.tbl#">#variables.ec#</label>
+								<input class="data-entry-input" type="text" name="ec_#variables.ec#" id="ec_#variables.ec#_#variables.tbl#">
 							</div>
 						</cfloop>
 					</cfif>
-					<cfif hasDescn gt 0>
+					<cfif variables.hasDescn gt 0>
 						<div class="col">
 							<label class="form-label" for="description">Description</label>
 							<textarea class="data-entry-textarea" name="description" id="description" rows="4" cols="40"></textarea>
@@ -2509,15 +2518,15 @@ What still requires file edits:
 				</div>
 			</form>
 		</div>
-		<cfset i = 1>
-		<h3 class="h5 mt-3 mb-2">Edit Existing Values to #fld#</h3>
+		<cfset variables.i = 1>
+		<h3 class="h5 mt-3 mb-2">Edit Existing Values to #variables.fld#</h3>
 		<div class="row border rounded my-2 mx-1 p-2">
 			<div class="d-table w-100">
 				<div class="d-table-row bg-light border-bottom">
-					<cfif collcde gt 0>
+					<cfif variables.collcde gt 0>
 						<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Collection Type</div>
 					</cfif>
-					<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">#fld#</div>
+					<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">#variables.fld#</div>
 					<cfif variables.pkExtraCols neq "">
 						<cfloop list="#variables.pkExtraCols#" index="variables.pkc">
 							<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">#variables.pkc#</div>
@@ -2528,29 +2537,29 @@ What still requires file edits:
 							<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">#variables.ec#</div>
 						</cfloop>
 					</cfif>
-					<cfif hasDescn gt 0>
+					<cfif variables.hasDescn gt 0>
 						<div class="d-table-cell fw-bold small text-muted pb-1 pr-3">Description</div>
 					</cfif>
 					<div class="d-table-cell fw-bold small text-muted pb-1 pr-3 text-nowrap">Actions</div>
 				</div>
 				<cfloop query="q">
-					<form class="d-table-row" name="#tbl##i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
+					<form class="d-table-row" name="#variables.tbl##variables.i#" method="post" action="/vocabularies/manageControlledVocabulary.cfm">
 						<input type="hidden" name="Action">
-						<input type="hidden" name="tbl" value="#tbl#">
-						<input type="hidden" name="fld" value="#fld#">
-						<input type="hidden" name="collcde" value="#collcde#">
-						<input type="hidden" name="hasDescn" value="#hasDescn#">
+						<input type="hidden" name="tbl" value="#variables.tbl#">
+						<input type="hidden" name="fld" value="#variables.fld#">
+						<input type="hidden" name="collcde" value="#variables.collcde#">
+						<input type="hidden" name="hasDescn" value="#variables.hasDescn#">
 						<input type="hidden" name="origData" value="#q.data#">
 						<input type="hidden" name="pkExtraCols" value="#variables.pkExtraCols#">
 						<input type="hidden" name="extraCols" value="#variables.extraCols#">
-						<cfif collcde gt 0>
+						<cfif variables.collcde gt 0>
 							<input type="hidden" name="origcollection_cde" value="#q.collection_cde#">
-							<cfset thisColl=#q.collection_cde#>
+							<cfset variables.thisColl=#q.collection_cde#>
 							<div class="d-table-cell py-1 pr-3 align-middle">
 								<select class="data-entry-select" name="collection_cde" size="1">
 									<cfloop query="ctcollcde">
 										<option 
-											<cfif #thisColl# is "#ctcollcde.collection_cde#"> selected </cfif>value="#ctcollcde.collection_cde#">#ctcollcde.collection_cde#</option>
+											<cfif #variables.thisColl# is "#ctcollcde.collection_cde#"> selected </cfif>value="#ctcollcde.collection_cde#">#ctcollcde.collection_cde#</option>
 									</cfloop>
 								</select>
 							</div>
@@ -2575,7 +2584,7 @@ What still requires file edits:
 								</div>
 							</cfloop>
 						</cfif>
-						<cfif hasDescn gt 0>
+						<cfif variables.hasDescn gt 0>
 							<div class="d-table-cell py-1 pr-3 align-middle">
 								<textarea class="data-entry-textarea" name="description" rows="4" cols="40">#q.description#</textarea>
 							</div>
@@ -2584,370 +2593,370 @@ What still requires file edits:
 							<input type="button" 
 								value="Save" 
 								class="btn btn-xs btn-primary"
-								onclick="#tbl##i#.Action.value='saveEdit';submit();">
+								onclick="#variables.tbl##variables.i#.Action.value='saveEdit';submit();">
 							<input type="button" 
 								value="Delete" 
 								class="btn btn-xs btn-danger"
-								onclick="#tbl##i#.Action.value='deleteValue';submit();">
+								onclick="#variables.tbl##variables.i#.Action.value='deleteValue';submit();">
 						</div>
 					</form>
-					<cfset i = #i#+1>
+					<cfset variables.i = #variables.i#+1>
 				</cfloop>
 			</div>
 		</div>
 	</cfif>
-<cfelseif action is "deleteValue">
-	<cfif tbl is "ctpublication_attribute">
+<cfelseif variables.action is "deleteValue">
+	<cfif variables.tbl is "ctpublication_attribute">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctpublication_attribute 
 			where
-				publication_attribute=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				publication_attribute=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctnomenclatural_code">
+	<cfelseif variables.tbl is "ctnomenclatural_code">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctnomenclatural_code 
 			where
-				nomenclatural_code=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				nomenclatural_code=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctguid_type">
+	<cfelseif variables.tbl is "ctguid_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctguid_type
 			where
-				GUID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				GUID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctloan_type">
+	<cfelseif variables.tbl is "ctloan_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctloan_type
 			where
-				LOAN_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				LOAN_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctcountry_code">
+	<cfelseif variables.tbl is "ctcountry_code">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctcountry_code
 			where
-				COUNTRY = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				COUNTRY = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctbiol_relations">
+	<cfelseif variables.tbl is "ctbiol_relations">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctbiol_relations
 			where
-				BIOL_INDIV_RELATIONSHIP=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#">
+				BIOL_INDIV_RELATIONSHIP=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#">
 		</cfquery>
-	<cfelseif tbl is "CTAUTHORSHIP_ROLE">
+	<cfelseif variables.tbl is "CTAUTHORSHIP_ROLE">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM ctauthorship_role
 			WHERE
-				authorship_role=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#">
+				authorship_role=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#">
 		</cfquery>
-	<cfelseif tbl is "ctcitation_type_status">
+	<cfelseif variables.tbl is "ctcitation_type_status">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctcitation_type_status
 			where
-				type_status=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#">
+				type_status=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#">
 		</cfquery>
-	<cfelseif tbl is "ctgeology_attributes">
+	<cfelseif variables.tbl is "ctgeology_attributes">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctgeology_attributes
 			where
-				geology_attribute=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#">
+				geology_attribute=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#">
 		</cfquery>
-	<cfelseif tbl is "ctcoll_other_id_type">
+	<cfelseif variables.tbl is "ctcoll_other_id_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			delete from ctcoll_other_id_type
 			where
-				OTHER_ID_TYPE = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				OTHER_ID_TYPE = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "cttaxon_relation">
+	<cfelseif variables.tbl is "cttaxon_relation">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM cttaxon_relation
 			WHERE
-				taxon_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				taxon_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctattribute_code_tables">
+	<cfelseif variables.tbl is "ctattribute_code_tables">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM ctattribute_code_tables
 			WHERE
-				Attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldAttribute_type#" />
-				<cfif len(oldvalue_code_table) gt 0>
-					AND	value_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldvalue_code_table#" />
+				Attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldAttribute_type#" />
+				<cfif len(form.oldvalue_code_table) gt 0>
+					AND	value_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldvalue_code_table#" />
 				</cfif>
-				<cfif len(oldunits_code_table) gt 0>
-					AND	units_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldunits_code_table#" />
+				<cfif len(form.oldunits_code_table) gt 0>
+					AND	units_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldunits_code_table#" />
 				</cfif>
 		</cfquery>
-	<cfelseif tbl is "ctspecimen_part_list_order">
+	<cfelseif variables.tbl is "ctspecimen_part_list_order">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM ctspecimen_part_list_order
 			WHERE
-				partname = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldpartname#" /> AND
-				list_order = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#oldlist_order#" />
+				partname = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldpartname#" /> AND
+				list_order = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.oldlist_order#" />
 		</cfquery>
-	<cfelseif tbl is "ctunderscore_collection_type">
+	<cfelseif variables.tbl is "ctunderscore_collection_type">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM ctunderscore_collection_type
 			WHERE
-				underscore_collection_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldunderscore_collection_type#">
+				underscore_collection_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldunderscore_collection_type#">
 		</cfquery>
-	<cfelseif tbl is "ctunderscore_coll_agent_role">
+	<cfelseif variables.tbl is "ctunderscore_coll_agent_role">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM ctunderscore_coll_agent_role 
 			WHERE
-				role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#">
+				role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#">
 		</cfquery>
-	<cfelseif tbl is "ctspecific_permit_type">
+	<cfelseif variables.tbl is "ctspecific_permit_type">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM ctspecific_permit_type
 			WHERE
-				specific_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				specific_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctmedia_relationship">
+	<cfelseif variables.tbl is "ctmedia_relationship">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM ctmedia_relationship
 			WHERE
-				MEDIA_RELATIONSHIP = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				MEDIA_RELATIONSHIP = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "CTTAXON_CATEGORY">
+	<cfelseif variables.tbl is "CTTAXON_CATEGORY">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM CTTAXON_CATEGORY
 			WHERE
-				taxon_category = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				taxon_category = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "CTTAXON_ATTRIBUTE_TYPE">
+	<cfelseif variables.tbl is "CTTAXON_ATTRIBUTE_TYPE">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM CTTAXON_ATTRIBUTE_TYPE
 			WHERE
-				taxon_attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				taxon_attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "CTSTATE">
+	<cfelseif variables.tbl is "CTSTATE">
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			DELETE FROM CTSTATE
 			WHERE
-				state = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				state = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
 	<cfelse>
 		<cfquery name="del" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-			DELETE FROM #tbl# 
-			WHERE #variables.fld# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+			DELETE FROM #variables.tbl#
+			WHERE #variables.fld# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 			<cfif isdefined("form.pkExtraCols") and len(form.pkExtraCols) gt 0>
 				<cfloop list="#form.pkExtraCols#" index="variables.pkc">
 					AND #variables.pkc# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form['origpk_' & variables.pkc]#" />
 				</cfloop>
 			</cfif>
-			<cfif isdefined("collection_cde") and len(collection_cde) gt 0>
-				AND collection_cde=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origcollection_cde#" />
+			<cfif structKeyExists(form, "collection_cde") and len(form.collection_cde) gt 0>
+				AND collection_cde=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origcollection_cde#" />
 			</cfif>
 		</cfquery>
 	</cfif>
-	<cflocation url="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#tbl#" addtoken="false">
-<cfelseif action is "saveEdit">
-	<cfif tbl is "ctpublication_attribute">
+	<cflocation url="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#encodeForUrl(variables.tbl)#" addtoken="false">
+<cfelseif variables.action is "saveEdit">
+	<cfif variables.tbl is "ctpublication_attribute">
 		<cfparam name="form.guid_type" default="">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctpublication_attribute set 
-				publication_attribute=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#publication_attribute#">,
-				DESCRIPTION=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#">,
-				control=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#control#">,
-				mcz_publication_fg=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mcz_publication_fg#">,
+				publication_attribute=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.publication_attribute#">,
+				DESCRIPTION=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#">,
+				control=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.control#">,
+				mcz_publication_fg=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.mcz_publication_fg#">,
 				guid_type=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.guid_type#" null="#len(form.guid_type) EQ 0#">
 			where
-				publication_attribute = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				publication_attribute = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctnomenclatural_code">
+	<cfelseif variables.tbl is "ctnomenclatural_code">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctnomenclatural_code set 
-				nomenclatural_code=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#nomenclatural_code#">,
-				DESCRIPTION=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#">,
-				sort_order=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#sort_order#">
+				nomenclatural_code=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.nomenclatural_code#">,
+				DESCRIPTION=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#">,
+				sort_order=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.sort_order#">
 			where
-				nomenclatural_code = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				nomenclatural_code = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctguid_type">
+	<cfelseif variables.tbl is "ctguid_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctguid_type set 
-				GUID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#guid_type#" />,
-				description= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				applies_to= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#applies_to#" />,
-				search_uri = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#search_uri#" />,
-				placeholder= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#placeholder#" />,
-				pattern_regex= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#pattern_regex#" />,
-				resolver_regex= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#resolver_regex#" />,
-				resolver_replacement= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#resolver_replacement#" />
+				GUID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.guid_type#" />,
+				description= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				applies_to= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.applies_to#" />,
+				search_uri = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.search_uri#" />,
+				placeholder= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.placeholder#" />,
+				pattern_regex= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.pattern_regex#" />,
+				resolver_regex= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.resolver_regex#" />,
+				resolver_replacement= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.resolver_replacement#" />
 			where
-				GUID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				GUID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctloan_type">
+	<cfelseif variables.tbl is "ctloan_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctloan_type set 
-				LOAN_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#loan_type#" />,
-				SCOPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#scope#" />,
-				ORDINAL= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#" />
+				LOAN_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.loan_type#" />,
+				SCOPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.scope#" />,
+				ORDINAL= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#" />
 			where
-				LOAN_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				LOAN_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctcountry_code">
+	<cfelseif variables.tbl is "ctcountry_code">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctcountry_code set 
-				COUNTRY= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#country#" />,
-				CODE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#code#" />
+				COUNTRY= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.country#" />,
+				CODE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.code#" />
 			where
-				COUNTRY= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				COUNTRY= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctspecific_permit_type">
+	<cfelseif variables.tbl is "ctspecific_permit_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctspecific_permit_type set 
-				SPECIFIC_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#specific_type#" />,
-				PERMIT_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#permit_type#" />,
-				ACCN_SHOW_ON_SHIPMENT= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#accn_show_on_shipment#" />
+				SPECIFIC_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.specific_type#" />,
+				PERMIT_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.permit_type#" />,
+				ACCN_SHOW_ON_SHIPMENT= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.accn_show_on_shipment#" />
 			where
-				SPECIFIC_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				SPECIFIC_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctbiol_relations">
+	<cfelseif variables.tbl is "ctbiol_relations">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctbiol_relations set 
-				BIOL_INDIV_RELATIONSHIP= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#biol_indiv_relationship#" />,
-				INVERSE_RELATION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inverse_relation#" />,
-				REL_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#rel_type#" />
+				BIOL_INDIV_RELATIONSHIP= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.biol_indiv_relationship#" />,
+				INVERSE_RELATION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.inverse_relation#" />,
+				REL_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.rel_type#" />
 			where
-				BIOL_INDIV_RELATIONSHIP= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				BIOL_INDIV_RELATIONSHIP= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "CTAUTHORSHIP_ROLE">
+	<cfelseif variables.tbl is "CTAUTHORSHIP_ROLE">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE ctauthorship_role 
 			SET 
-				authorship_role= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#authorship_role#" />,
-				ordinal = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#" />,
-				nomenclatural_code = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#nomenclatural_code#" />,
-				description= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				authorship_role= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.authorship_role#" />,
+				ordinal = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#" />,
+				nomenclatural_code = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.nomenclatural_code#" />,
+				description= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			WHERE
-				AUTHORSHIP_ROLE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				AUTHORSHIP_ROLE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctcitation_type_status">
+	<cfelseif variables.tbl is "ctcitation_type_status">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctcitation_type_status set 
-				TYPE_STATUS= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#type_status#" />,
-				CATEGORY= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#category#" />,
-				ORDINAL= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#" />,
-				DESCRIPTION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				TYPE_STATUS= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.type_status#" />,
+				CATEGORY= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.category#" />,
+				ORDINAL= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#" />,
+				DESCRIPTION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			where
-				TYPE_STATUS= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				TYPE_STATUS= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctgeology_attributes">
+	<cfelseif variables.tbl is "ctgeology_attributes">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE ctgeology_attributes SET 
-				geology_attribute= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#geology_attribute#" />,
-				TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#type#" />,
-				ORDINAL= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#" />,
-				DESCRIPTION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				geology_attribute= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.geology_attribute#" />,
+				TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.type#" />,
+				ORDINAL= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#" />,
+				DESCRIPTION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			WHERE
-				geology_attribute= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				geology_attribute= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctcoll_other_id_type">
+	<cfelseif variables.tbl is "ctcoll_other_id_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctcoll_other_id_type set 
-				OTHER_ID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#other_id_type#" />,
-				DESCRIPTION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				BASE_URL = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#base_url#" />,
-				encumber_as_field_num = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#encumber_as_field_num#" />
+				OTHER_ID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.other_id_type#" />,
+				DESCRIPTION= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				BASE_URL = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.base_url#" />,
+				encumber_as_field_num = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.encumber_as_field_num#" />
 			where
-				OTHER_ID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				OTHER_ID_TYPE= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "cttaxon_relation">
+	<cfelseif variables.tbl is "cttaxon_relation">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE cttaxon_relation SET 
-				taxon_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#taxon_relationship#" />,
-				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				inverse_relation = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inverse_relation#" />
+				taxon_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.taxon_relationship#" />,
+				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				inverse_relation = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.inverse_relation#" />
 			WHERE
-				taxon_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				taxon_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "ctattribute_code_tables">
+	<cfelseif variables.tbl is "ctattribute_code_tables">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE ctattribute_code_tables SET
-				Attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#Attribute_type#" />,
-				value_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#value_code_table#" />,
-				units_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#units_code_table#" />
+				Attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.Attribute_type#" />,
+				value_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.value_code_table#" />,
+				units_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.units_code_table#" />
 			WHERE
-				Attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldAttribute_type#" />
-				<cfif len(oldvalue_code_table) gt 0>
-					AND value_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldvalue_code_table#" />
+				Attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldAttribute_type#" />
+				<cfif len(form.oldvalue_code_table) gt 0>
+					AND value_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldvalue_code_table#" />
 				</cfif>
-				<cfif len(oldunits_code_table) gt 0>
-					AND units_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldunits_code_table#" />
+				<cfif len(form.oldunits_code_table) gt 0>
+					AND units_code_table = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldunits_code_table#" />
 				</cfif>
 		</cfquery>
-	<cfelseif tbl is "ctspecimen_part_list_order">
+	<cfelseif variables.tbl is "ctspecimen_part_list_order">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE ctspecimen_part_list_order SET
-				partname = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#partname#" />,
-				list_order = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#list_order#" />
+				partname = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.partname#" />,
+				list_order = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.list_order#" />
 			WHERE
-				partname = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldpartname#" /> AND
-				list_order = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#oldlist_order#" />
+				partname = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldpartname#" /> AND
+				list_order = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.oldlist_order#" />
 		</cfquery>
-	<cfelseif tbl is "ctunderscore_collection_type">
+	<cfelseif variables.tbl is "ctunderscore_collection_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE ctunderscore_collection_type SET 
-				underscore_collection_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#underscore_collection_type#" />,
-				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				allowed_agent_roles = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#allowed_agent_roles#" />
+				underscore_collection_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.underscore_collection_type#" />,
+				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				allowed_agent_roles = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.allowed_agent_roles#" />
 			WHERE
-				underscore_collection_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#oldunderscore_collection_type#" />
+				underscore_collection_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.oldunderscore_collection_type#" />
 		</cfquery>
-	<cfelseif tbl is "ctunderscore_coll_agent_role">
+	<cfelseif variables.tbl is "ctunderscore_coll_agent_role">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE ctunderscore_coll_agent_role 
 			SET
-				role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#role#">,
-				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#">,
-				ordinal = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#">,
-				label = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#label#">,
-				inverse_label = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inverse_label#">
+				role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.role#">,
+				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#">,
+				ordinal = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#">,
+				label = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.label#">,
+				inverse_label = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.inverse_label#">
 			WHERE
-				role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#">
+				role = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#">
 		</cfquery>
-	<cfelseif tbl is "ctmedia_relationship">
+	<cfelseif variables.tbl is "ctmedia_relationship">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			update ctmedia_relationship set 
-				MEDIA_RELATIONSHIP = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#media_relationship#" />,
-				DESCRIPTION = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				LABEL = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#label#" />
+				MEDIA_RELATIONSHIP = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.media_relationship#" />,
+				DESCRIPTION = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				LABEL = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.label#" />
 			where
-				MEDIA_RELATIONSHIP = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				MEDIA_RELATIONSHIP = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "CTTAXON_CATEGORY">
+	<cfelseif variables.tbl is "CTTAXON_CATEGORY">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE cttaxon_category 
 			SET 
-				taxon_category = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#taxon_category#" />,
-				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				category_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#category_type#" />,
-				hidden_fg = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#hidden_fg#" />
+				taxon_category = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.taxon_category#" />,
+				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				category_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.category_type#" />,
+				hidden_fg = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.hidden_fg#" />
 			WHERE
-				taxon_category = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				taxon_category = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "CTTAXON_ATTRIBUTE_TYPE">
+	<cfelseif variables.tbl is "CTTAXON_ATTRIBUTE_TYPE">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE cttaxon_attribute_type 
 			SET 
-				taxon_attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#taxon_attribute_type#" />,
-				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				hidden_fg = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#hidden_fg#" />
+				taxon_attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.taxon_attribute_type#" />,
+				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				hidden_fg = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.hidden_fg#" />
 			WHERE
-				taxon_attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				taxon_attribute_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
-	<cfelseif tbl is "CTSTATE">
+	<cfelseif variables.tbl is "CTSTATE">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			UPDATE ctstate 
 			SET 
-				state = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#state#" />,
-				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				state_curie = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#state_curie#" />
+				state = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.state#" />,
+				description = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				state_curie = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.state_curie#" />
 			WHERE
-				state = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+				state = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 		</cfquery>
 	<cfelse>
 		<cfquery name="up" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-			UPDATE #tbl# SET #variables.fld# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisField#" />
+			UPDATE #variables.tbl# SET #variables.fld# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.thisField#" />
 			<cfif isdefined("form.pkExtraCols") and len(form.pkExtraCols) gt 0>
 				<cfloop list="#form.pkExtraCols#" index="variables.pkc">
 					,#variables.pkc# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form['ec_' & variables.pkc]#" />
@@ -2958,26 +2967,26 @@ What still requires file edits:
 					,#variables.ec# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form['ec_' & variables.ec]#" />
 				</cfloop>
 			</cfif>
-			<cfif isdefined("collection_cde") and len(collection_cde) gt 0>
-				,collection_cde=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection_cde#" />
+			<cfif structKeyExists(form, "collection_cde") and len(form.collection_cde) gt 0>
+				,collection_cde=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.collection_cde#" />
 			</cfif>
-			<cfif isdefined("description")>
-				,description=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+			<cfif structKeyExists(form, "description")>
+				,description=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			</cfif>
-			WHERE #variables.fld# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origData#" />
+			WHERE #variables.fld# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origData#" />
 			<cfif isdefined("form.pkExtraCols") and len(form.pkExtraCols) gt 0>
 				<cfloop list="#form.pkExtraCols#" index="variables.pkc">
 					AND #variables.pkc# = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form['origpk_' & variables.pkc]#" />
 				</cfloop>
 			</cfif>
-			<cfif isdefined("collection_cde") and len(collection_cde) gt 0>
-				AND collection_cde=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#origcollection_cde#" />
+			<cfif structKeyExists(form, "collection_cde") and len(form.collection_cde) gt 0>
+				AND collection_cde=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.origcollection_cde#" />
 			</cfif>
 		</cfquery>
 	</cfif>
-	<cflocation url="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#tbl#" addtoken="false">
-<cfelseif action is "newValue">
-	<cfif tbl is "ctpublication_attribute">
+	<cflocation url="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#encodeForUrl(variables.tbl)#" addtoken="false">
+<cfelseif variables.action is "newValue">
+	<cfif variables.tbl is "ctpublication_attribute">
 		<cfparam name="form.guid_type" default="">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctpublication_attribute (
@@ -2987,87 +2996,87 @@ What still requires file edits:
 				mcz_publication_fg,
 				guid_type
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#newData#'>,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#description#'>,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#control#'>,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value='#mcz_publication_fg#'>,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#form.newData#'>,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#form.description#'>,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#form.control#'>,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value='#form.mcz_publication_fg#'>,
 				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.guid_type#" null="#len(form.guid_type) EQ 0#">
 			)
 		</cfquery>
-	<cfelseif tbl is "ctnomenclatural_code">
+	<cfelseif variables.tbl is "ctnomenclatural_code">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctnomenclatural_code(
 				nomenclatural_code,
 				DESCRIPTION,
 				sort_order
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#newData#'>,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#description#'>,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value='#sort_order#'>
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#form.newData#'>,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#form.description#'>,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value='#form.sort_order#'>
 			)
 		</cfquery>
-	<cfelseif tbl is "ctguid_type">
+	<cfelseif variables.tbl is "ctguid_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctguid_type (
 				 guid_type, description, applies_to, search_uri, placeholder, pattern_regex, resolver_regex, resolver_replacement
 			) VALUES (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#applies_to#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#search_uri#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#placeholder#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#pattern_regex#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#resolver_regex#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#resolver_replacement#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.applies_to#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.search_uri#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.placeholder#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.pattern_regex#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.resolver_regex#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.resolver_replacement#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctloan_type">
+	<cfelseif variables.tbl is "ctloan_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctloan_type (
 				loan_type,
 				scope,
 				ordinal
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#scope#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.scope#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctcountry_code">
+	<cfelseif variables.tbl is "ctcountry_code">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctcountry_code (
 				country,
 				code
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#code#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.code#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctspecific_permit_type">
+	<cfelseif variables.tbl is "ctspecific_permit_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctspecific_permit_type (
 				specific_type,
 				permit_type,
 				accn_show_on_shipment
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#permit_type#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#accn_show_on_shipment#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.permit_type#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.accn_show_on_shipment#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctbiol_relations">
+	<cfelseif variables.tbl is "ctbiol_relations">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctbiol_relations (
 				biol_indiv_relationship,
 				inverse_relation,
 				rel_type
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inverse_relation#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#rel_type#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.inverse_relation#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.rel_type#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "CTAUTHORSHIP_ROLE">
+	<cfelseif variables.tbl is "CTAUTHORSHIP_ROLE">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctauthorship_role (
 				authorship_role,
@@ -3075,13 +3084,13 @@ What still requires file edits:
 				nomenclatural_code,
 				description
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#nomenclatural_code#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.nomenclatural_code#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctcitation_type_status">
+	<cfelseif variables.tbl is "ctcitation_type_status">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctcitation_type_status (
 				type_status,
@@ -3089,13 +3098,13 @@ What still requires file edits:
 				ordinal,
 				description
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#category#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.category#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctgeology_attributes">
+	<cfelseif variables.tbl is "ctgeology_attributes">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctgeology_attributes (
 				geology_attribute,
@@ -3103,13 +3112,13 @@ What still requires file edits:
 				ordinal,
 				description
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#type#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.type#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctcoll_other_id_type">
+	<cfelseif variables.tbl is "ctcoll_other_id_type">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into ctcoll_other_id_type (
 				OTHER_ID_TYPE,
@@ -3117,57 +3126,57 @@ What still requires file edits:
 				base_URL,
 				encumber_as_field_num
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#base_url#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#encumber_as_field_num#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.base_url#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.encumber_as_field_num#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "cttaxon_relation">
+	<cfelseif variables.tbl is "cttaxon_relation">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into cttaxon_relation (
 				taxon_relationship,
 				DESCRIPTION,
 				inverse_relation
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inverse_relation#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.inverse_relation#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctattribute_code_tables">
+	<cfelseif variables.tbl is "ctattribute_code_tables">
 		<cfquery name="new" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctattribute_code_tables (
 				Attribute_type
-				<cfif len(value_code_table) gt 0>
+				<cfif len(form.value_code_table) gt 0>
 					,value_code_table
 				</cfif>
-				<cfif len(units_code_table) gt 0>
+				<cfif len(form.units_code_table) gt 0>
 					,units_code_table
 				</cfif>
 				)
 			VALUES (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#Attribute_type#" />
-				<cfif len(value_code_table) gt 0>
-					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#value_code_table#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.Attribute_type#" />
+				<cfif len(form.value_code_table) gt 0>
+					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.value_code_table#" />
 				</cfif>
-				<cfif len(units_code_table) gt 0>
-					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#units_code_table#" />
+				<cfif len(form.units_code_table) gt 0>
+					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.units_code_table#" />
 				</cfif>
 			)
 		</cfquery>
-	<cfelseif tbl is "ctspecimen_part_list_order">
+	<cfelseif variables.tbl is "ctspecimen_part_list_order">
 		<cfquery name="new" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctspecimen_part_list_order (
 				partname,
 				list_order
 				)
 			VALUES (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#partname#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#list_order#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.partname#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.list_order#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "ctunderscore_collection_type">
+	<cfelseif variables.tbl is "ctunderscore_collection_type">
 		<cfquery name="new" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctunderscore_collection_type (
 				underscore_collection_type,
@@ -3175,12 +3184,12 @@ What still requires file edits:
 				allowed_agent_roles
 				)
 			VALUES (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#">,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#">,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#allowed_agent_roles#">
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#">,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#">,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.allowed_agent_roles#">
 			)
 		</cfquery>
-	<cfelseif tbl is "ctunderscore_coll_agent_role">
+	<cfelseif variables.tbl is "ctunderscore_coll_agent_role">
 		<cfquery name="new" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctunderscore_coll_agent_role (
 				role,
@@ -3190,26 +3199,26 @@ What still requires file edits:
 				inverse_label
 				)
 			VALUES (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#">,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#">,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#ordinal#">,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#label#">,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inverse_label#">
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#">,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#">,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.ordinal#">,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.label#">,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.inverse_label#">
 			)
 		</cfquery>
-	<cfelseif tbl is "CTMEDIA_RELATIONSHIP">
+	<cfelseif variables.tbl is "CTMEDIA_RELATIONSHIP">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctmedia_relationship (
 				media_relationship,
 				label,
 				description
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#label#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.label#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "CTTAXON_CATEGORY">
+	<cfelseif variables.tbl is "CTTAXON_CATEGORY">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO cttaxon_category (
 				taxon_category,
@@ -3217,39 +3226,39 @@ What still requires file edits:
 				description,
 				hidden_fg
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#category_type#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#hidden_fg#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.category_type#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.hidden_fg#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "CTTAXON_ATTRIBUTE_TYPE">
+	<cfelseif variables.tbl is "CTTAXON_ATTRIBUTE_TYPE">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO cttaxon_attribute_type (
 				taxon_attribute_type,
 				hidden_fg,
 				description
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#hidden_fg#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#form.hidden_fg#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			)
 		</cfquery>
-	<cfelseif tbl is "CTSTATE">
+	<cfelseif variables.tbl is "CTSTATE">
 		<cfquery name="sav" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			INSERT INTO ctstate (
 				state,
 				state_curie,
 				description
 			) values (
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#state_curie#" />,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#description#" />
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.state_curie#" />,
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.description#" />
 			)
 		</cfquery>
 	<cfelse>
 		<cfquery name="new" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-			INSERT INTO #tbl# 
+			INSERT INTO #variables.tbl#
 				(#variables.fld#
 				<cfif isdefined("form.pkExtraCols") and len(form.pkExtraCols) gt 0>
 					<cfloop list="#form.pkExtraCols#" index="variables.pkc">
@@ -3261,15 +3270,15 @@ What still requires file edits:
 						,#variables.ec#
 					</cfloop>
 				</cfif>
-				<cfif isdefined("collection_cde") and len(collection_cde) gt 0>
+				<cfif structKeyExists(form, "collection_cde") and len(form.collection_cde) gt 0>
 					 ,collection_cde
 				</cfif>
-				<cfif isdefined("description") and len(description) gt 0>
+				<cfif structKeyExists(form, "description") and len(form.description) gt 0>
 					 ,description
 				</cfif>
 				)
 			VALUES 
-				(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newData#" />
+				(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form.newData#" />
 				<cfif isdefined("form.pkExtraCols") and len(form.pkExtraCols) gt 0>
 					<cfloop list="#form.pkExtraCols#" index="variables.pkc">
 						, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form['ec_' & variables.pkc]#" />
@@ -3280,16 +3289,16 @@ What still requires file edits:
 						, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#form['ec_' & variables.ec]#" />
 					</cfloop>
 				</cfif>
-				<cfif isdefined("collection_cde") and len(collection_cde) gt 0>
-					 , <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#collection_cde#'>
+				<cfif structKeyExists(form, "collection_cde") and len(form.collection_cde) gt 0>
+					 , <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#form.collection_cde#'>
 				</cfif>
-				<cfif isdefined("description") and len(description) gt 0>
-					 , <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#description#'>
+				<cfif structKeyExists(form, "description") and len(form.description) gt 0>
+					 , <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value='#form.description#'>
 				</cfif>
 			)
 		</cfquery>
 	</cfif>
-	<cflocation url="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#tbl#" addtoken="false">
+	<cflocation url="/vocabularies/manageControlledVocabulary.cfm?action=edit&tbl=#encodeForUrl(variables.tbl)#" addtoken="false">
 </cfif>
 				</div>
 			</div>
