@@ -43,20 +43,20 @@ limitations under the License.
 			loans.loan_history,
 			deaccessions.deaccession_history,
 			coll_object.coll_obj_disposition part_disposition,
-			<cfif len(variables.customIdentifier) GT 0>
-				concatSingleOtherId(flat.collection_object_id, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.customIdentifier#">) custom_id,
-			</cfif>
 			flat.scientific_name,
-			flat.began_date,
-			flat.ended_date,
-			flat.verbatim_date,
-			flat.accession,
-			to_char(accn.received_date, 'yyyy-mm-dd') accession_received_date,
 			specimen_part.part_name,
 			specimen_part.preserve_method,
 			CASE WHEN specimen_part.sampled_from_obj_id IS NULL THEN '' ELSE 'yes' END subsample,
 			coll_object.lot_count_modifier || coll_object.lot_count lot_count,
-			parent_container.barcode container_barcode
+			parent_container.barcode container_barcode,
+			flat.began_date,
+			flat.ended_date,
+			flat.verbatim_date,
+			flat.accession,
+			to_char(accn.received_date, 'yyyy-mm-dd') accession_received_date
+			<cfif len(variables.customIdentifier) GT 0>
+				, concatSingleOtherId(flat.collection_object_id, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.customIdentifier#">) custom_id
+			</cfif>
 		FROM
 			user_search_table
 			JOIN flat ON user_search_table.collection_object_id = flat.collection_object_id
@@ -155,19 +155,19 @@ limitations under the License.
 									<th scope="col">Loans</th>
 									<th scope="col">Deaccessions</th>
 									<th scope="col">Disposition</th>
-									<cfif len(variables.customIdentifier) GT 0>
-										<th scope="col">#encodeForHtml(variables.customIdentifier)#</th>
-									</cfif>
 									<th scope="col">Scientific Name</th>
+									<th scope="col">Part</th>
+									<th scope="col">Preservation</th>
+									<th scope="col">Count</th>
+									<th scope="col">In Container</th>
 									<th scope="col">Began</th>
 									<th scope="col">Ended</th>
 									<th scope="col">Verbatim Date</th>
 									<th scope="col">Accession</th>
 									<th scope="col">Received</th>
-									<th scope="col">Part</th>
-									<th scope="col">Preservation</th>
-									<th scope="col">Count</th>
-									<th scope="col">In Container</th>
+									<cfif len(variables.customIdentifier) GT 0>
+										<th scope="col">#encodeForHtml(variables.customIdentifier)#</th>
+									</cfif>
 								</tr>
 							</thead>
 							<tbody>
@@ -177,19 +177,19 @@ limitations under the License.
 										<td>#encodeForHtml(parts.loan_history)#</td>
 										<td>#encodeForHtml(parts.deaccession_history)#</td>
 										<td>#encodeForHtml(parts.part_disposition)#</td>
-										<cfif len(variables.customIdentifier) GT 0>
-											<td>#encodeForHtml(parts.custom_id)#</td>
-										</cfif>
 										<td>#encodeForHtml(parts.scientific_name)#</td>
+										<td>#encodeForHtml(parts.part_name)#<cfif parts.subsample EQ "yes"> (subsample)</cfif></td>
+										<td>#encodeForHtml(parts.preserve_method)#</td>
+										<td>#encodeForHtml(parts.lot_count)#</td>
+										<td>#encodeForHtml(parts.container_barcode)#</td>
 										<td>#encodeForHtml(parts.began_date)#</td>
 										<td>#encodeForHtml(parts.ended_date)#</td>
 										<td>#encodeForHtml(parts.verbatim_date)#</td>
 										<td>#encodeForHtml(parts.accession)#</td>
 										<td>#encodeForHtml(parts.accession_received_date)#</td>
-										<td>#encodeForHtml(parts.part_name)#<cfif parts.subsample EQ "yes"> (subsample)</cfif></td>
-										<td>#encodeForHtml(parts.preserve_method)#</td>
-										<td>#encodeForHtml(parts.lot_count)#</td>
-										<td>#encodeForHtml(parts.container_barcode)#</td>
+										<cfif len(variables.customIdentifier) GT 0>
+											<td>#encodeForHtml(parts.custom_id)#</td>
+										</cfif>
 									</tr>
 								</cfloop>
 							</tbody>
