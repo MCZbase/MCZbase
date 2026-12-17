@@ -65,19 +65,6 @@
 				</select>
 			</td>
 		</cfif>
-		<td class="horiz_padding">
-			<span style="color:red;">
-				<cfif variables.action is "encumber">
-					<p>You are searching for items to encumber.</p>
-				<cfelseif variables.action is "collEvent">
-					<p>You are searching for items to change collecting event.</p>
-				<cfelseif variables.action is "identification">
-					<p>You are searching for items to reidentify.</p>
-				<cfelseif variables.action is "addAccn">
-					<p>You are searching for items to reaccession.</p>
-				</cfif>
-			</span>
-		</td>
 	</tr>
 </table>
 <form method="post" action="SpecimenResults.cfm" name="SpecData" id="SpecData">
