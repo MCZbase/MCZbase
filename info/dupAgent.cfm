@@ -17,9 +17,9 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<!--- Lists pairs of agents that may be duplicates, with what each agent is used for, so that one can be
-	marked as a bad duplicate of the other and merged.  The form submits by GET. --->
-<cfset variables.REQUEST_PARAMETERS = "action,page,hideRelated">
+<!--- Lists pairs of agents that may be duplicates, scored by how likely they are to be the same agent, with what each
+	agent is used for, so that one can be marked as a bad duplicate of the other and merged.  The form submits by GET. --->
+<cfset variables.REQUEST_PARAMETERS = "action,page,hideRelated,hideDistinct,name,agent_type,vetted,collection_id,sort,band,letter">
 <cfloop list="#variables.REQUEST_PARAMETERS#" index="parameterName">
 	<cfparam name="url.#variables.parameterName#" default="">
 	<cfset variables[variables.parameterName] = url[variables.parameterName]>
@@ -31,12 +31,39 @@ limitations under the License.
 <cfif NOT isValid("integer", variables.page) OR variables.page LT 1>
 	<cfset variables.page = 1>
 </cfif>
-<!--- pairs already related in some way are hidden unless the user asks to see them --->
+<!--- pairs already related in some way, and pairs with evidence that they are different agents, are hidden unless asked for --->
 <cfif variables.hideRelated NEQ "false">
 	<cfset variables.hideRelated = "true">
 </cfif>
+<cfif variables.hideDistinct NEQ "false">
+	<cfset variables.hideDistinct = "true">
+</cfif>
+<cfset variables.VETTED_CHOICES = "any,notBoth,neither">
+<cfif listFind(variables.VETTED_CHOICES, variables.vetted) EQ 0>
+	<cfset variables.vetted = "any">
+</cfif>
+<cfif NOT isValid("integer", variables.collection_id)>
+	<cfset variables.collection_id = "">
+</cfif>
+<cfif listFind("score,name", variables.sort) EQ 0>
+	<cfset variables.sort = "score">
+</cfif>
+<cfset variables.BANDS = "likely,possible,unlikely">
+<cfif listFind(variables.BANDS, variables.band) EQ 0>
+	<cfset variables.band = "">
+</cfif>
+<cfif len(variables.letter) NEQ 1>
+	<cfset variables.letter = "">
+</cfif>
+<cfset variables.name = trim(variables.name)>
 <cfset variables.PAGE_SIZE = 25>
 <cfset variables.BAD_DUPLICATE = "bad duplicate of">
+<!--- scoring: see the explanation shown on the page, which must be kept in step with these values --->
+<cfset variables.LIKELY_SCORE = 5>
+<cfset variables.POSSIBLE_SCORE = 2>
+<cfset variables.THIN_USES = 5>
+<cfset variables.NEAR_YEARS = 10>
+<cfset variables.FAR_YEARS = 50>
 
 <cfset pageTitle = "Duplicate Agents">
 <cfinclude template="/shared/_header.cfm">
@@ -44,6 +71,16 @@ limitations under the License.
 <cfif isDefined("session.roles") AND listFindNoCase(session.roles, "manage_agents")>
 	<cfset variables.canFlag = true>
 </cfif>
+<cfquery name="ctagent_type" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="ctagent_type_result">
+	SELECT agent_type
+	FROM ctagent_type
+	ORDER BY agent_type
+</cfquery>
+<cfquery name="ctcollection" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="ctcollection_result">
+	SELECT collection_id, collection
+	FROM collection
+	ORDER BY collection
+</cfquery>
 
 <cfoutput>
 	<main class="container py-3" id="content">
@@ -62,6 +99,22 @@ limitations under the License.
 					Each pair is listed once. An agent that shares a name with several others appears in a pair with each of them.
 					Agents already marked as a bad duplicate of another agent are left out.
 				</p>
+				<details class="mb-2">
+					<summary>How pairs are scored</summary>
+					<p class="mb-1">Active years are the years of the specimens an agent collected or prepared, and of the identifications they made. Points for being the same agent:</p>
+					<ul class="mb-1">
+						<li>Active years overlap: 3; or are within #variables.NEAR_YEARS# years of each other: 2.</li>
+						<li>Both collected or prepared for the same collection: 2.</li>
+						<li>One agent is unvetted, has no GUID, and has #variables.THIN_USES# or fewer specimens and identifications: 2.</li>
+						<li>The two share more than one name: 1 for each further name, up to 2.</li>
+						<li>Both agents are vetted: minus 3.</li>
+					</ul>
+					<p class="mb-1">
+						Likely duplicates score #variables.LIKELY_SCORE# or more, possible duplicates #variables.POSSIBLE_SCORE# to #variables.LIKELY_SCORE - 1#.
+						Evidence that the two are different agents: their recorded birth or death dates differ, they have different GUIDs of the same type,
+						both are collectors of the same specimen, or their active years are more than #variables.FAR_YEARS# years apart.
+					</p>
+				</details>
 				<form name="dupAgentForm" id="dupAgentForm" method="get" action="/info/dupAgent.cfm" class="border rounded bg-light p-2 mb-3">
 					<fieldset>
 						<legend class="h6">Find agents that</legend>
@@ -88,15 +141,89 @@ limitations under the License.
 							<label class="form-check-label" for="action_shareInitial">are people with the same last name and first initial (ignoring case)</label>
 						</div>
 					</fieldset>
+					<div class="form-row mt-2">
+						<div class="col-12 col-md-6 col-lg-4">
+							<label for="name" class="data-entry-label">Name contains</label>
+							<input type="text" name="name" id="name" class="data-entry-input" value="#encodeForHtml(variables.name)#" aria-describedby="nameHelp">
+							<small id="nameHelp" class="text-muted">the shared name, or the last name of people</small>
+						</div>
+						<div class="col-12 col-md-6 col-lg-4">
+							<label for="agent_type" class="data-entry-label">Both agents of type</label>
+							<select name="agent_type" id="agent_type" class="data-entry-select">
+								<option value="">any type</option>
+								<cfloop query="ctagent_type">
+									<cfset variables.selected = "">
+									<cfif ctagent_type.agent_type EQ variables.agent_type>
+										<cfset variables.selected = "selected">
+									</cfif>
+									<option value="#encodeForHtml(ctagent_type.agent_type)#" #variables.selected#>#encodeForHtml(ctagent_type.agent_type)#</option>
+								</cfloop>
+							</select>
+						</div>
+						<div class="col-12 col-md-6 col-lg-4">
+							<label for="vetted" class="data-entry-label">Vetted</label>
+							<select name="vetted" id="vetted" class="data-entry-select">
+								<cfloop list="#variables.VETTED_CHOICES#" index="variables.oneChoice">
+									<cfset variables.choiceLabel = "either, both or neither">
+									<cfif variables.oneChoice EQ "notBoth">
+										<cfset variables.choiceLabel = "not both (at least one unvetted)">
+									<cfelseif variables.oneChoice EQ "neither">
+										<cfset variables.choiceLabel = "neither">
+									</cfif>
+									<cfset variables.selected = "">
+									<cfif variables.oneChoice EQ variables.vetted>
+										<cfset variables.selected = "selected">
+									</cfif>
+									<option value="#variables.oneChoice#" #variables.selected#>#variables.choiceLabel#</option>
+								</cfloop>
+							</select>
+						</div>
+						<div class="col-12 col-md-6 col-lg-4">
+							<label for="collection_id" class="data-entry-label">One of them collected or prepared for</label>
+							<select name="collection_id" id="collection_id" class="data-entry-select">
+								<option value="">any collection, or none</option>
+								<cfloop query="ctcollection">
+									<cfset variables.selected = "">
+									<cfif ctcollection.collection_id EQ variables.collection_id>
+										<cfset variables.selected = "selected">
+									</cfif>
+									<option value="#ctcollection.collection_id#" #variables.selected#>#encodeForHtml(ctcollection.collection)#</option>
+								</cfloop>
+							</select>
+						</div>
+						<div class="col-12 col-md-6 col-lg-4">
+							<label for="sort" class="data-entry-label">Order</label>
+							<cfset variables.selectedSortScore = "">
+							<cfset variables.selectedSortName = "">
+							<cfif variables.sort EQ "name">
+								<cfset variables.selectedSortName = "selected">
+							<cfelse>
+								<cfset variables.selectedSortScore = "selected">
+							</cfif>
+							<select name="sort" id="sort" class="data-entry-select">
+								<option value="score" #variables.selectedSortScore#>most likely duplicates first</option>
+								<option value="name" #variables.selectedSortName#>by name</option>
+							</select>
+						</div>
+					</div>
 					<cfset variables.checkedHideRelated = "">
 					<cfif variables.hideRelated EQ "true">
 						<cfset variables.checkedHideRelated = "checked">
 					</cfif>
-					<!--- the hidden field sends false when the box is cleared, as an unchecked box sends nothing --->
+					<cfset variables.checkedHideDistinct = "">
+					<cfif variables.hideDistinct EQ "true">
+						<cfset variables.checkedHideDistinct = "checked">
+					</cfif>
+					<!--- the hidden fields send false when a box is cleared, as an unchecked box sends nothing --->
 					<input type="hidden" name="hideRelated" value="false">
+					<input type="hidden" name="hideDistinct" value="false">
 					<div class="form-check mt-2">
 						<input class="form-check-input" type="checkbox" name="hideRelated" id="hideRelated" value="true" #variables.checkedHideRelated#>
 						<label class="form-check-label" for="hideRelated">Hide pairs that already have a relationship to each other</label>
+					</div>
+					<div class="form-check">
+						<input class="form-check-input" type="checkbox" name="hideDistinct" id="hideDistinct" value="true" #variables.checkedHideDistinct#>
+						<label class="form-check-label" for="hideDistinct">Hide pairs with evidence that they are different agents</label>
 					</div>
 					<div class="mt-2">
 						<input type="submit" class="btn btn-xs btn-primary" value="Find Pairs">
@@ -107,89 +234,272 @@ limitations under the License.
 		</section>
 
 		<cfif variables.action NEQ "entryPoint">
-			<cfset variables.startRow = ((variables.page - 1) * variables.PAGE_SIZE) + 1>
-			<cfset variables.endRow = variables.page * variables.PAGE_SIZE>
-			<!--- id1 < id2 lists each pair once; total_pairs counts the pairs before paging --->
+			<cfset variables.namePattern = "%#ucase(variables.name)#%">
+			<!--- Every candidate pair (id1 < id2, so each pair once) with the evidence for and against it being one agent.
+				All pairs are returned, as short rows, so that the facets can be counted and the pairs paged here;
+				the details are looked up below for the pairs on the page only. --->
 			<cfquery name="pairs" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="pairs_result">
-				SELECT id1, id2, shared_name, shared_name_count, total_pairs, rnum
-				FROM (
-					SELECT candidates.*, rownum rnum
-					FROM (
-						<cfif variables.action EQ "fullDup">
-							SELECT
-								a.agent_id id1,
-								b.agent_id id2,
-								MIN(a.agent_name) shared_name,
-								COUNT(*) shared_name_count,
-								COUNT(*) OVER () total_pairs
-							FROM
-								agent_name a
-								JOIN agent_name b ON a.agent_name = b.agent_name AND a.agent_id < b.agent_id
-						<cfelse>
-							SELECT
-								a.person_id id1,
-								b.person_id id2,
-								MIN(a.first_name || ' ' || a.last_name || ' / ' || b.first_name || ' ' || b.last_name) shared_name,
-								COUNT(*) shared_name_count,
-								COUNT(*) OVER () total_pairs
-							FROM
-								person a
-								<cfif variables.action EQ "shareFL">
-									JOIN person b ON upper(a.first_name) = upper(b.first_name)
-										AND upper(a.last_name) = upper(b.last_name)
-										AND a.person_id < b.person_id
-								<cfelse>
-									JOIN person b ON upper(substr(a.first_name,1,1)) = upper(substr(b.first_name,1,1))
-										AND upper(a.last_name) = upper(b.last_name)
-										AND a.person_id < b.person_id
-								</cfif>
+				WITH candidates AS (
+					<cfif variables.action EQ "fullDup">
+						SELECT /*+ MATERIALIZE */
+							a.agent_id id1,
+							b.agent_id id2,
+							MIN(a.agent_name) shared_name,
+							COUNT(*) shared_name_count,
+							upper(MIN(a.agent_name)) sort_key
+						FROM
+							agent_name a
+							JOIN agent_name b ON a.agent_name = b.agent_name AND a.agent_id < b.agent_id
+						<cfif len(variables.name) GT 0>
+							WHERE upper(a.agent_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.namePattern#">
 						</cfif>
-						WHERE
-							NOT EXISTS (
-								SELECT 1 FROM agent_relations bd
-								WHERE bd.agent_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.BAD_DUPLICATE#">
-									AND bd.agent_id IN (<cfif variables.action EQ "fullDup">a.agent_id, b.agent_id<cfelse>a.person_id, b.person_id</cfif>)
-							)
-							<cfif variables.hideRelated EQ "true">
-								AND NOT EXISTS (
-									SELECT 1 FROM agent_relations ar
-									WHERE
-									<cfif variables.action EQ "fullDup">
-										(ar.agent_id = a.agent_id AND ar.related_agent_id = b.agent_id)
-										OR (ar.agent_id = b.agent_id AND ar.related_agent_id = a.agent_id)
-									<cfelse>
-										(ar.agent_id = a.person_id AND ar.related_agent_id = b.person_id)
-										OR (ar.agent_id = b.person_id AND ar.related_agent_id = a.person_id)
-									</cfif>
-								)
+						GROUP BY a.agent_id, b.agent_id
+					<cfelse>
+						SELECT /*+ MATERIALIZE */
+							a.person_id id1,
+							b.person_id id2,
+							MIN(a.first_name || ' ' || a.last_name || ' / ' || b.first_name || ' ' || b.last_name) shared_name,
+							COUNT(*) shared_name_count,
+							upper(MIN(a.last_name || ' ' || a.first_name)) sort_key
+						FROM
+							person a
+							<cfif variables.action EQ "shareFL">
+								JOIN person b ON upper(a.first_name) = upper(b.first_name)
+									AND upper(a.last_name) = upper(b.last_name)
+									AND a.person_id < b.person_id
+							<cfelse>
+								JOIN person b ON upper(substr(a.first_name,1,1)) = upper(substr(b.first_name,1,1))
+									AND upper(a.last_name) = upper(b.last_name)
+									AND a.person_id < b.person_id
 							</cfif>
-						<cfif variables.action EQ "fullDup">
-							GROUP BY a.agent_id, b.agent_id
-							ORDER BY upper(MIN(a.agent_name)), a.agent_id, b.agent_id
-						<cfelse>
-							GROUP BY a.person_id, b.person_id
-							ORDER BY upper(MIN(a.last_name || ' ' || a.first_name)), a.person_id, b.person_id
+						<cfif len(variables.name) GT 0>
+							WHERE upper(a.last_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.namePattern#">
 						</cfif>
-					) candidates
-					WHERE rownum <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.endRow#">
+						GROUP BY a.person_id, b.person_id
+					</cfif>
+				),
+				pair_agents AS (
+					SELECT /*+ MATERIALIZE */ id1 agent_id FROM candidates
+					UNION
+					SELECT id2 FROM candidates
+				),
+				activity AS (
+					SELECT /*+ MATERIALIZE */ agent_id, MIN(first_year) first_year, MAX(last_year) last_year, SUM(ct) uses
+					FROM (
+						SELECT
+							collector.agent_id,
+							MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') THEN to_number(substr(collecting_event.began_date,1,4)) END) first_year,
+							MAX(CASE WHEN regexp_like(collecting_event.ended_date, '^[0-9]{4}') THEN to_number(substr(collecting_event.ended_date,1,4)) END) last_year,
+							COUNT(*) ct
+						FROM
+							collector
+							JOIN cataloged_item ON collector.collection_object_id = cataloged_item.collection_object_id
+							JOIN collecting_event ON cataloged_item.collecting_event_id = collecting_event.collecting_event_id
+						WHERE
+							collector.agent_id IN (SELECT agent_id FROM pair_agents)
+						GROUP BY collector.agent_id
+						UNION ALL
+						SELECT
+							identification_agent.agent_id,
+							MIN(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
+							MAX(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
+							COUNT(*)
+						FROM
+							identification_agent
+							JOIN identification ON identification_agent.identification_id = identification.identification_id
+						WHERE
+							identification_agent.agent_id IN (SELECT agent_id FROM pair_agents)
+						GROUP BY identification_agent.agent_id
+					)
+					GROUP BY agent_id
+				),
+				agent_collections AS (
+					SELECT /*+ MATERIALIZE */ DISTINCT collector.agent_id, cataloged_item.collection_id
+					FROM
+						collector
+						JOIN cataloged_item ON collector.collection_object_id = cataloged_item.collection_object_id
+					WHERE
+						collector.agent_id IN (SELECT agent_id FROM pair_agents)
+				),
+				<!--- two agents listed as collectors of the same specimen are two people --->
+				co_collectors AS (
+					SELECT DISTINCT first_collector.agent_id agent1, second_collector.agent_id agent2
+					FROM
+						collector first_collector
+						JOIN collector second_collector ON first_collector.collection_object_id = second_collector.collection_object_id
+							AND first_collector.agent_id < second_collector.agent_id
+					WHERE
+						first_collector.collector_role = 'c'
+						AND second_collector.collector_role = 'c'
+						AND first_collector.agent_id IN (SELECT agent_id FROM pair_agents)
+						AND second_collector.agent_id IN (SELECT agent_id FROM pair_agents)
+				),
+				evidence AS (
+					SELECT
+						candidates.id1,
+						candidates.id2,
+						candidates.shared_name,
+						candidates.shared_name_count,
+						candidates.sort_key,
+						activity1.first_year first_year1,
+						nvl(activity1.last_year, activity1.first_year) last_year1,
+						nvl(activity1.uses, 0) uses1,
+						activity2.first_year first_year2,
+						nvl(activity2.last_year, activity2.first_year) last_year2,
+						nvl(activity2.uses, 0) uses2,
+						CASE WHEN activity1.first_year IS NOT NULL AND activity2.first_year IS NOT NULL
+							THEN greatest(activity1.first_year - nvl(activity2.last_year, activity2.first_year), activity2.first_year - nvl(activity1.last_year, activity1.first_year), 0)
+						END year_gap,
+						CASE WHEN EXISTS (
+							SELECT 1
+							FROM agent_collections collections1
+								JOIN agent_collections collections2 ON collections1.collection_id = collections2.collection_id
+							WHERE collections1.agent_id = candidates.id1 AND collections2.agent_id = candidates.id2
+						) THEN 1 ELSE 0 END same_collection,
+						CASE WHEN nvl(agent1.edited, '0') <> '1' AND agent1.agentguid IS NULL AND nvl(activity1.uses, 0) <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.THIN_USES#">
+							THEN 1 ELSE 0 END thin1,
+						CASE WHEN nvl(agent2.edited, '0') <> '1' AND agent2.agentguid IS NULL AND nvl(activity2.uses, 0) <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.THIN_USES#">
+							THEN 1 ELSE 0 END thin2,
+						CASE WHEN nvl(agent1.edited, '0') = '1' AND nvl(agent2.edited, '0') = '1' THEN 1 ELSE 0 END both_vetted,
+						<!--- dates are YYYY, YYYY-MM or YYYY-MM-DD, so compare only as far as the shorter one goes --->
+						CASE WHEN (person1.birth_date IS NOT NULL AND person2.birth_date IS NOT NULL
+								AND substr(person1.birth_date, 1, least(length(person1.birth_date), length(person2.birth_date)))
+									<> substr(person2.birth_date, 1, least(length(person1.birth_date), length(person2.birth_date))))
+							OR (person1.death_date IS NOT NULL AND person2.death_date IS NOT NULL
+								AND substr(person1.death_date, 1, least(length(person1.death_date), length(person2.death_date)))
+									<> substr(person2.death_date, 1, least(length(person1.death_date), length(person2.death_date))))
+							THEN 1 ELSE 0 END date_conflict,
+						<!--- an ORCID and a Wikidata id differ without being a conflict, so only GUIDs of the same type are compared --->
+						CASE WHEN agent1.agentguid IS NOT NULL AND agent2.agentguid IS NOT NULL
+								AND agent1.agentguid_guid_type = agent2.agentguid_guid_type AND agent1.agentguid <> agent2.agentguid
+							THEN 1 ELSE 0 END guid_conflict,
+						CASE WHEN co_collectors.agent1 IS NOT NULL THEN 1 ELSE 0 END co_collected
+					FROM
+						candidates
+						JOIN agent agent1 ON candidates.id1 = agent1.agent_id
+						JOIN agent agent2 ON candidates.id2 = agent2.agent_id
+						LEFT JOIN person person1 ON candidates.id1 = person1.person_id
+						LEFT JOIN person person2 ON candidates.id2 = person2.person_id
+						LEFT JOIN activity activity1 ON candidates.id1 = activity1.agent_id
+						LEFT JOIN activity activity2 ON candidates.id2 = activity2.agent_id
+						LEFT JOIN co_collectors ON candidates.id1 = co_collectors.agent1 AND candidates.id2 = co_collectors.agent2
+					WHERE
+						NOT EXISTS (
+							SELECT 1 FROM agent_relations bad_duplicate
+							WHERE bad_duplicate.agent_relationship = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.BAD_DUPLICATE#">
+								AND bad_duplicate.agent_id IN (candidates.id1, candidates.id2)
+						)
+						<cfif variables.hideRelated EQ "true">
+							AND NOT EXISTS (
+								SELECT 1 FROM agent_relations related
+								WHERE
+									(related.agent_id = candidates.id1 AND related.related_agent_id = candidates.id2)
+									OR (related.agent_id = candidates.id2 AND related.related_agent_id = candidates.id1)
+							)
+						</cfif>
+						<cfif len(variables.agent_type) GT 0>
+							AND agent1.agent_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.agent_type#">
+							AND agent2.agent_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.agent_type#">
+						</cfif>
+						<cfif variables.vetted EQ "notBoth">
+							AND NOT (nvl(agent1.edited, '0') = '1' AND nvl(agent2.edited, '0') = '1')
+						<cfelseif variables.vetted EQ "neither">
+							AND nvl(agent1.edited, '0') <> '1'
+							AND nvl(agent2.edited, '0') <> '1'
+						</cfif>
+						<cfif len(variables.collection_id) GT 0>
+							AND EXISTS (
+								SELECT 1 FROM agent_collections
+								WHERE agent_collections.agent_id IN (candidates.id1, candidates.id2)
+									AND agent_collections.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
+							)
+						</cfif>
 				)
-				WHERE rnum >= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.startRow#">
-				ORDER BY rnum
+				SELECT *
+				FROM (
+					SELECT
+						evidence.*,
+						CASE WHEN year_gap = 0 THEN 3
+							WHEN year_gap <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.NEAR_YEARS#"> THEN 2
+							ELSE 0 END
+						+ 2 * same_collection
+						+ CASE WHEN thin1 = 1 OR thin2 = 1 THEN 2 ELSE 0 END
+						+ least(shared_name_count - 1, 2)
+						- 3 * both_vetted score,
+						CASE WHEN date_conflict = 1 OR guid_conflict = 1 OR co_collected = 1
+							OR year_gap > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.FAR_YEARS#">
+							THEN 1 ELSE 0 END distinct_evidence
+					FROM evidence
+				)
+				<cfif variables.hideDistinct EQ "true">
+					WHERE distinct_evidence = 0
+				</cfif>
+				ORDER BY
+					<cfif variables.sort EQ "score">score DESC,</cfif>
+					sort_key, id1, id2
 			</cfquery>
-			<cfset variables.totalPairs = 0>
-			<cfif pairs.recordcount GT 0>
-				<cfset variables.totalPairs = pairs.total_pairs[1]>
-			</cfif>
+
+			<!--- facets: each counts the pairs that pass the other facet's choice --->
+			<cfset variables.bandCounts = { likely = 0, possible = 0, unlikely = 0 }>
+			<cfset variables.bandTotal = 0>
+			<cfset variables.letterCounts = structNew()>
+			<cfset variables.letterTotal = 0>
+			<cfset variables.pairRows = arrayNew(1)>
+			<cfset variables.pairBands = arrayNew(1)>
+			<cfloop query="pairs">
+				<cfset variables.rowBand = "unlikely">
+				<cfif pairs.score GTE variables.LIKELY_SCORE>
+					<cfset variables.rowBand = "likely">
+				<cfelseif pairs.score GTE variables.POSSIBLE_SCORE>
+					<cfset variables.rowBand = "possible">
+				</cfif>
+				<cfset arrayAppend(variables.pairBands, variables.rowBand)>
+				<cfset variables.rowLetter = left(pairs.sort_key, 1)>
+				<cfif len(variables.rowLetter) EQ 0>
+					<cfset variables.rowLetter = "?">
+				</cfif>
+				<cfset variables.letterMatches = true>
+				<cfif len(variables.letter) GT 0 AND variables.rowLetter NEQ variables.letter>
+					<cfset variables.letterMatches = false>
+				</cfif>
+				<cfset variables.bandMatches = true>
+				<cfif len(variables.band) GT 0 AND variables.rowBand NEQ variables.band>
+					<cfset variables.bandMatches = false>
+				</cfif>
+				<cfif variables.letterMatches>
+					<cfset variables.bandCounts[variables.rowBand] = variables.bandCounts[variables.rowBand] + 1>
+					<cfset variables.bandTotal = variables.bandTotal + 1>
+				</cfif>
+				<cfif variables.bandMatches>
+					<cfif NOT structKeyExists(variables.letterCounts, variables.rowLetter)>
+						<cfset variables.letterCounts[variables.rowLetter] = 0>
+					</cfif>
+					<cfset variables.letterCounts[variables.rowLetter] = variables.letterCounts[variables.rowLetter] + 1>
+					<cfset variables.letterTotal = variables.letterTotal + 1>
+				</cfif>
+				<cfif variables.letterMatches AND variables.bandMatches>
+					<cfset arrayAppend(variables.pairRows, pairs.currentRow)>
+				</cfif>
+			</cfloop>
+			<cfset variables.letters = structKeyArray(variables.letterCounts)>
+			<cfset arraySort(variables.letters, "textnocase")>
+			<cfset variables.totalPairs = arrayLen(variables.pairRows)>
 			<cfset variables.pageCount = ceiling(variables.totalPairs / variables.PAGE_SIZE)>
+			<cfif variables.pageCount GT 0 AND variables.page GT variables.pageCount>
+				<cfset variables.page = variables.pageCount>
+			</cfif>
+			<cfset variables.startRow = ((variables.page - 1) * variables.PAGE_SIZE) + 1>
+			<cfset variables.endRow = min(variables.page * variables.PAGE_SIZE, variables.totalPairs)>
 
 			<!--- every agent on this page, for the detail queries below, which run once for the page rather than once per agent --->
 			<cfset variables.pageAgentIds = "">
-			<cfloop query="pairs">
-				<cfif listFind(variables.pageAgentIds, pairs.id1) EQ 0>
-					<cfset variables.pageAgentIds = listAppend(variables.pageAgentIds, pairs.id1)>
+			<cfloop from="#variables.startRow#" to="#variables.endRow#" index="variables.i">
+				<cfset variables.row = variables.pairRows[variables.i]>
+				<cfif listFind(variables.pageAgentIds, pairs.id1[variables.row]) EQ 0>
+					<cfset variables.pageAgentIds = listAppend(variables.pageAgentIds, pairs.id1[variables.row])>
 				</cfif>
-				<cfif listFind(variables.pageAgentIds, pairs.id2) EQ 0>
-					<cfset variables.pageAgentIds = listAppend(variables.pageAgentIds, pairs.id2)>
+				<cfif listFind(variables.pageAgentIds, pairs.id2[variables.row]) EQ 0>
+					<cfset variables.pageAgentIds = listAppend(variables.pageAgentIds, pairs.id2[variables.row])>
 				</cfif>
 			</cfloop>
 			<cfset variables.agentInfo = structNew()>
@@ -415,7 +725,8 @@ limitations under the License.
 			<cfelseif variables.action EQ "shareInitial">
 				<cfset variables.modeDescription = "People with the same last name and first initial">
 			</cfif>
-			<cfset variables.pagingBase = "/info/dupAgent.cfm?action=#encodeForUrl(variables.action)#&hideRelated=#encodeForUrl(variables.hideRelated)#">
+			<cfset variables.searchBase = "/info/dupAgent.cfm?action=#encodeForUrl(variables.action)#&hideRelated=#encodeForUrl(variables.hideRelated)#&hideDistinct=#encodeForUrl(variables.hideDistinct)#&name=#encodeForUrl(variables.name)#&agent_type=#encodeForUrl(variables.agent_type)#&vetted=#encodeForUrl(variables.vetted)#&collection_id=#encodeForUrl(variables.collection_id)#&sort=#encodeForUrl(variables.sort)#">
+			<cfset variables.pagingBase = "#variables.searchBase#&band=#encodeForUrl(variables.band)#&letter=#encodeForUrl(variables.letter)#">
 			<section class="row" aria-labelledby="pairsHeading">
 				<div class="col-12">
 					<h2 class="h3" id="pairsHeading">
@@ -423,9 +734,41 @@ limitations under the License.
 						<cfif variables.totalPairs EQ 0>
 							no pairs found
 						<cfelse>
-							pairs #pairs.rnum[1]# to #pairs.rnum[pairs.recordcount]# of #variables.totalPairs#
+							pairs #variables.startRow# to #variables.endRow# of #variables.totalPairs#
 						</cfif>
 					</h2>
+					<cfif pairs.recordcount GT 0>
+						<nav class="mb-1" aria-label="Likelihood of being duplicates">
+							<span class="font-weight-bold">Likelihood:</span>
+							<cfset variables.current = "">
+							<cfif len(variables.band) EQ 0>
+								<cfset variables.current = 'aria-current="true" class="font-weight-bold"'>
+							</cfif>
+							<a href="#variables.searchBase#&letter=#encodeForUrl(variables.letter)#" #variables.current#>all (#variables.bandTotal#)</a>
+							<cfloop list="#variables.BANDS#" index="variables.oneBand">
+								<cfset variables.current = "">
+								<cfif variables.oneBand EQ variables.band>
+									<cfset variables.current = 'aria-current="true" class="font-weight-bold"'>
+								</cfif>
+								&middot; <a href="#variables.searchBase#&band=#variables.oneBand#&letter=#encodeForUrl(variables.letter)#" #variables.current#>#variables.oneBand# (#variables.bandCounts[variables.oneBand]#)</a>
+							</cfloop>
+						</nav>
+						<nav class="mb-2" aria-label="First letter of the name">
+							<span class="font-weight-bold">Name starts with:</span>
+							<cfset variables.current = "">
+							<cfif len(variables.letter) EQ 0>
+								<cfset variables.current = 'aria-current="true" class="font-weight-bold"'>
+							</cfif>
+							<a href="#variables.searchBase#&band=#encodeForUrl(variables.band)#" #variables.current#>any (#variables.letterTotal#)</a>
+							<cfloop array="#variables.letters#" index="variables.oneLetter">
+								<cfset variables.current = "">
+								<cfif variables.oneLetter EQ variables.letter>
+									<cfset variables.current = 'aria-current="true" class="font-weight-bold"'>
+								</cfif>
+								&middot; <a href="#variables.searchBase#&band=#encodeForUrl(variables.band)#&letter=#encodeForUrl(variables.oneLetter)#" #variables.current#>#encodeForHtml(variables.oneLetter)# (#variables.letterCounts[variables.oneLetter]#)</a>
+							</cfloop>
+						</nav>
+					</cfif>
 					<cfsavecontent variable="variables.pagingLinks">
 						<cfif variables.pageCount GT 1>
 							<nav class="my-2" aria-label="Pages of pairs">
@@ -440,29 +783,79 @@ limitations under the License.
 						</cfif>
 					</cfsavecontent>
 					#variables.pagingLinks#
-					<cfloop query="pairs">
-						<cfset variables.pairKey = "#pairs.id1#_#pairs.id2#">
-						<section class="border rounded my-2 px-2 pb-2" aria-labelledby="pairHeading_#pairs.rnum#">
-							<h3 class="h4 mt-2" id="pairHeading_#pairs.rnum#">
-								#pairs.rnum#. #encodeForHtml(pairs.shared_name)#
-								<cfif pairs.shared_name_count GT 1>
-									<span class="small">(and #pairs.shared_name_count - 1# more shared name<cfif pairs.shared_name_count GT 2>s</cfif>)</span>
+					<cfloop from="#variables.startRow#" to="#variables.endRow#" index="variables.pairNumber">
+						<cfset variables.row = variables.pairRows[variables.pairNumber]>
+						<cfset variables.id1 = pairs.id1[variables.row]>
+						<cfset variables.id2 = pairs.id2[variables.row]>
+						<cfset variables.pairKey = "#variables.id1#_#variables.id2#">
+						<!--- the reasons behind the score, and any evidence that the two are different agents --->
+						<cfset variables.reasonsFor = arrayNew(1)>
+						<cfset variables.reasonsAgainst = arrayNew(1)>
+						<cfset variables.yearGap = pairs.year_gap[variables.row]>
+						<cfif len(variables.yearGap) GT 0>
+							<cfset variables.years = "#pairs.first_year1[variables.row]##chr(8211)##pairs.last_year1[variables.row]# and #pairs.first_year2[variables.row]##chr(8211)##pairs.last_year2[variables.row]#">
+							<cfif variables.yearGap EQ 0>
+								<cfset arrayAppend(variables.reasonsFor, "active years overlap (#variables.years#)")>
+							<cfelseif variables.yearGap LTE variables.NEAR_YEARS>
+								<cfset arrayAppend(variables.reasonsFor, "active years #variables.yearGap# apart (#variables.years#)")>
+							<cfelseif variables.yearGap GT variables.FAR_YEARS>
+								<cfset arrayAppend(variables.reasonsAgainst, "active years #variables.yearGap# apart (#variables.years#)")>
+							<cfelse>
+								<cfset arrayAppend(variables.reasonsAgainst, "active years #variables.yearGap# apart, no points (#variables.years#)")>
+							</cfif>
+						</cfif>
+						<cfif pairs.same_collection[variables.row] EQ 1>
+							<cfset arrayAppend(variables.reasonsFor, "collected or prepared for the same collection")>
+						</cfif>
+						<cfif pairs.thin1[variables.row] EQ 1>
+							<cfset arrayAppend(variables.reasonsFor, "agent #variables.id1# is unvetted, has no GUID and #pairs.uses1[variables.row]# specimens and identifications")>
+						</cfif>
+						<cfif pairs.thin2[variables.row] EQ 1>
+							<cfset arrayAppend(variables.reasonsFor, "agent #variables.id2# is unvetted, has no GUID and #pairs.uses2[variables.row]# specimens and identifications")>
+						</cfif>
+						<cfif pairs.shared_name_count[variables.row] GT 1>
+							<cfset arrayAppend(variables.reasonsFor, "share #pairs.shared_name_count[variables.row]# names")>
+						</cfif>
+						<cfif pairs.both_vetted[variables.row] EQ 1>
+							<cfset arrayAppend(variables.reasonsAgainst, "both are vetted")>
+						</cfif>
+						<cfif pairs.date_conflict[variables.row] EQ 1>
+							<cfset arrayAppend(variables.reasonsAgainst, "recorded birth or death dates differ")>
+						</cfif>
+						<cfif pairs.guid_conflict[variables.row] EQ 1>
+							<cfset arrayAppend(variables.reasonsAgainst, "different GUIDs of the same type")>
+						</cfif>
+						<cfif pairs.co_collected[variables.row] EQ 1>
+							<cfset arrayAppend(variables.reasonsAgainst, "both are collectors of the same specimen")>
+						</cfif>
+						<section class="border rounded my-2 px-2 pb-2" aria-labelledby="pairHeading_#variables.pairNumber#">
+							<h3 class="h4 mt-2" id="pairHeading_#variables.pairNumber#">
+								#variables.pairNumber#. #encodeForHtml(pairs.shared_name[variables.row])#
+								<cfif pairs.shared_name_count[variables.row] GT 1>
+									<span class="small">(and #pairs.shared_name_count[variables.row] - 1# more shared name<cfif pairs.shared_name_count[variables.row] GT 2>s</cfif>)</span>
 								</cfif>
+								<span class="small">&ndash; score #pairs.score[variables.row]#, #variables.pairBands[variables.row]#</span>
 							</h3>
+							<cfif arrayLen(variables.reasonsFor) GT 0>
+								<p class="mb-0 small">For: #encodeForHtml(arrayToList(variables.reasonsFor, "; "))#.</p>
+							</cfif>
+							<cfif arrayLen(variables.reasonsAgainst) GT 0>
+								<p class="mb-0 small text-danger">Against: #encodeForHtml(arrayToList(variables.reasonsAgainst, "; "))#.</p>
+							</cfif>
 							<cfif structKeyExists(variables.pairRelations, variables.pairKey)>
-								<p class="mb-1 text-danger">
+								<p class="mb-1 small text-danger">
 									Already related:
 									<cfloop array="#variables.pairRelations[variables.pairKey]#" index="variables.oneRelation">
 										#encodeForHtml(variables.oneRelation)#.
 									</cfloop>
 								</p>
 							</cfif>
-							<div class="form-row">
-								<cfloop list="#pairs.id1#,#pairs.id2#" index="variables.thisId">
-									<cfif variables.thisId EQ pairs.id1>
-										<cfset variables.otherId = pairs.id2>
+							<div class="form-row mt-1">
+								<cfloop list="#variables.id1#,#variables.id2#" index="variables.thisId">
+									<cfif variables.thisId EQ variables.id1>
+										<cfset variables.otherId = variables.id2>
 									<cfelse>
-										<cfset variables.otherId = pairs.id1>
+										<cfset variables.otherId = variables.id1>
 									</cfif>
 									<div class="col-12 col-md-6">
 										<cfif structKeyExists(variables.agentInfo, variables.thisId)>
@@ -520,8 +913,8 @@ limitations under the License.
 												<a class="btn btn-xs btn-info" href="/agents/Agent.cfm?agent_id=#variables.thisId#" target="_blank">Agent #variables.thisId# Details</a>
 												<a class="btn btn-xs btn-secondary" href="/agents/editAgent.cfm?agent_id=#variables.thisId#" target="_blank">Edit Agent #variables.thisId#</a>
 												<cfif variables.canFlag>
-													<button type="button" class="btn btn-xs btn-secondary pairButton_#pairs.rnum#"
-														onclick="flagBadDuplicate(#variables.thisId#, #variables.otherId#, #variables.vetted#, 'pairFeedback_#pairs.rnum#', 'pairButton_#pairs.rnum#');">#variables.thisId# is a bad duplicate of #variables.otherId#</button>
+													<button type="button" class="btn btn-xs btn-secondary pairButton_#variables.pairNumber#"
+														onclick="flagBadDuplicate(#variables.thisId#, #variables.otherId#, #variables.vetted#, 'pairFeedback_#variables.pairNumber#', 'pairButton_#variables.pairNumber#');">#variables.thisId# is a bad duplicate of #variables.otherId#</button>
 												</cfif>
 											</div>
 										<cfelse>
@@ -530,7 +923,7 @@ limitations under the License.
 									</div>
 								</cfloop>
 							</div>
-							<output id="pairFeedback_#pairs.rnum#" class="d-block small"></output>
+							<output id="pairFeedback_#variables.pairNumber#" class="d-block small"></output>
 						</section>
 					</cfloop>
 					#variables.pagingLinks#
