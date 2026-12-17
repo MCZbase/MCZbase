@@ -131,15 +131,15 @@ limitations under the License.
 										</script>
 										<label class="data-entry-label d-inline w-auto mt-1" for="selectMode">Grid Select:</label>
 										<select class="data-entry-select d-inline w-auto mt-1" id="selectMode" onChange="changeSelectMode();">
-											<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected=\"selected\"><cfelse><cfset variables.selected=\"\"></cfif>
+											<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
 											<option #variables.selected# value="none">Text</option>
-											<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected=\"selected\"><cfelse><cfset variables.selected=\"\"></cfif>
+											<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
 											<option #variables.selected# value="singlecell">Single Cell</option>
-											<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected=\"selected\"><cfelse><cfset variables.selected=\"\"></cfif>
+											<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
 											<option #variables.selected# value="singlerow">Single Row</option>
-											<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected=\"selected\"><cfelse><cfset variables.selected=\"\"></cfif>
+											<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
 											<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-											<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected=\"selected\"><cfelse><cfset variables.selected=\"\"></cfif>
+											<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
 											<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 										</select>
 									</div>
