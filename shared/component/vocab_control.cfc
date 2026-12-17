@@ -152,7 +152,7 @@ limitations under the License.
 					</cfif>
 				</legend>
 				<label for="#arguments.fieldName#_guid_type" class="sr-only">GUID type</label>
-				<div class="d-flex align-items-center">
+				<div class="d-flex align-items-start">
 					<select name="#arguments.fieldName#_guid_type" id="#arguments.fieldName#_guid_type" class="data-entry-select w-auto flex-shrink-0">
 						<cfif NOT guidTypeMatched>
 							<option value=""></option>
@@ -166,11 +166,14 @@ limitations under the License.
 						</cfloop>
 					</select>
 					<a href="#encodeForHtml(searchHref)#" id="#arguments.fieldName#_search" target="_blank" class="#searchClass#" data-search-uri="#encodeForHtml(searchUri)#">#searchText#</a>
-					<input type="text" class="data-entry-input" name="#arguments.fieldName#" id="#arguments.fieldName#" value="#encodeForHtml(arguments.guid)#" placeholder="#encodeForHtml(placeholder)#" #patternAttribute#>
-				</div>
-				<a id="#arguments.fieldName#_link" href="#encodeForHtml(link)#" target="_blank" class="d-block px-1 small90 wrapurl">#encodeForHtml(arguments.guid)#</a>
-				<div id="#arguments.fieldName#_previous" class="px-1 small90">
-					Previous: <a id="#arguments.fieldName#_previous_link" href="#encodeForHtml(link)#" target="_blank" class="wrapurl">#encodeForHtml(arguments.guid)#</a>
+					<!--- The guid shows either as a link or, while being edited, as the input with the previous value beneath it. --->
+					<div class="flex-grow-1">
+						<input type="text" class="data-entry-input" name="#arguments.fieldName#" id="#arguments.fieldName#" value="#encodeForHtml(arguments.guid)#" placeholder="#encodeForHtml(placeholder)#" #patternAttribute#>
+						<a id="#arguments.fieldName#_link" href="#encodeForHtml(link)#" target="_blank" class="px-2 small90 wrapurl">#encodeForHtml(arguments.guid)#</a>
+						<div id="#arguments.fieldName#_previous" class="small90">
+							Previous: <a id="#arguments.fieldName#_previous_link" href="#encodeForHtml(link)#" target="_blank" class="wrapurl">#encodeForHtml(arguments.guid)#</a>
+						</div>
+					</div>
 				</div>
 			</fieldset>
 		</cfoutput>
