@@ -173,41 +173,80 @@ limitations under the License.
 			</div>
 		</section>
 		<cfif variables.action EQ "byTaxon">
+			<!--- the cited specimens of a row are linked by catalog number when there are few enough to fit in a link --->
+			<cfset variables.MAX_LINKED_ITEMS = 100>
 			<cfquery name="cit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="cit_result">
+				WITH cited AS (
+					SELECT
+						collection.collection,
+						collection.collection_cde,
+						identification.scientific_name current_name,
+						taxonomy.scientific_name cited_name,
+						taxonomy.taxon_name_id cited_taxon_name_id,
+						citation.type_status,
+						ctcitation_type_status.category type_kind,
+						citation.collection_object_id,
+						citation.publication_id,
+						<!--- the form the specimen search parses; a suffix is left off --->
+						cataloged_item.cat_num_prefix || cataloged_item.cat_num_integer cat_num
+					FROM
+						citation
+						JOIN cataloged_item ON citation.collection_object_id = cataloged_item.collection_object_id
+						JOIN collection ON cataloged_item.collection_id = collection.collection_id
+						LEFT JOIN ctcitation_type_status ON citation.type_status = ctcitation_type_status.type_status
+						JOIN identification ON cataloged_item.collection_object_id = identification.collection_object_id
+							AND identification.accepted_id_fg = 1
+						JOIN taxonomy ON citation.cited_taxon_name_id = taxonomy.taxon_name_id
+					WHERE
+						1 = 1
+						<cfif len(variables.collection_id) GT 0>
+							AND cataloged_item.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
+						</cfif>
+						<cfif variables.ismatch EQ "0">
+							AND identification.scientific_name <> taxonomy.scientific_name
+						<cfelseif variables.ismatch EQ "1">
+							AND identification.scientific_name = taxonomy.scientific_name
+						</cfif>
+				),
+				cited_groups AS (
+					SELECT
+						collection, collection_cde, current_name, cited_name, cited_taxon_name_id, type_status, type_kind,
+						count(*) citations,
+						count(DISTINCT collection_object_id) cited_items,
+						count(DISTINCT publication_id) publications
+					FROM cited
+					GROUP BY
+						collection, collection_cde, current_name, cited_name, cited_taxon_name_id, type_status, type_kind
+				),
+				cited_catalog_numbers AS (
+					SELECT
+						collection_cde, current_name, cited_taxon_name_id, type_status,
+						listagg(cat_num, ',') WITHIN GROUP (ORDER BY cat_num) cat_nums
+					FROM (
+						SELECT DISTINCT cited.collection_cde, cited.current_name, cited.cited_taxon_name_id, cited.type_status, cited.cat_num
+						FROM
+							cited
+							JOIN cited_groups ON cited.collection_cde = cited_groups.collection_cde
+								AND cited.current_name = cited_groups.current_name
+								AND cited.cited_taxon_name_id = cited_groups.cited_taxon_name_id
+								AND nvl(cited.type_status, '-') = nvl(cited_groups.type_status, '-')
+						WHERE
+							cited_groups.cited_items <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.MAX_LINKED_ITEMS#">
+					)
+					GROUP BY
+						collection_cde, current_name, cited_taxon_name_id, type_status
+				)
 				SELECT
-					collection.collection,
-					collection.collection_cde,
-					identification.scientific_name current_name,
-					taxonomy.scientific_name cited_name,
-					taxonomy.taxon_name_id cited_taxon_name_id,
-					citation.type_status,
-					ctcitation_type_status.category type_kind,
-					count(*) citations,
-					count(DISTINCT citation.collection_object_id) cited_items,
-					count(DISTINCT citation.publication_id) publications
+					cited_groups.*,
+					cited_catalog_numbers.cat_nums
 				FROM
-					citation
-					JOIN cataloged_item ON citation.collection_object_id = cataloged_item.collection_object_id
-					JOIN collection ON cataloged_item.collection_id = collection.collection_id
-					LEFT JOIN ctcitation_type_status ON citation.type_status = ctcitation_type_status.type_status
-					JOIN identification ON cataloged_item.collection_object_id = identification.collection_object_id
-						AND identification.accepted_id_fg = 1
-					JOIN taxonomy ON citation.cited_taxon_name_id = taxonomy.taxon_name_id
-				WHERE
-					1 = 1
-					<cfif len(variables.collection_id) GT 0>
-						AND cataloged_item.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
-					</cfif>
-					<cfif variables.ismatch EQ "0">
-						AND identification.scientific_name <> taxonomy.scientific_name
-					<cfelseif variables.ismatch EQ "1">
-						AND identification.scientific_name = taxonomy.scientific_name
-					</cfif>
-				GROUP BY
-					collection.collection, collection.collection_cde, identification.scientific_name, taxonomy.scientific_name, taxonomy.taxon_name_id,
-					citation.type_status, ctcitation_type_status.category
+					cited_groups
+					LEFT JOIN cited_catalog_numbers ON cited_groups.collection_cde = cited_catalog_numbers.collection_cde
+						AND cited_groups.current_name = cited_catalog_numbers.current_name
+						AND cited_groups.cited_taxon_name_id = cited_catalog_numbers.cited_taxon_name_id
+						AND nvl(cited_groups.type_status, '-') = nvl(cited_catalog_numbers.type_status, '-')
 				ORDER BY
-					collection.collection, identification.scientific_name, taxonomy.scientific_name, citation.type_status
+					cited_groups.collection, cited_groups.current_name, cited_groups.cited_name, cited_groups.type_status
 			</cfquery>
 			<section class="row mb-4" aria-labelledby="taxonResultsHeading">
 				<div class="col-12">
@@ -239,8 +278,13 @@ limitations under the License.
 										<cfset variables.sameName = "yes">
 										<cfset variables.sameClass = "">
 									</cfif>
-									<!--- the fixed specimen search cannot search on the cited name, so the link finds the specimens by current identification and type status --->
-									<cfset variables.citedSpecimens = "/Specimens.cfm?execute=true&action=fixedSearch&collection=#encodeForUrl(cit.collection_cde)#&scientific_name=#encodeForUrl('=' & cit.current_name)#&current_id_only=current&type_status=#encodeForUrl('=' & cit.type_status)#">
+									<!--- by catalog number when there are few enough; otherwise, as the fixed specimen search cannot search on the
+										cited name, by current identification and type status --->
+									<cfif len(cit.cat_nums) GT 0>
+										<cfset variables.citedSpecimens = "/Specimens.cfm?execute=true&action=fixedSearch&collection=#encodeForUrl(cit.collection_cde)#&cat_num=#encodeForUrl(cit.cat_nums)#">
+									<cfelse>
+										<cfset variables.citedSpecimens = "/Specimens.cfm?execute=true&action=fixedSearch&collection=#encodeForUrl(cit.collection_cde)#&scientific_name=#encodeForUrl('=' & cit.current_name)#&current_id_only=current&type_status=#encodeForUrl('=' & cit.type_status)#">
+									</cfif>
 									<tr>
 										<td>#encodeForHtml(cit.collection)#</td>
 										<td>#encodeForHtml(cit.current_name)#</td>
