@@ -4528,9 +4528,10 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 					<cfset variables.orderBit = bits[1]>
 					<cfset variables.familyBit = bits[2]>
 				</cfif>
-				<cfquery name="getRemoveList" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getRemoveList_result" timeout="#Application.short_timeout#">
-					SELECT collection_object_id
-					FROM user_search_table
+				<!--- Remove the matching rows and renumber pagesort in two set based statements; removing and renumbering
+					row by row took time proportional to the rows removed times the size of the result. --->
+				<cfquery name="remove" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="remove_result" timeout="#Application.query_timeout#">
+					DELETE FROM user_search_table
 					WHERE 
 						result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 						AND
@@ -4623,49 +4624,24 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 							</cfdefaultcase>
 						</cfswitch>
 				</cfquery>
-				<cfif getRemoveList.recordcount EQ 0>
+				<cfif remove_result.recordcount EQ 0>
 					<cfthrow message="No records identified to remove from search results.">
 				</cfif>
-				<cfset removedCounter = 0>
-				<cfloop query="getRemoveList">
-					<cfquery name="getcurrentvalues" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getcurrentvalues_result" timeout="#Application.short_timeout#">
-						SELECT pagesort
+				<cfset removedCounter = remove_result.recordcount>
+				<cfquery name="renumber" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="renumber_result" timeout="#Application.query_timeout#">
+					MERGE INTO user_search_table target
+					USING (
+						SELECT rowid AS row_ref, ROW_NUMBER() OVER (ORDER BY pagesort) AS new_pagesort
 						FROM user_search_table
-						WHERE 
-							result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
-							AND
-							collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getRemoveList.collection_object_id#">
-					</cfquery>
-					<cfif getcurrentvalues.recordcount NEQ 1>
-						<cfthrow message="Matched other than one record in user search table by collection_object_id.">
-					</cfif>
-					<cfquery name="remove" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="remove_result" timeout="#Application.short_timeout#">
-						DELETE FROM
-							user_search_table
-						WHERE
-							result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
-							AND
-							collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getRemoveList.collection_object_id#">
-					</cfquery>
-					<cfif remove_result.recordcount NEQ 1>
-						<cfthrow message="Tried to remove other than one record in user search table by collection_object_id.">
-					<cfelse>
-						<cfset removedCounter = removedCounter + remove_result.recordcount>
-					</cfif>
-					<cfquery name="movepagedown" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="movepagedown_result" timeout="#Application.short_timeout#">
-						UPDATE
-							user_search_table
-						SET
-							pagesort = pagesort - 1
-						WHERE
-							result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
-							AND
-							pagesort > <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getcurrentvalues.pagesort#">
-					</cfquery>
-				</cfloop>
+						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
+					) renumbered
+					ON (target.rowid = renumbered.row_ref)
+					WHEN MATCHED THEN UPDATE SET target.pagesort = renumbered.new_pagesort
+						WHERE target.pagesort <> renumbered.new_pagesort
+				</cfquery>
 				<cfset row = StructNew()>
 				<cfset row["status"] = "deleted">
-				<cfset row["id"] = "#result_id#">
+				<cfset row["id"] = variables.result_id>
 				<cfset row["count"] = "#removedCounter#">
 				<cfset data[1] = row>
 				<cftransaction action="commit">
@@ -4716,7 +4692,7 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 						AND
 						collection_object_id in ( <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes"> )
 				</cfquery>
-				<cfif getcurrentvalues.recordcount NEQ listlen(collection_object_id)>
+				<cfif getcurrentvalues.recordcount NEQ listlen(variables.collection_object_id)>
 					<cfthrow message="Matched other than the number of items requested to remove in the user search table.">
 				</cfif>
 				<cfquery name="remove" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="remove_result" timeout="#Application.short_timeout#">
@@ -4727,22 +4703,24 @@ Function getSpecSearchColsAutocomplete.  Search for distinct values of fields in
 						AND
 						collection_object_id in ( <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#" list="yes"> )
 				</cfquery>
-				<cfif remove_result.recordcount NEQ  listlen(collection_object_id)>
+				<cfif remove_result.recordcount NEQ  listlen(variables.collection_object_id)>
 					<cfthrow message="Tried to remove other than the number of requested records in user search table.">
 				</cfif>
-				<cfquery name="movepagedown" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="movepagedown_result" timeout="#Application.short_timeout#">
-					UPDATE
-						user_search_table
-					SET
-						pagesort = pagesort - 1
-					WHERE
-						result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
-						AND
-						pagesort > <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getcurrentvalues.pagesort#">
+				<!--- renumber pagesort in one statement; shifting down by one from a single removed row left gaps and duplicates when several were removed --->
+				<cfquery name="renumber" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="renumber_result" timeout="#Application.query_timeout#">
+					MERGE INTO user_search_table target
+					USING (
+						SELECT rowid AS row_ref, ROW_NUMBER() OVER (ORDER BY pagesort) AS new_pagesort
+						FROM user_search_table
+						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
+					) renumbered
+					ON (target.rowid = renumbered.row_ref)
+					WHEN MATCHED THEN UPDATE SET target.pagesort = renumbered.new_pagesort
+						WHERE target.pagesort <> renumbered.new_pagesort
 				</cfquery>
 				<cfset row = StructNew()>
 				<cfset row["status"] = "deleted">
-				<cfset row["id"] = "#result_id#">
+				<cfset row["id"] = variables.result_id>
 				<cfset row["count"] = "#remove_result.recordcount#">
 				<cfset data[1] = row>
 				<cftransaction action="commit">
