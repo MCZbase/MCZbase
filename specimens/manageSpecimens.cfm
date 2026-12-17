@@ -124,6 +124,9 @@ limitations under the License.
 									<a href="/tools/downloadParts.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Parts Report/Download</a>
 								</li>
 								<li class="nav-item mb-1">
+									<a href="/info/part_data_download.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Part Loan History</a>
+								</li>
+								<li class="nav-item mb-1">
 									<a href="/containers/Containers.cfm?execute=true&result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">View Part Containers</a>
 								</li>
 								<li class="nav-item mb-1">
