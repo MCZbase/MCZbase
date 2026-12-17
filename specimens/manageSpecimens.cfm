@@ -16,48 +16,34 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfif NOT isdefined("action")>
-	<cfset action = "manage">
-</cfif>
+<!--- Reached by GET, from the Manage buttons on the specimen search and the Back links on the changeQuery pages. --->
+<cfparam name="url.action" default="manage">
+<cfparam name="url.result_id" default="">
+<!--- Optional targets for the loan and deaccession actions, passed through from the specimen search. --->
+<cfparam name="url.target_loan_id" default="">
+<cfparam name="url.target_deacc_id" default="">
+<cfset variables.action = url.action>
+<cfset variables.result_id = url.result_id>
+<cfset variables.target_loan_id = url.target_loan_id>
+<cfset variables.target_deacc_id = url.target_deacc_id>
 <cfset pageTitle = "Manage Specimens">
 <cfinclude template = "/shared/_header.cfm">
 <cfinclude template = "/specimens/component/manage.cfc">
 
-<cfif isdefined("url.result_id") and len(url.result_id) GT 0>
-	<cfset result_id = url.result_id>
-<cfelseif isdefined("form.result_id") and len(form.result_id) GT 0>
-	<cfset result_id = form.result_id>
-</cfif>
-<cfif not isDefined("result_id") OR len(result_id) EQ 0>
+<cfif len(variables.result_id) EQ 0>
 	<cfthrow message = "No result_id provided to manage.">
 </cfif>
 
-<!--- Optional parameters for loan and deaccession actions where a target may be specified (passed through the search) --->
-<cfif isdefined("url.target_loan_id") and len(url.target_loan_id) GT 0>
-	<cfset target_loan_id = url.target_loan_id>
-<cfelseif isdefined("form.target_loan_id") and len(form.target_loan_id) GT 0>
-	<cfset target_loan_id = form.target_loan_id>
-<cfelse>
-	<cfset target_loan_id = "">
-</cfif>
-<cfif isdefined("url.target_deacc_id") and len(url.target_deacc_id) GT 0>
-	<cfset target_deacc_id = url.target_deacc_id>
-<cfelseif isdefined("form.target_deacc_id") and len(form.target_deacc_id) GT 0>
-	<cfset target_deacc_id = form.target_deacc_id>
-<cfelse>
-	<cfset target_deacc_id = "">
-</cfif>
-
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 
 	<cfcase value="manage">
 		<cfquery name="results" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="results_result">
 			SELECT count(distinct collection_object_id) ct
 			FROM user_search_table
-			WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+			WHERE result_id=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 		</cfquery>
 		<cfif results.ct EQ 0>
-			<cfthrow message = "No results found in user's USER_SEARCH_TABLE for result_id #encodeForHtml(result_id)#.">
+			<cfthrow message = "No results found in user's USER_SEARCH_TABLE for result_id #encodeForHtml(variables.result_id)#.">
 		</cfif>
 		<cfoutput>
 			<style>
@@ -69,94 +55,94 @@ limitations under the License.
 			<div class="container pb-5">
 				<div class="row">
 					<div class="col-12 mt-4">
-						<h1 class="h3 my-3">Manage Specimens in search result [result_id=#encodeForHtml(result_id)#]</h1>
+						<h1 class="h3 my-3">Manage Specimens in search result [result_id=#encodeForHtml(variables.result_id)#]</h1>
 						<h5>Select Form:</h5>
 						<nav class="navbar navbar-expand-sm bg-white navbar-dark p-0">
 							<ul class="navbar-nav d-flex flex-wrap">
 								<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_transactions")>
 									<li class="nav-item mb-1">
-										<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryAccession.cfm?result_id=#encodeForUrl(result_id)#" target="_blank">Accession</a>
+										<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryAccession.cfm?result_id=#encodeForUrl(variables.result_id)#" target="_blank">Accession</a>
 									</li>
 									<li class="nav-item mb-1">
-										<cfif isdefined("target_deacc_id") and len(target_deacc_id) GT 0>
-											<cfquery name="getDeaccession" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
+										<cfif len(variables.target_deacc_id) GT 0>
+											<cfquery name="getDeaccession" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getDeaccession_result">
 												SELECT deacc_number
 												FROM deaccession
-												WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#target_deacc_id#">
+												WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.target_deacc_id#">
 											</cfquery>
-											<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryDeaccession.cfm?result_id=#encodeForUrl(result_id)#&transaction_id=#target_deacc_id#" target="_blank">Deaccession into #getDeaccession.deacc_number#</a>
+											<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryDeaccession.cfm?result_id=#encodeForUrl(variables.result_id)#&transaction_id=#encodeForUrl(variables.target_deacc_id)#" target="_blank">Deaccession into #encodeForHtml(getDeaccession.deacc_number)#</a>
 										<cfelse>
-											<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryDeaccession.cfm?result_id=#encodeForUrl(result_id)#" target="_blank">Add Parts to Deaccession</a>
+											<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryDeaccession.cfm?result_id=#encodeForUrl(variables.result_id)#" target="_blank">Add Parts to Deaccession</a>
 										</cfif>
 									</li>
 									<li class="nav-item mb-1">
-										<cfif isdefined("target_loan_id") and len(target_loan_id) GT 0>
-											<cfquery name="getLoan" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
+										<cfif len(variables.target_loan_id) GT 0>
+											<cfquery name="getLoan" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getLoan_result">
 												SELECT loan_number
 												FROM loan
-												WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#target_loan_id#">
+												WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.target_loan_id#">
 											</cfquery>
-											<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryAddPartsLoan.cfm?result_id=#encodeForUrl(result_id)#&transaction_id=#encodeForUrl(url.target_loan_id)#" target="_blank">Add Parts to Loan #getLoan.loan_number#</a>
+											<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryAddPartsLoan.cfm?result_id=#encodeForUrl(variables.result_id)#&transaction_id=#encodeForUrl(variables.target_loan_id)#" target="_blank">Add Parts to Loan #encodeForHtml(getLoan.loan_number)#</a>
 										<cfelse>
-											<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryAddPartsLoan.cfm?result_id=#encodeForUrl(result_id)#" target="_blank">Add Parts To Loan</a>
+											<a class="nav-link btn btn-xs btn-secondary" href="/specimens/changeQueryAddPartsLoan.cfm?result_id=#encodeForUrl(variables.result_id)#" target="_blank">Add Parts To Loan</a>
 										</cfif>
 									</li>
 								</cfif>
 								<li class="nav-item mb-1">
-									<a href="/specimens/changeQueryCollectors.cfm?result_id=#encodeForUrl(result_id)#" class="btn btn-secondary btn-xs nav-link" target="_blank">Collectors/Preparators</a>
+									<a href="/specimens/changeQueryCollectors.cfm?result_id=#encodeForUrl(variables.result_id)#" class="btn btn-secondary btn-xs nav-link" target="_blank">Collectors/Preparators</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/specimens/changeQueryCollEvent.cfm?result_id=#encodeForURL(result_id)#" class="nav-link btn btn-xs btn-secondary" target="_blank">Collecting Events</a>
+									<a href="/specimens/changeQueryCollEvent.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-xs btn-secondary" target="_blank">Collecting Events</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/specimens/changeQueryLocality.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Localities</a>
+									<a href="/specimens/changeQueryLocality.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Localities</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/specimens/changeQueryEncumbrance.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Encumbrances</a>
+									<a href="/specimens/changeQueryEncumbrance.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Encumbrances</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/specimens/changeQueryIdentification.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Identifications</a>
+									<a href="/specimens/changeQueryIdentification.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Identifications</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/bnhmMaps/SpecimensByLocality.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs">Map Localities</a>
+									<a href="/bnhmMaps/SpecimensByLocality.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs">Map Localities</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/tools/downloadParts.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Parts Report/Download</a>
+									<a href="/tools/downloadParts.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Parts Report/Download</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/info/part_data_download.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Part Loan History</a>
+									<a href="/info/part_data_download.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Part Loan History</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/containers/Containers.cfm?execute=true&result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">View Part Containers</a>
+									<a href="/containers/Containers.cfm?execute=true&result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">View Part Containers</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/containers/partLocations.cfm?execute=true&result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Part Location Report</a>
+									<a href="/containers/partLocations.cfm?execute=true&result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Part Location Report</a>
 								</li>
 								<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_container")>
 									<li class="nav-item mb-1">
-										<a href="/specimens/changeQueryPartContainers.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Change Part Containers</a>
+										<a href="/specimens/changeQueryPartContainers.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Change Part Containers</a>
 									</li>
 								</cfif>
 								<li class="nav-item mb-1">
-									<a href="/specimens/changeQueryParts.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Modify Parts</a>
+									<a href="/specimens/changeQueryParts.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Modify Parts</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/specimens/changeQueryNamedCollection.cfm?result_id=#encodeForURL(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Named Group</a>
+									<a href="/specimens/changeQueryNamedCollection.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Named Group</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/Reports/report_printer.cfm?result_id=#encodeForUrl(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Print Labels</a>
+									<a href="/Reports/report_printer.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Print Labels</a>
 								</li>
 								<li class="nav-item mb-1">
-									<a href="/specimens/changeQuerySpecimenRemark.cfm?result_id=#encodeForURL(result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Append Cataloged Item Remarks</a>
+									<a href="/specimens/changeQuerySpecimenRemark.cfm?result_id=#encodeForUrl(variables.result_id)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Append Cataloged Item Remarks</a>
 								</li>
 								<li class="nav-item mb-1">
-									<cfset crlf = chr(13) & chr(10) >
+									<cfset variables.crlf = chr(13) & chr(10)>
 									<!--- could use a longer query, but idea is to give them just a very short one that includes the result_id, and does something useful that the search result doesn (show counts of distinct taxa), they can work with the schema to figure out what other fields they may want to answer other questions --->
 									<!---  
 									<cfset query="SELECT count(flat.collection_object_id) ct, flat.scientific_name, flat.collection, flat.collectors, flat.spec_locality, flat.country, flat.author_text, flat.toptypestatus #crlf#FROM user_search_table#crlf#JOIN flat ON user_search_table.collection_object_id = flat.collection_object_id#crlf#WHERE user_search_table.result_id='#result_id#'#crlf#GROUP BY flat.scientific_name, flat.collection, flat.collectors, flat.spec_locality, flat.country,flat.author_text, flat.toptypestatus#crlf#ORDER BY count(flat.collection_object_id) desc">
 									---->
-									<cfset query="SELECT count(flat.collection_object_id) ct, scientific_name, author_text sciname_author #crlf#FROM user_search_table#crlf#JOIN flat ON user_search_table.collection_object_id = flat.collection_object_id#crlf#WHERE user_search_table.result_id='#result_id#'#crlf#GROUP BY scientific_name, author_text#crlf#ORDER BY count(flat.collection_object_id) desc">
-									<a href="/tools/userSQL.cfm?sql=#encodeForURL(query)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Run SQL Queries on this Result</a>
+									<cfset variables.userQuery="SELECT count(flat.collection_object_id) ct, scientific_name, author_text sciname_author #variables.crlf#FROM user_search_table#variables.crlf#JOIN flat ON user_search_table.collection_object_id = flat.collection_object_id#variables.crlf#WHERE user_search_table.result_id='#variables.result_id#'#variables.crlf#GROUP BY scientific_name, author_text#variables.crlf#ORDER BY count(flat.collection_object_id) desc">
+									<a href="/tools/userSQL.cfm?sql=#encodeForUrl(variables.userQuery)#" class="nav-link btn btn-secondary btn-xs" target="_blank">Run SQL Queries on this Result</a>
 								</li>
 	<!---
 
@@ -195,7 +181,7 @@ limitations under the License.
          	   				url: "/specimens/component/search.cfc",
             					data: { 
 										method: 'removeItemsFromResult', 
-										result_id: '#result_id#',
+										result_id: '#encodeForJavaScript(variables.result_id)#',
 										grouping_criterion: 'collection_cde',
 										grouping_value: collection_cde 
 									},
@@ -218,7 +204,7 @@ limitations under the License.
          	   				url: "/specimens/component/search.cfc",
             					data: { 
 										method: 'removeItemsFromResult', 
-										result_id: '#result_id#',
+										result_id: '#encodeForJavaScript(variables.result_id)#',
 										grouping_criterion: 'prefix',
 										grouping_value: prefix 
 									},
@@ -241,7 +227,7 @@ limitations under the License.
          	   				url: "/specimens/component/search.cfc",
             					data: { 
 										method: 'removeItemsFromResult', 
-										result_id: '#result_id#',
+										result_id: '#encodeForJavaScript(variables.result_id)#',
 										grouping_criterion: 'country',
 										grouping_value: continentCountryString 
 									},
@@ -264,7 +250,7 @@ limitations under the License.
          	   				url: "/specimens/component/search.cfc",
             					data: { 
 										method: 'removeItemsFromResult', 
-										result_id: '#result_id#',
+										result_id: '#encodeForJavaScript(variables.result_id)#',
 										grouping_criterion: 'family',
 										grouping_value: orderFamilyString 
 									},
@@ -287,7 +273,7 @@ limitations under the License.
          	   				url: "/specimens/component/search.cfc",
             					data: { 
 										method: 'removeItemsFromResult', 
-										result_id: '#result_id#',
+										result_id: '#encodeForJavaScript(variables.result_id)#',
 										grouping_criterion: 'parts',
 										grouping_value: orderPartsString 
 									},
@@ -310,7 +296,7 @@ limitations under the License.
          	   				url: "/specimens/component/search.cfc",
             					data: { 
 										method: 'removeItemsFromResult', 
-										result_id: '#result_id#',
+										result_id: '#encodeForJavaScript(variables.result_id)#',
 										grouping_criterion: 'preserve_method',
 										grouping_value: orderPreservationsString 
 									},
@@ -329,12 +315,12 @@ limitations under the License.
 							} 
 							function resultModifiedHere() { 
 								var result_id = $("##result_id_fixedSearch").val();
-								bc.postMessage({"source":"manage","result_id":"#result_id#"});
+								bc.postMessage({"source":"manage","result_id":"#encodeForJavaScript(variables.result_id)#"});
 							}
 
 							bc.onmessage = function (message) { 
 								console.log(message);
-								if (message.data.source == "search" &&  message.data.result_id == "#result_id#") { 
+								if (message.data.source == "search" &&  message.data.result_id == "#encodeForJavaScript(variables.result_id)#") {
 									reloadSummarySections();
 								}  
 							} 
@@ -346,67 +332,67 @@ limitations under the License.
 								function reloadSummarySections() { 
 									var prefix = "Updated Summary of ";
 									var suffix = " cataloged item records in modified result set that will be affected:";
-									loadPrefixesSummaryHTML ("#result_id#","prefixesSummaryDiv");
-									loadCatalogedItemCount ("#result_id#","catItemCountDiv",prefix,suffix);
-									loadGeoreferenceSummaryHTML("#result_id#","georefDiv");
-									loadGeoreferenceCount ("#result_id#","georefCountDiv","",""); 
-									loadCollectionsSummaryHTML ("#result_id#","collectionsSummaryDiv");
-									loadCountriesSummaryHTML ("#result_id#","countriesSummaryDiv");
-									loadFamiliesSummaryHTML ("#result_id#","familiesSummaryDiv");
+									loadPrefixesSummaryHTML ("#encodeForJavaScript(variables.result_id)#","prefixesSummaryDiv");
+									loadCatalogedItemCount ("#encodeForJavaScript(variables.result_id)#","catItemCountDiv",prefix,suffix);
+									loadGeoreferenceSummaryHTML("#encodeForJavaScript(variables.result_id)#","georefDiv");
+									loadGeoreferenceCount ("#encodeForJavaScript(variables.result_id)#","georefCountDiv","","");
+									loadCollectionsSummaryHTML ("#encodeForJavaScript(variables.result_id)#","collectionsSummaryDiv");
+									loadCountriesSummaryHTML ("#encodeForJavaScript(variables.result_id)#","countriesSummaryDiv");
+									loadFamiliesSummaryHTML ("#encodeForJavaScript(variables.result_id)#","familiesSummaryDiv");
 									<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_transactions")>
-										loadAccessionsSummaryHTML ("#result_id#","accessionsSummaryDiv");
+										loadAccessionsSummaryHTML ("#encodeForJavaScript(variables.result_id)#","accessionsSummaryDiv");
 									</cfif>
-									loadLocalitiesSummaryHTML ("#result_id#","localitiesSummaryDiv");
-									loadCollEventsSummaryHTML ("#result_id#","collEventsSummaryDiv");
-									loadPartsSummaryHTML ("#result_id#","partsSummaryDiv");
-									loadPreservationsSummaryHTML ("#result_id#","preservationsSummaryDiv");
+									loadLocalitiesSummaryHTML ("#encodeForJavaScript(variables.result_id)#","localitiesSummaryDiv");
+									loadCollEventsSummaryHTML ("#encodeForJavaScript(variables.result_id)#","collEventsSummaryDiv");
+									loadPartsSummaryHTML ("#encodeForJavaScript(variables.result_id)#","partsSummaryDiv");
+									loadPreservationsSummaryHTML ("#encodeForJavaScript(variables.result_id)#","preservationsSummaryDiv");
 								} 
 							</script>
-							<cfset blockgeoref = getGeoreferenceSummaryHTML(result_id = "#result_id#")>
-							<cfset georefCount = getGeoreferenceCount(result_id = "#result_id#")>
+							<cfset variables.blockgeoref = getGeoreferenceSummaryHTML(result_id = variables.result_id)>
+							<cfset variables.georefCount = getGeoreferenceCount(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3">
-								<div class="card-header h4">Georeferences (<span id="georefCountDiv">#georefCount#</span>)</div>
+								<div class="card-header h4">Georeferences (<span id="georefCountDiv">#variables.georefCount#</span>)</div>
 								<div class="card-body" id="georefDiv">
-									#blockGeoref#
+									#variables.blockgeoref#
 								</div>
 							</div>
-							<cfset blockcolls = getCollectionsSummaryHTML(result_id = "#result_id#")>
+							<cfset variables.blockcolls = getCollectionsSummaryHTML(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3" id="collectionsSummaryDiv">
-								#blockcolls#
+								#variables.blockcolls#
 							</div>
-							<cfset blockprefixes = getPrefixesSummaryHTML(result_id = "#result_id#")>
+							<cfset variables.blockprefixes = getPrefixesSummaryHTML(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3" id="prefixesSummaryDiv">
-								#blockprefixes#
+								#variables.blockprefixes#
 							</div>
-							<cfset blockcountries = getCountriesSummaryHTML(result_id = "#result_id#")>
+							<cfset variables.blockcountries = getCountriesSummaryHTML(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3" id="countriesSummaryDiv">
-								#blockcountries#
+								#variables.blockcountries#
 							</div>
-							<cfset blockfamilies = getFamiliesSummaryHTML(result_id = "#result_id#")>
+							<cfset variables.blockfamilies = getFamiliesSummaryHTML(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3" id="familiesSummaryDiv">
-								#blockfamilies#
+								#variables.blockfamilies#
 							</div>
-							<cfset blockparts = getPartsSummaryHTML(result_id = "#result_id#")>
+							<cfset variables.blockparts = getPartsSummaryHTML(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3" id="partsSummaryDiv">
-								#blockparts#
+								#variables.blockparts#
 							</div>
-							<cfset blockpreservations = getPreservationsSummaryHTML(result_id = "#result_id#")>
+							<cfset variables.blockpreservations = getPreservationsSummaryHTML(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3" id="preservationsSummaryDiv">
-								#blockpreservations#
+								#variables.blockpreservations#
 							</div>
 							<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_transactions")>
-								<cfset blockaccessions = getAccessionsSummaryHTML(result_id = "#result_id#")>
+								<cfset variables.blockaccessions = getAccessionsSummaryHTML(result_id = variables.result_id)>
 								<div class="card bg-light border-secondary mb-3" id="accessionsSummaryDiv">
-									#blockaccessions#
+									#variables.blockaccessions#
 								</div>
 							</cfif>
-							<cfset blocklocalities = getLocalitiesSummaryHTML(result_id = "#result_id#")>
+							<cfset variables.blocklocalities = getLocalitiesSummaryHTML(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3" id="localitiesSummaryDiv">
-								#blocklocalities#
+								#variables.blocklocalities#
 							</div>
-							<cfset blockcollevents = getCollEventsSummaryHTML(result_id = "#result_id#")>
+							<cfset variables.blockcollevents = getCollEventsSummaryHTML(result_id = variables.result_id)>
 							<div class="card bg-light border-secondary mb-3" id="collEventsSummaryDiv">
-								#blockcollevents#
+								#variables.blockcollevents#
 							</div>
 						</div>
 					</div>
