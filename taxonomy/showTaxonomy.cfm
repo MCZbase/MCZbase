@@ -36,6 +36,21 @@ limitations under the License.
 				FROM taxonomy 
 				WHERE upper(scientific_name) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(scientific_name)#">
 			</cfquery>
+			<cfif getTID.recordcount EQ 0 AND listlen(variables.scientific_name," ") GT 1>
+				<!--- Links built from a name displayed with its authorship (e.g. Aus bus (Smith, 1900)) carry the authorship: redirect to the name alone. --->
+				<cfquery name="getNameFromNameAuthor" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getNameFromNameAuthor_result">
+					SELECT DISTINCT scientific_name
+					FROM taxonomy
+					WHERE
+						author_text IS NOT NULL
+						AND upper(scientific_name || ' ' || author_text) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(variables.scientific_name)#">
+				</cfquery>
+				<cfif getNameFromNameAuthor.recordcount EQ 1>
+					<cfheader statuscode="301" statustext="Moved permanently">
+					<cfheader name="Location" value="/name/#EncodeForURL(getNameFromNameAuthor.scientific_name)#">
+					<cfabort>
+				</cfif>
+			</cfif>
 			<cfif getTID.recordcount is 1>
 				<!---  taxon record is unique match on scientific name. --->
 				<cfset tnid=getTID.taxon_name_id>
