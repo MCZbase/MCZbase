@@ -153,7 +153,8 @@ limitations under the License.
 				<label for="#arguments.fieldName#_guid_type" class="sr-only">GUID type</label>
 				<div class="d-flex align-items-start">
 					<select name="#arguments.fieldName#_guid_type" id="#arguments.fieldName#_guid_type" class="data-entry-select w-auto flex-shrink-0">
-						<cfif NOT guidTypeMatched>
+						<!--- A blank type lets the type be removed along with the guid. --->
+						<cfif guidTypes.recordcount GT 1 OR NOT guidTypeMatched>
 							<option value=""></option>
 						</cfif>
 						<cfloop query="guidTypes">
