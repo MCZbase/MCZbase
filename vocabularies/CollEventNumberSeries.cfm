@@ -79,8 +79,12 @@ limitations under the License.
 												<input type="text" id="number_series" name="number_series" class="data-entry-input" value="#encodeForHtml(variables.number_series)#" aria-labelledby="number_series_label" >
 											</div>
 											<div class="col-md-6">
-												<label for="pattern" class="data-entry-label" id="pattern_label">Pattern</label>
-												<input type="text" id="pattern" name="pattern" class="data-entry-input" value="#encodeForHtml(variables.pattern)#" aria-labelledby="pattern_label" >
+												<span class="data-entry-label">
+													<label for="pattern" id="pattern_label">Pattern</label>
+													<span class="text-secondary small">(</span><button type="button" class="rules" onclick="$('##pattern').val('NULL');">NULL<span class="sr-only">: find series without a pattern</span></button>,
+													<button type="button" class="rules" onclick="$('##pattern').val('NOT NULL');">NOT NULL<span class="sr-only">: find series with any pattern</span></button><span class="text-secondary small">)</span>
+												</span>
+												<input type="text" id="pattern" name="pattern" class="data-entry-input" value="#encodeForHtml(variables.pattern)#">
 											</div>
 										</div>
 										<div class="form-row mb-2">

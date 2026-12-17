@@ -42,17 +42,23 @@ limitations under the License.
 					left join coll_event_number on coll_event_number.coll_event_num_series_id = coll_event_num_series.coll_event_num_series_id
 			WHERE
 				coll_event_num_series.coll_event_num_series_id is not null
-				<cfif isDefined("number_series") and len(number_series) gt 0>
-					and number_series like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#number_series#%">
+				<cfif isDefined("arguments.number_series") AND len(arguments.number_series) GT 0>
+					and number_series like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#arguments.number_series#%">
 				</cfif>
-				<cfif isDefined("number") and len(number) gt 0>
-					and coll_event_number like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#number#">
+				<cfif isDefined("arguments.number") AND len(arguments.number) GT 0>
+					and coll_event_number like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.number#">
 				</cfif>
-				<cfif isDefined("pattern") and len(pattern) gt 0>
-					and pattern like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#pattern#">
+				<cfif isDefined("arguments.pattern") AND len(arguments.pattern) GT 0>
+					<cfif arguments.pattern EQ "NULL">
+						and pattern IS NULL
+					<cfelseif arguments.pattern EQ "NOT NULL">
+						and pattern IS NOT NULL
+					<cfelse>
+						and pattern like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.pattern#">
+					</cfif>
 				</cfif>
-				<cfif isDefined("remarks") and len(remarks) gt 0>
-					and remarks like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#remarks#">
+				<cfif isDefined("arguments.remarks") AND len(arguments.remarks) GT 0>
+					and remarks like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#arguments.remarks#">
 				</cfif>
 			group by 
 				number_series, coll_event_num_series.coll_event_num_series_id, pattern, remarks,
