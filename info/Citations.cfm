@@ -215,6 +215,8 @@ limitations under the License.
 		<cfif variables.action EQ "byTaxon">
 			<!--- the cited specimens of a row are linked by catalog number when there are few enough to fit in a link --->
 			<cfset variables.MAX_LINKED_ITEMS = 100>
+			<!--- and are listed by guid when there are only a few --->
+			<cfset variables.MAX_LISTED_GUIDS = 3>
 			<cfquery name="cit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="cit_result">
 				WITH cited AS (
 					SELECT
@@ -281,16 +283,40 @@ limitations under the License.
 					)
 					GROUP BY
 						collection_cde, current_name, cited_taxon_name_id, type_status
+				),
+				cited_guids AS (
+					SELECT
+						few_cited.collection_cde, few_cited.current_name, few_cited.cited_taxon_name_id, few_cited.type_status,
+						listagg(flat.guid, ',') WITHIN GROUP (ORDER BY flat.guid) guids
+					FROM (
+						SELECT DISTINCT cited.collection_cde, cited.current_name, cited.cited_taxon_name_id, cited.type_status, cited.collection_object_id
+						FROM
+							cited
+							JOIN cited_groups ON cited.collection_cde = cited_groups.collection_cde
+								AND cited.current_name = cited_groups.current_name
+								AND cited.cited_taxon_name_id = cited_groups.cited_taxon_name_id
+								AND nvl(cited.type_status, '-') = nvl(cited_groups.type_status, '-')
+						WHERE
+							cited_groups.cited_items <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.MAX_LISTED_GUIDS#">
+					) few_cited
+						JOIN flat ON few_cited.collection_object_id = flat.collection_object_id
+					GROUP BY
+						few_cited.collection_cde, few_cited.current_name, few_cited.cited_taxon_name_id, few_cited.type_status
 				)
 				SELECT
 					cited_groups.*,
-					cited_catalog_numbers.cat_nums
+					cited_catalog_numbers.cat_nums,
+					cited_guids.guids
 				FROM
 					cited_groups
 					LEFT JOIN cited_catalog_numbers ON cited_groups.collection_cde = cited_catalog_numbers.collection_cde
 						AND cited_groups.current_name = cited_catalog_numbers.current_name
 						AND cited_groups.cited_taxon_name_id = cited_catalog_numbers.cited_taxon_name_id
 						AND nvl(cited_groups.type_status, '-') = nvl(cited_catalog_numbers.type_status, '-')
+					LEFT JOIN cited_guids ON cited_groups.collection_cde = cited_guids.collection_cde
+						AND cited_groups.current_name = cited_guids.current_name
+						AND cited_groups.cited_taxon_name_id = cited_guids.cited_taxon_name_id
+						AND nvl(cited_groups.type_status, '-') = nvl(cited_guids.type_status, '-')
 				ORDER BY
 					cited_groups.collection, cited_groups.current_name, cited_groups.cited_name, cited_groups.type_status
 			</cfquery>
@@ -341,7 +367,13 @@ limitations under the License.
 										<td>#encodeForHtml(cit.type_status)#</td>
 										<td>#encodeForHtml(cit.type_kind)#</td>
 										<td>#cit.citations#</td>
-										<td><a href="#variables.citedSpecimens#" target="_blank">#cit.cited_items#</a></td>
+										<td>
+											<a href="#variables.citedSpecimens#" target="_blank">#cit.cited_items#</a>
+											<cfif len(cit.guids) GT 0>
+												<cfset variables.guidSeparator = "">
+												(<cfloop list="#cit.guids#" index="variables.oneGuid">#variables.guidSeparator#<a href="/guid/#encodeForUrl(variables.oneGuid)#" target="_blank">#encodeForHtml(variables.oneGuid)#</a><cfset variables.guidSeparator = ", "></cfloop>)
+											</cfif>
+										</td>
 										<td><a href="/Publications.cfm?execute=true&cited_taxon=#encodeForUrl('=' & cit.cited_name)#&accepted_for_cited_taxon=#encodeForUrl('=' & cit.current_name)#&cites_collection=#encodeForUrl(cit.collection_cde)#" target="_blank">#cit.publications#</a></td>
 									</tr>
 								</cfloop>
