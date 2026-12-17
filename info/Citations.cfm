@@ -91,7 +91,7 @@ limitations under the License.
 					Type specimens are cataloged items with at least one primary or secondary type citation (holotypes, paratypes and the like).
 					Counts link to the matching specimens or publications.
 				</p>
-				<table class="table table-sm table-responsive d-lg-table sortable" aria-labelledby="summaryHeading">
+				<table id="summaryTable" class="table table-sm table-responsive d-lg-table sortable" aria-labelledby="summaryHeading">
 					<thead>
 						<tr>
 							<th scope="col">Collection</th>
@@ -116,7 +116,7 @@ limitations under the License.
 						</cfloop>
 					</tbody>
 					<tfoot>
-						<tr>
+						<tr class="sortbottom">
 							<th scope="row">All collections</th>
 							<td>#citTotal.citations#</td>
 							<td>#citTotal.cited_items#</td>
@@ -216,7 +216,7 @@ limitations under the License.
 						<cfif variables.ismatch EQ "1">that are the same<cfelseif variables.ismatch EQ "0">that differ</cfif>
 					</h2>
 					<cfif cit.recordcount GT 0>
-						<table class="table table-sm table-responsive d-xl-table table-striped sortable" aria-labelledby="taxonResultsHeading">
+						<table id="taxonResultsTable" class="table table-sm table-responsive d-xl-table table-striped sortable" aria-labelledby="taxonResultsHeading">
 							<thead>
 								<tr>
 									<th scope="col">Current Identification</th>

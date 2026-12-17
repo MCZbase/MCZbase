@@ -148,7 +148,7 @@ limitations under the License.
 					</form>
 					<h2 class="h3" id="partsHeading">#parts.recordcount# part<cfif parts.recordcount NEQ 1>s</cfif></h2>
 					<cfif parts.recordcount GT 0>
-						<table class="table table-sm table-responsive table-striped sortable" aria-labelledby="partsHeading">
+						<table id="partsTable" class="table table-sm table-responsive table-striped sortable" aria-labelledby="partsHeading">
 							<thead>
 								<tr>
 									<th scope="col">Cataloged Item</th>

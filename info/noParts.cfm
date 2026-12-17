@@ -130,7 +130,7 @@ limitations under the License.
 				<cfif summary.recordcount EQ 0>
 					<p>No cataloged items lack parts.</p>
 				<cfelse>
-					<table class="table table-sm table-responsive d-md-table sortable">
+					<table id="summaryTable" aria-labelledby="summaryHeading" class="table table-sm table-responsive d-md-table sortable">
 						<thead>
 							<tr>
 								<th scope="col">Collection</th>
@@ -158,7 +158,7 @@ limitations under the License.
 					</h2>
 					<cfif partless.recordcount GT 0>
 						<a class="btn btn-xs btn-secondary mb-2" href="/info/noParts.cfm?action=csv&collection_id=#encodeForUrl(variables.collection_id)#">Download as CSV</a>
-						<table class="table table-sm table-responsive d-xl-table table-striped sortable">
+						<table id="partlessTable" aria-labelledby="partlessHeading" class="table table-sm table-responsive d-xl-table table-striped sortable">
 							<thead>
 								<tr>
 									<th scope="col">Cataloged Item</th>
