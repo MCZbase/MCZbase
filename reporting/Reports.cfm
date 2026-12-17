@@ -45,6 +45,10 @@ Landing pad page with lists of various self service reports.
 					<li class="py-1"><a href="/info/slacker.cfm?action=projCounts">Counts of Transactions and Publications for Projects</a></li>
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_publications")>
 						<li class="py-1"><a href="/info/slacker.cfm?action=pubNoAuth">Publications without Authors</a></li>
+						<li class="py-1"><a href="/info/Citations.cfm">Citation Statistics</a> &ndash; Citations, cited specimens, publications and type specimens per collection; citations by cited name and current identification</li>
+					</cfif>
+					<cfif isdefined("session.roles") and listFindNoCase(session.roles,"manage_agents")>
+						<li class="py-1"><a href="/info/dupAgent.cfm">Duplicate Agents</a> &ndash; Pairs of agents that share a name, with the uses of each, to mark bad duplicates for merging</li>
 					</cfif>
 					<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_locality")>
 				 		<li class="py-1"><a href="/reporting/UnknownSovereignNation.cfm">Unknown Sovereign Nation</a> &ndash; Find localities with [unknown] Sovereign Nation for cleanup.</li>
@@ -58,7 +62,6 @@ Landing pad page with lists of various self service reports.
 						<h2 class="h3">Broken or Problematic Reports</h1>
 						<li><a href="/info/mia_in_genbank.cfm">Genbank Missing Data</a></li>
 						<li><a href="/info/slacker.cfm">Suspect Data in publications, projects, etc</a></li>
-						<li><a href="/info/dupAgent.cfm">Duplicate Agents</a></li>
 						<li><a href="/Admin/bad_taxonomy.cfm">Invalid Taxonomy</a></li>
 						<li><a href="/tools/TaxonomyScriptGap.cfm">Taxonomy Gaps</a></li>
 					</cfif>

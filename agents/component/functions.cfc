@@ -740,6 +740,133 @@ limitations under the License.
 	<cfreturn #theResult#>
 </cffunction>
 
+<!--- record in the internal remarks of two agents that they are different agents, each remark naming the other
+ agent and giving the reasons, for agents that might otherwise be taken for duplicates (see /info/dupAgent.cfm).
+ @param agent_id one of the two agents.
+ @param other_agent_id the other agent.
+ @param reason why the two are different agents, required.
+ @return a json result containing status=1 and a message on success, status=0 and a message when the reason is
+  too short or too long, the two are already recorded as different, or a remarks field would become too long,
+  otherwise a http 500 status with message.
+--->
+<cffunction name="recordNotSameAgent" returntype="any" access="remote" returnformat="json">
+	<cfargument name="agent_id" type="string" required="yes">
+	<cfargument name="other_agent_id" type="string" required="yes">
+	<cfargument name="reason" type="string" required="yes">
+
+	<!--- /info/dupAgent.cfm finds these two markers, the second with the other agent's id, to stop listing the pair --->
+	<cfset var NOT_SAME_MARKER = "[not the same agent as ">
+	<cfset var AGENT_ID_MARKER = "(Agent ID: ">
+	<cfset var MIN_REASON = 20>
+	<cfset var MAX_REASON = 1000>
+	<cfset var MAX_REMARKS_BYTES = 4000>
+	<cfset var theResult = queryNew("status, message")>
+	<cfset var reasonText = trim(arguments.reason)>
+	<cfset var problem = "">
+	<cfset var agentNames = structNew()>
+	<cfset var agentRemarks = structNew()>
+	<cfset var newRemarks = structNew()>
+	<cfset var thisId = "">
+	<cfset var otherId = "">
+	<cfset var agentTypes = structNew()>
+	<cfset var recordedBy = session.username>
+	<cftransaction>
+		<cftry>
+			<cfif NOT isValid("integer", arguments.agent_id) OR NOT isValid("integer", arguments.other_agent_id) OR arguments.agent_id EQ arguments.other_agent_id>
+				<cfthrow message="Unable to record, two different agents must be given.">
+			</cfif>
+			<cfif len(reasonText) LT MIN_REASON>
+				<cfset problem = "Give the reasons these are different agents in at least #MIN_REASON# characters.">
+			<cfelseif len(reasonText) GT MAX_REASON>
+				<cfset problem = "Give the reasons in no more than #MAX_REASON# characters.">
+			</cfif>
+			<cfquery name="agentsToRecord" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="agentsToRecord_result">
+				SELECT
+					agent.agent_id,
+					agent.agent_type,
+					agent.agent_remarks,
+					agent_name.agent_name
+				FROM
+					agent
+					JOIN agent_name ON agent.preferred_agent_name_id = agent_name.agent_name_id
+				WHERE
+					agent.agent_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#arguments.agent_id#,#arguments.other_agent_id#" list="yes">)
+				FOR UPDATE OF agent.agent_remarks
+			</cfquery>
+			<cfif agentsToRecord.recordcount NEQ 2>
+				<cfthrow message="Unable to record, both agents must exist.">
+			</cfif>
+			<cfloop query="agentsToRecord">
+				<cfset agentNames[agentsToRecord.agent_id] = agentsToRecord.agent_name>
+				<cfset agentRemarks[agentsToRecord.agent_id] = agentsToRecord.agent_remarks>
+				<cfset agentTypes[agentsToRecord.agent_id] = agentsToRecord.agent_type>
+			</cfloop>
+			<!--- the user's own agent name, with their login, as the agent page shows who made a change --->
+			<cfif isDefined("session.myagentid") AND isValid("integer", session.myagentid)>
+				<cfquery name="recorder" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="recorder_result">
+					SELECT agent_name.agent_name
+					FROM
+						agent
+						JOIN agent_name ON agent.preferred_agent_name_id = agent_name.agent_name_id
+					WHERE
+						agent.agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#session.myagentid#">
+				</cfquery>
+				<cfif recorder.recordcount EQ 1>
+					<cfset recordedBy = "#recorder.agent_name# (#session.username#)">
+				</cfif>
+			</cfif>
+			<!--- remarks are HTML, edited in a rich text editor and shown unescaped on the agent page, so the text is encoded here --->
+			<cfloop list="#arguments.agent_id#,#arguments.other_agent_id#" index="thisId">
+				<cfif thisId EQ arguments.agent_id>
+					<cfset otherId = arguments.other_agent_id>
+				<cfelse>
+					<cfset otherId = arguments.agent_id>
+				</cfif>
+				<cfif len(problem) EQ 0 AND findNoCase(NOT_SAME_MARKER, agentRemarks[thisId]) GT 0 AND findNoCase("#AGENT_ID_MARKER##otherId#)]", agentRemarks[thisId]) GT 0>
+					<cfset problem = "Agent #thisId# is already recorded as not the same agent as agent #otherId#.">
+				</cfif>
+				<!--- in the form of the heading of the agent edit page, e.g. [not the same agent as person 'J. D. Smith' (Agent ID: 51120)] --->
+				<cfset newRemarks[thisId] = "<p>#NOT_SAME_MARKER##encodeForHtml(agentTypes[otherId])# '#encodeForHtml(agentNames[otherId])#' #AGENT_ID_MARKER##otherId#)] Reasoning: #encodeForHtml(reasonText)# (recorded #dateFormat(now(), 'yyyy-mm-dd')# by #encodeForHtml(recordedBy)#)</p>">
+			</cfloop>
+			<cfif len(problem) GT 0>
+				<cfset queryAddRow(theResult, 1)>
+				<cfset querySetCell(theResult, "status", "0", 1)>
+				<cfset querySetCell(theResult, "message", problem, 1)>
+				<cftransaction action="rollback">
+				<cfreturn theResult>
+			</cfif>
+			<cfloop list="#arguments.agent_id#,#arguments.other_agent_id#" index="thisId">
+				<cfquery name="addRemark" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="addRemark_result">
+					UPDATE agent
+					SET agent_remarks = agent_remarks || <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newRemarks[thisId]#">
+					WHERE
+						agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#thisId#">
+						AND nvl(lengthb(agent_remarks), 0) + lengthb(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#newRemarks[thisId]#">) <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#MAX_REMARKS_BYTES#">
+				</cfquery>
+				<cfif addRemark_result.recordcount NEQ 1>
+					<cfset queryAddRow(theResult, 1)>
+					<cfset querySetCell(theResult, "status", "0", 1)>
+					<cfset querySetCell(theResult, "message", "The remarks of agent #thisId# are too long to add this to. Shorten the reasons, or edit the agent's remarks.", 1)>
+					<cftransaction action="rollback">
+					<cfreturn theResult>
+				</cfif>
+			</cfloop>
+			<cfset queryAddRow(theResult, 1)>
+			<cfset querySetCell(theResult, "status", "1", 1)>
+			<cfset querySetCell(theResult, "message", "Recorded in the remarks of agents #arguments.agent_id# and #arguments.other_agent_id# that they are not the same agent.", 1)>
+			<cftransaction action="commit">
+		<cfcatch>
+			<cftransaction action="rollback">
+			<cfset error_message = cfcatchToErrorMessage(cfcatch)>
+			<cfset function_called = "#GetFunctionCalledName()#">
+			<cfscript> reportError(function_called="#function_called#",error_message="#error_message#");</cfscript>
+			<cfabort>
+		</cfcatch>
+		</cftry>
+	</cftransaction>
+	<cfreturn theResult>
+</cffunction>
+
 <!--- delete a relationship between two agents. 
  @param agent_id the agent for which to delete the relationship
  @param related_agent_id the agent in the relationship
