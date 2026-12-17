@@ -19,8 +19,12 @@ limitations under the License.
 ---><cfif isdefined("cgi.REDIRECT_URL") and len(cgi.REDIRECT_URL) gt 0>
 	<!--- TODO: Extract parameters from cgi.redirect_query_string, not being populated by apache/mod_jk though mod_jk is configured to do so --->
 	<cfset rdurl=cgi.REDIRECT_URL>
-	<cfif rdurl contains chr(195) & chr(151)>
-		<cfset rdurl=replace(rdurl,chr(195) & chr(151),chr(215))>
+	<!--- The path arrives as UTF-8 bytes read as ISO-8859-1 (chr(195) chr(188) for a u with umlaut), so read those bytes again as UTF-8, keeping the original if they are not valid UTF-8. --->
+	<cfif REFind("[^\x00-\x7F]", rdurl) GT 0 AND REFind("[^\x00-\xFF]", rdurl) EQ 0>
+		<cfset variables.utf8Url = charsetEncode(charsetDecode(rdurl, "iso-8859-1"), "utf-8")>
+		<cfif NOT find(chr(65533), variables.utf8Url)>
+			<cfset rdurl = variables.utf8Url>
+		</cfif>
 	</cfif>
 
 	<!--- Content negotiation, pick highest priority content type that we can deliver from the http accept header list --->
