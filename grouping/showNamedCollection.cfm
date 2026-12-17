@@ -15,15 +15,18 @@ limitations under the License.
 --->
 <cfset pageTitle = "Named Group">
 <cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
-	<cfset oneOfUs = 1>
+	<cfset variables.oneOfUs = 1>
 <cfelse>
-	<cfset oneOfUs = 0>
+	<cfset variables.oneOfUs = 0>
 </cfif>
-<cfif not isdefined("debug")>
-	<cfset debug ="">
-</cfif>
+<cfparam name="url.underscore_collection_id" default="">
+<cfparam name="url.format" default="">
+<cfparam name="url.debug" default="">
+<cfparam name="form.underscore_collection_id" default="">
+<cfparam name="form.format" default="">
+<cfset variables.debug = url.debug>
 <!--- if given url.underscore_collection_id redirect to /namedGroup/{link_name}, or /namedGroup/{underscore_collection_id} for a group without a link_name --->
-<cfif isDefined("url.underscore_collection_id") AND len(url.underscore_collection_id) GT 0>
+<cfif len(url.underscore_collection_id) GT 0>
 	<cfquery name="checkGroup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="checkGroup_result" timeout="#Application.short_timeout#">
 		SELECT underscore_collection_id, collection_name, link_name, mask_fg
 		FROM underscore_collection
@@ -35,15 +38,15 @@ limitations under the License.
 	<cfif checkGroup.recordcount is 1>
 		<!--- As in errors/missing.cfm, a hidden group keeps its id address. --->
 		<cfif len(trim(checkGroup.link_name)) GT 0 AND checkGroup.mask_fg EQ 0>
-			<cfset redirectUrl = "/namedGroup/#EncodeForURL(trim(checkGroup.link_name))#">
+			<cfset variables.redirectUrl = "/namedGroup/#EncodeForURL(trim(checkGroup.link_name))#">
 		<cfelse>
-			<cfset redirectUrl = "/namedGroup/#EncodeForURL(checkGroup.underscore_collection_id)#">
+			<cfset variables.redirectUrl = "/namedGroup/#EncodeForURL(checkGroup.underscore_collection_id)#">
 		</cfif>
-		<cfif isDefined("url.format") AND len(trim(url.format)) GT 0>
-			<cfset redirectUrl = "#redirectUrl#/#EncodeForURL(trim(url.format))#">
+		<cfif len(trim(url.format)) GT 0>
+			<cfset variables.redirectUrl = "#variables.redirectUrl#/#EncodeForURL(trim(url.format))#">
 		</cfif>
 		<cfheader statuscode="301" statustext="Moved permanently">
-		<cfheader name="Location" value="#redirectUrl#">
+		<cfheader name="Location" value="#variables.redirectUrl#">
 		<cfabort>
 	</cfif>
 </cfif>
@@ -51,49 +54,54 @@ limitations under the License.
       (which errors/missing.cfm provides when /namedGroup/{target_underscore_collection_id is provided)
       then use that as the underscore_collection_id to show, otherwise fail over to form.underscore_collection_id
 --->
-<cfif isDefined("target_underscore_collection_id") AND len(target_underscore_collection_id) GT 0>
-	<cfset underscore_collection_id = target_underscore_collection_id>
-<cfelseif isDefined("form.underscore_collection_id") AND len(form.underscore_collection_id) GT 0>
-	<cfset underscore_collection_id = form.underscore_collection_id>
+<cfset variables.underscore_collection_id = "">
+<cfif isDefined("variables.target_underscore_collection_id") AND len(variables.target_underscore_collection_id) GT 0>
+	<cfset variables.underscore_collection_id = variables.target_underscore_collection_id>
+<cfelseif len(form.underscore_collection_id) GT 0>
+	<cfset variables.underscore_collection_id = form.underscore_collection_id>
+<cfelseif len(url.underscore_collection_id) GT 0>
+	<!--- not redirected above: no such group, or one this user can't see, reported below --->
+	<cfset variables.underscore_collection_id = url.underscore_collection_id>
 </cfif>
 <cfinclude template="/grouping/component/public.cfc" runOnce="true">
-<!--- Blank lets the Accept header decide between the page and its linked data. --->
-<cfif NOT isDefined("requestedFormat")>
-	<cfset requestedFormat = "">
+<!--- Blank lets the Accept header decide between the page and its linked data; errors/missing.cfm sets
+	requestedFormat from the path. --->
+<cfif NOT isDefined("variables.requestedFormat")>
+	<cfset variables.requestedFormat = "">
 </cfif>
-<cfif isDefined("url.format") AND len(trim(url.format)) GT 0>
-	<cfset requestedFormat = trim(url.format)>
-<cfelseif isDefined("form.format") AND len(trim(form.format)) GT 0>
-	<cfset requestedFormat = trim(form.format)>
+<cfif len(trim(url.format)) GT 0>
+	<cfset variables.requestedFormat = trim(url.format)>
+<cfelseif len(trim(form.format)) GT 0>
+	<cfset variables.requestedFormat = trim(form.format)>
 </cfif>
 <cftry>
-	<cfset acceptHeader = GetHttpRequestData().Headers["accept"]>
+	<cfset variables.acceptHeader = GetHttpRequestData().Headers["accept"]>
 <cfcatch>
-	<cfset acceptHeader = "">
+	<cfset variables.acceptHeader = "">
 </cfcatch>
 </cftry>
-<cfset exportFormat = resolveNamedGroupExportFormat(format=requestedFormat, acceptHeader=acceptHeader)>
-<cfif len(trim(requestedFormat)) EQ 0>
+<cfset variables.exportFormat = resolveNamedGroupExportFormat(format=variables.requestedFormat, acceptHeader=variables.acceptHeader)>
+<cfif len(trim(variables.requestedFormat)) EQ 0>
 	<cfheader name="Vary" value="Accept">
 </cfif>
-<cfif len(exportFormat) GT 0>
-	<cfif NOT isDefined("underscore_collection_id") OR len(underscore_collection_id) EQ 0>
+<cfif len(variables.exportFormat) GT 0>
+	<cfif len(variables.underscore_collection_id) EQ 0>
 		<cfthrow message="No named group specified to show.">
 	</cfif>
-	<cfset namedGroupExport = getNamedGroupLatimerCoreExport(
-		underscore_collection_id=underscore_collection_id,
-		oneOfUs=oneOfUs,
-		format=exportFormat
+	<cfset variables.namedGroupExport = getNamedGroupLatimerCoreExport(
+		underscore_collection_id=variables.underscore_collection_id,
+		oneOfUs=variables.oneOfUs,
+		format=variables.exportFormat
 	)>
-	<cfheader name="Content-Type" value="#namedGroupExport.contentType#">
-	<cfoutput>#namedGroupExport.body#</cfoutput>
+	<cfheader name="Content-Type" value="#variables.namedGroupExport.contentType#">
+	<cfoutput>#variables.namedGroupExport.body#</cfoutput>
 	<cfabort>
 </cfif>
-<cfif isDefined("underscore_collection_id") AND len(underscore_collection_id) GT 0>
+<cfif len(variables.underscore_collection_id) GT 0>
 	<cfquery name="getTitle" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getTitleGroup_result" timeout="#Application.short_timeout#">
 		SELECT collection_name
 		FROM underscore_collection
-		WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+		WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 		<cfif NOT isdefined("session.roles") OR listfindnocase(session.roles,"coldfusion_user") EQ 0>
 			AND mask_fg = 0
 		</cfif>
@@ -112,7 +120,7 @@ limitations under the License.
 <!--- A group with more collectors than COLLECTOR_LIST_LIMIT shows the TOP_COLLECTOR_COUNT of the most specimens, and loads the rest on request. --->
 <cfset COLLECTOR_LIST_LIMIT = 200>
 <cfset TOP_COLLECTOR_COUNT = 100>
-<cfif not isDefined("underscore_collection_id") OR len(underscore_collection_id) EQ 0>
+<cfif len(variables.underscore_collection_id) EQ 0>
 	<cfthrow message="No named group specified to show.">
 </cfif>
 <cfquery name="getNamedGroup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getNamedGroup_result" timeout="#Application.short_timeout#">
@@ -121,7 +129,7 @@ limitations under the License.
 		displayed_media_id,
 		link_name
 	FROM underscore_collection
-	WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+	WHERE underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 </cfquery>
 <cfoutput>
 	<cfloop query="getNamedGroup">
@@ -132,7 +140,7 @@ limitations under the License.
 		<!--- The queries cached for a day take up to seconds each on a cold cache; run them in parallel, while the header and description are sent, after the forbidden redirect above.  Joined below, before the first is used. --->
 		<cfset PARALLEL_QUERY_THREADS = "namedGroupSpecimenCount,namedGroupSpecimenMedia,namedGroupAgentMedia,namedGroupCollectingMedia,namedGroupMapBounds,namedGroupSummaryTerms,namedGroupCollectors,namedGroupCitations">
 		<cfset parallelQueriesStart = getTickCount()>
-		<cfthread name="namedGroupSpecimenCount" action="run" underscore_collection_id="#underscore_collection_id#">
+		<cfthread name="namedGroupSpecimenCount" action="run" underscore_collection_id="#variables.underscore_collection_id#">
 			<!--- count of specimen records for the grid; the grid loads its rows by ajax --->
 			<cfquery name="specimenCount" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" cachedwithin="#CreateTimespan(0,24,0,0)#" result="specimenCount_result" timeout="#Application.query_timeout#">
 				SELECT count(*) AS specimen_count
@@ -149,14 +157,14 @@ limitations under the License.
 			<cfset thread.specimenCount = specimenCount>
 			<cfset thread.specimenCount_result = specimenCount_result>
 		</cfthread>
-		<cfthread name="namedGroupSpecimenMedia" action="run" underscore_collection_id="#underscore_collection_id#" displayed_media_id="#getNamedGroup.displayed_media_id#">
+		<cfthread name="namedGroupSpecimenMedia" action="run" underscore_collection_id="#variables.underscore_collection_id#" displayed_media_id="#getNamedGroup.displayed_media_id#">
 			<!--- shared with getSpecimenImagesAt, which loads the rest of the carousel by position --->
 			<cfset specimenImagesStart = getTickCount()>
 			<cfset thread.specimenImagesForCarousel = getSpecimenImagesForGroup(underscore_collection_id=attributes.underscore_collection_id, displayed_media_id=attributes.displayed_media_id)>
 			<cfset thread.specimenImagesForCarousel_ms = getTickCount() - specimenImagesStart>
 			<cfset thread.specimenMedia = getSpecimenMediaForGroup(underscore_collection_id=attributes.underscore_collection_id, displayed_media_id=attributes.displayed_media_id)>
 		</cfthread>
-		<cfthread name="namedGroupAgentMedia" action="run" underscore_collection_id="#underscore_collection_id#">
+		<cfthread name="namedGroupAgentMedia" action="run" underscore_collection_id="#variables.underscore_collection_id#">
 			<cfquery name="agentImagesForCarousel_raw" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="agentImagesForCarousel_raw_result" cachedwithin="#CreateTimespan(0,24,0,0)#" timeout="#Application.query_timeout#">
 				<!--- media functions in the outer select run once per media record, not once per specimen-collector row --->
 				SELECT media.media_id, media.media_uri,
@@ -181,7 +189,7 @@ limitations under the License.
 			<cfset thread.agentImagesForCarousel_raw = agentImagesForCarousel_raw>
 			<cfset thread.agentImagesForCarousel_raw_result = agentImagesForCarousel_raw_result>
 		</cfthread>
-		<cfthread name="namedGroupCollectingMedia" action="run" underscore_collection_id="#underscore_collection_id#">
+		<cfthread name="namedGroupCollectingMedia" action="run" underscore_collection_id="#variables.underscore_collection_id#">
 			<cfquery name="collectingImagesForCarousel_raw" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="collectingImagesForCarousel_raw_result" cachedwithin="#CreateTimespan(0,24,0,0)#" timeout="#Application.query_timeout#">
 				SELECT DISTINCT media_uri, media.media_id,
 					MCZBASE.get_media_descriptor(media.media_id) as alt,
@@ -216,7 +224,7 @@ limitations under the License.
 			<cfset thread.collectingImagesForCarousel_raw = collectingImagesForCarousel_raw>
 			<cfset thread.collectingImagesForCarousel_raw_result = collectingImagesForCarousel_raw_result>
 		</cfthread>
-		<cfthread name="namedGroupMapBounds" action="run" underscore_collection_id="#underscore_collection_id#">
+		<cfthread name="namedGroupMapBounds" action="run" underscore_collection_id="#variables.underscore_collection_id#">
 			<!--- bounds and count of the georeferenced records the map shows; the map's points are loaded by ajax from getNamedGroupHeatmapPoints --->
 			<cfquery name="mapBounds" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="mapBounds_result" cachedwithin="#CreateTimespan(0,24,0,0)#" timeout="#Application.query_timeout#">
 				SELECT
@@ -237,7 +245,7 @@ limitations under the License.
 			<cfset thread.mapBounds = mapBounds>
 			<cfset thread.mapBounds_result = mapBounds_result>
 		</cfthread>
-		<cfthread name="namedGroupSummaryTerms" action="run" underscore_collection_id="#underscore_collection_id#">
+		<cfthread name="namedGroupSummaryTerms" action="run" underscore_collection_id="#variables.underscore_collection_id#">
 			<!--- one pass over the group's flat rows, cached, from which the taxa, type, ocean, geography and island lists are taken --->
 			<cfquery name="summaryTerms_raw" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="summaryTerms_raw_result" cachedwithin="#CreateTimespan(0,24,0,0)#" timeout="#Application.query_timeout#">
 				SELECT DISTINCT
@@ -258,13 +266,13 @@ limitations under the License.
 			<cfset thread.summaryTerms_raw = summaryTerms_raw>
 			<cfset thread.summaryTerms_raw_result = summaryTerms_raw_result>
 		</cfthread>
-		<cfthread name="namedGroupCollectors" action="run" underscore_collection_id="#underscore_collection_id#">
+		<cfthread name="namedGroupCollectors" action="run" underscore_collection_id="#variables.underscore_collection_id#">
 			<!--- shared with getCollectorsInGroupHtml, which loads the rest of a long list --->
 			<cfset collectorsStart = getTickCount()>
 			<cfset thread.collectors = getCollectorsForGroup(underscore_collection_id=attributes.underscore_collection_id)>
 			<cfset thread.collectors_ms = getTickCount() - collectorsStart>
 		</cfthread>
-		<cfthread name="namedGroupCitations" action="run" underscore_collection_id="#underscore_collection_id#">
+		<cfthread name="namedGroupCitations" action="run" underscore_collection_id="#variables.underscore_collection_id#">
 			<cfquery name="citations" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="citations_result" cachedwithin="#CreateTimespan(0,24,0,0)#" timeout="#Application.query_timeout#">
 				SELECT DISTINCT
 					formatted_publication.formatted_publication,
@@ -304,7 +312,7 @@ limitations under the License.
 											</a>
 										</cfif>
 										<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_specimens")>
-											<a target="_blank" class="px-2 btn-xs btn-primary text-decoration-none" href="/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=#underscore_collection_id#">Edit</a>
+											<a target="_blank" class="px-2 btn-xs btn-primary text-decoration-none" href="/grouping/NamedCollection.cfm?action=edit&underscore_collection_id=#encodeForUrl(variables.underscore_collection_id)#">Edit</a>
 										</cfif>
 									</div>
 								</h1>
@@ -369,7 +377,7 @@ limitations under the License.
 							underscore_collection
 							join media_relations on underscore_collection.underscore_collection_id = media_relations.related_primary_key 
 							join media on media_relations.media_id = media.media_id
-						WHERE underscore_collection.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+						WHERE underscore_collection.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 							AND media_relations.media_relationship like '% underscore_collection'
 					</cfquery>
 					<cfset specimenNonImageMediaStart = getTickCount()>
@@ -499,7 +507,7 @@ limitations under the License.
 										</cfif>
 										{ name: 'full_taxon_name', type: 'string' }
 									],
-									url: '/grouping/component/search.cfc?method=getSpecimensInGroup&smallerfieldlist=true&underscore_collection_id=#underscore_collection_id#',
+									url: '/grouping/component/search.cfc?method=getSpecimensInGroup&smallerfieldlist=true&underscore_collection_id=#encodeForUrl(variables.underscore_collection_id)#',
 									timeout: #Application.ajax_timeout#000,  // units not specified, miliseconds? 
 									loadError: function(jqXHR, textStatus, error) { 
 										handleFail(jqXHR,textStatus,error,"retrieving cataloged items in named group");
@@ -559,13 +567,13 @@ limitations under the License.
 								var namestring = "#pageTitle#";
 								namestring = namestring.replace(/[^A-Za-z]/g,'');
 								var filename = 'MCZbase_' + namestring + '_' + nowstring + '.csv';
-								$('##btnContainer').html('<a id="namedgroupcsvbutton" class="btn btn-xs btn-secondary px-3 py-1 m-0" aria-label="Export results to csv" href="/grouping/component/search.cfc?method=getSpecimensInGroupCSV&smallerfieldlist=true&underscore_collection_id=#underscore_collection_id#" download="'+filename+'" >Export to CSV</a>');
+								$('##btnContainer').html('<a id="namedgroupcsvbutton" class="btn btn-xs btn-secondary px-3 py-1 m-0" aria-label="Export results to csv" href="/grouping/component/search.cfc?method=getSpecimensInGroupCSV&smallerfieldlist=true&underscore_collection_id=#encodeForUrl(variables.underscore_collection_id)#" download="'+filename+'" >Export to CSV</a>');
 							});
 						</script>
 						<div class="col-12 my-2">
 							<h2 class="float-left">Specimen Records 
 								<span class="small">
-									<a href="/Specimens.cfm?execute=true&action=fixedSearch&underscore_collection_id=#encodeForURL(underscore_collection_id)#
+									<a href="/Specimens.cfm?execute=true&action=fixedSearch&underscore_collection_id=#encodeForUrl(variables.underscore_collection_id)#
 &underscore_collection=#encodeForUrl(getNamedGroup.collection_name)#" target="_blank">#specimenCount.specimen_count#</a>
 								</span>
 							</h2>
@@ -625,7 +633,7 @@ limitations under the License.
 										<script src="/grouping/js/namedGroupImages.js?v=#encodeForUrl(namedGroupImagesVersion)#"></script>
 										<script>
 											specimenImageSetMetadata = makeNamedGroupImageSet(
-												"#encodeForJavaScript(underscore_collection_id)#",
+												"#encodeForJavaScript(variables.underscore_collection_id)#",
 												#specimenImagesForCarousel.recordcount#,
 												{
 													media_id: "#encodeForJavaScript(specimen_media_id)#",
@@ -927,7 +935,7 @@ limitations under the License.
 										FROM
 											underscore_collection_agent
 											left join ctunderscore_coll_agent_role on underscore_collection_agent.role = ctunderscore_coll_agent_role.role
-										WHERE underscore_collection_agent.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+										WHERE underscore_collection_agent.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 										ORDER BY ctunderscore_coll_agent_role.ordinal asc 
 									</cfquery>
 									<cfif agentQuery.recordcount GT 0>
@@ -1252,7 +1260,7 @@ limitations under the License.
 																	</cfloop>
 																</ul>
 																<div id="otherCollectors" tabindex="-1"></div>
-																<button type="button" id="otherCollectorsButton" class="btn btn-xs btn-secondary mb-2" onclick="loadOtherCollectors('#encodeForJavaScript(underscore_collection_id)#', #TOP_COLLECTOR_COUNT#, 'otherCollectors', 'otherCollectorsButton');">Show the other #collectors.recordcount - TOP_COLLECTOR_COUNT# collectors</button>
+																<button type="button" id="otherCollectorsButton" class="btn btn-xs btn-secondary mb-2" onclick="loadOtherCollectors('#encodeForJavaScript(variables.underscore_collection_id)#', #TOP_COLLECTOR_COUNT#, 'otherCollectors', 'otherCollectorsButton');">Show the other #collectors.recordcount - TOP_COLLECTOR_COUNT# collectors</button>
 																<script>
 																	/** Load the collectors of the group other than those already shown, by name, in place of the button.
 																	 * @param underscore_collection_id the named group shown.
@@ -1467,7 +1475,7 @@ limitations under the License.
 												underscore_collection_citation
 												join underscore_collection on underscore_collection_citation.underscore_collection_id = underscore_collection.underscore_collection_id
 											WHERE
-												underscore_collection_citation.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+												underscore_collection_citation.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 											ORDER BY
 												type, MCZBASE.getshortcitation(publication_id)
 										</cfquery>
@@ -1538,7 +1546,7 @@ limitations under the License.
 												join identification on identification_taxonomy.identification_id = identification.identification_id
 												join underscore_relation on identification.collection_object_id = underscore_relation.collection_object_id
 											WHERE f.genus IS NULL
-												and underscore_relation.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+												and underscore_relation.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 											UNION
 											SELECT DISTINCT common_name 
 											FROM common_name
@@ -1548,7 +1556,7 @@ limitations under the License.
 												join identification on identification_taxonomy.identification_id = identification.identification_id
 												join underscore_relation on identification.collection_object_id = underscore_relation.collection_object_id
 											WHERE c.genus IS NULL and c.family IS NULL
-												and underscore_relation.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+												and underscore_relation.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 										--->
 										<cfquery name="commonNamesHigher" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="commonNamesHigher_result" timeout="#Application.query_timeout#" >
 											SELECT DISTINCT common_name 
@@ -1558,7 +1566,7 @@ limitations under the License.
 												join identification on identification_taxonomy.identification_id = identification.identification_id
 												join underscore_relation on identification.collection_object_id = underscore_relation.collection_object_id
 											WHERE
-												underscore_relation.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+												underscore_relation.underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 										</cfquery>
 										<cfif commonNamesHigher.recordcount GT 0>
 											<div class="col-12 pb-3">
@@ -1601,7 +1609,7 @@ limitations under the License.
 									</cfif><!--- disabled comon names block --->
 								</div>
 							</div>
-							<cfif oneOfUs EQ 1>
+							<cfif variables.oneOfUs EQ 1>
 								<div id="activityDiv"></div>
 								<script>
 									$(document).ready(function () {
@@ -1609,7 +1617,7 @@ limitations under the License.
 									});
 								</script>
 							</cfif>
-							<cfif debug EQ "true">
+							<cfif variables.debug EQ "true">
 								<div><p>Query execution times, milliseconds.</p>
 								<ul>
 								<li>getTitleGroup=#getTitleGroup_result.ExecutionTime#</li>
