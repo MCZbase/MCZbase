@@ -215,6 +215,11 @@ limitations under the License.
 <!--------------------------------------------------------------------------------->
 <cfset font = "font: Helvetica, Arial, 'sans-serif'; ">
 <cfset font_dq = replace(font,"'",'"')>
+<!--- Shipping labels are the last page only for a loan, other than an exhibition subloan, with one shipment. --->
+<cfset variables.includeShippingLabels = false>
+<cfif getShipments.recordcount EQ 1 AND getLoan.loan_type NEQ "exhibition-subloan">
+	<cfset variables.includeShippingLabels = true>
+</cfif>
 <cfdocument format="pdf" saveAsName="MCZ_Loan_#getLoan.loan_number#.pdf" pageType="letter" marginTop="0.6" marginBottom="0.6" marginLeft="0.5" marginRight="0.5" fontEmbed="yes">
 	<cfoutput query="getLoan">
 
@@ -224,14 +229,16 @@ limitations under the License.
 			</div>
 		</cfdocumentitem>
 		
-		<!--- Footer, last page is shipping labels, not included in page count --->
+		<!--- Footer; a shipping labels page is the last page, and is not included in the page count --->
 		<cfdocumentitem type="footer" evalAtPrint="true">
 			<div style="text-align: center; #font# font-size: x-small;">
-		   <cfif cfdocument.currentPageNumber eq cfdocument.totalPageCount>
-        		Shipping Labels Generated: #dateFormat(now(),'yyyy-mm-dd')#
-    		<cfelse>
-				PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount - 1#
-    		</cfif>
+				<cfif variables.includeShippingLabels AND cfdocument.currentPageNumber EQ cfdocument.totalPageCount>
+					Shipping Labels Generated: #dateFormat(now(),'yyyy-mm-dd')#
+				<cfelseif variables.includeShippingLabels>
+					PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount - 1#
+				<cfelse>
+					PDF Generated: #dateFormat(now(),'yyyy-mm-dd')#  Page #cfdocument.currentPageNumber# of #cfdocument.totalPageCount#
+				</cfif>
 			</div>
 		</cfdocumentitem>
 	
@@ -1412,7 +1419,7 @@ limitations under the License.
 			</cfif>
 		</cfdocumentsection>
 
-		<cfif getShipments.recordcount EQ 1 AND getLoan.loan_type NEQ "exhibition-subloan">
+		<cfif variables.includeShippingLabels>
 			<cfdocumentsection name="Shipping Labels">
 			<cfloop query="getShipments">
 				<div style="#font# font-size: 1em; margin-bottom: 2em;">
