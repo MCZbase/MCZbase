@@ -217,6 +217,8 @@ limitations under the License.
 			<cfset variables.MAX_LINKED_ITEMS = 100>
 			<!--- and are listed by guid when there are only a few --->
 			<cfset variables.MAX_LISTED_GUIDS = 3>
+			<!--- and the publications are listed by their short citation, with the pages, when there are only one or two --->
+			<cfset variables.MAX_LISTED_PUBLICATIONS = 2>
 			<cfquery name="cit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="cit_result">
 				WITH cited AS (
 					SELECT
@@ -225,10 +227,12 @@ limitations under the License.
 						identification.scientific_name current_name,
 						taxonomy.scientific_name cited_name,
 						taxonomy.taxon_name_id cited_taxon_name_id,
+						taxonomy.author_text cited_author,
 						citation.type_status,
 						ctcitation_type_status.category type_kind,
 						citation.collection_object_id,
 						citation.publication_id,
+						citation.occurs_page_number,
 						<!--- the form the specimen search parses; a suffix is left off --->
 						cataloged_item.cat_num_prefix || cataloged_item.cat_num_integer cat_num
 					FROM
@@ -258,13 +262,13 @@ limitations under the License.
 				),
 				cited_groups AS (
 					SELECT
-						collection, collection_cde, current_name, cited_name, cited_taxon_name_id, type_status, type_kind,
+						collection, collection_cde, current_name, cited_name, cited_taxon_name_id, cited_author, type_status, type_kind,
 						count(*) citations,
 						count(DISTINCT collection_object_id) cited_items,
 						count(DISTINCT publication_id) publications
 					FROM cited
 					GROUP BY
-						collection, collection_cde, current_name, cited_name, cited_taxon_name_id, type_status, type_kind
+						collection, collection_cde, current_name, cited_name, cited_taxon_name_id, cited_author, type_status, type_kind
 				),
 				cited_catalog_numbers AS (
 					SELECT
@@ -303,10 +307,42 @@ limitations under the License.
 					GROUP BY
 						few_cited.collection_cde, few_cited.current_name, few_cited.cited_taxon_name_id, few_cited.type_status
 				)
+				cited_publication_pages AS (
+					SELECT
+						collection_cde, current_name, cited_taxon_name_id, type_status, publication_id,
+						listagg(occurs_page_number, ', ') WITHIN GROUP (ORDER BY occurs_page_number) pages
+					FROM (
+						SELECT DISTINCT cited.collection_cde, cited.current_name, cited.cited_taxon_name_id, cited.type_status, cited.publication_id, cited.occurs_page_number
+						FROM
+							cited
+							JOIN cited_groups ON cited.collection_cde = cited_groups.collection_cde
+								AND cited.current_name = cited_groups.current_name
+								AND cited.cited_taxon_name_id = cited_groups.cited_taxon_name_id
+								AND nvl(cited.type_status, '-') = nvl(cited_groups.type_status, '-')
+						WHERE
+							cited_groups.publications <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.MAX_LISTED_PUBLICATIONS#">
+					)
+					GROUP BY
+						collection_cde, current_name, cited_taxon_name_id, type_status, publication_id
+				),
+				<!--- each publication as id, pages and short citation separated by chr(31), publications separated by chr(30) --->
+				cited_publications AS (
+					SELECT
+						publication_pages.collection_cde, publication_pages.current_name, publication_pages.cited_taxon_name_id, publication_pages.type_status,
+						listagg(publication_pages.publication_id || chr(31) || publication_pages.pages || chr(31) || formatted_publication.formatted_publication, chr(30))
+							WITHIN GROUP (ORDER BY formatted_publication.formatted_publication) publication_list
+					FROM
+						cited_publication_pages publication_pages
+						LEFT JOIN formatted_publication ON publication_pages.publication_id = formatted_publication.publication_id
+							AND formatted_publication.format_style = 'short'
+					GROUP BY
+						publication_pages.collection_cde, publication_pages.current_name, publication_pages.cited_taxon_name_id, publication_pages.type_status
+				)
 				SELECT
 					cited_groups.*,
 					cited_catalog_numbers.cat_nums,
-					cited_guids.guids
+					cited_guids.guids,
+					cited_publications.publication_list
 				FROM
 					cited_groups
 					LEFT JOIN cited_catalog_numbers ON cited_groups.collection_cde = cited_catalog_numbers.collection_cde
@@ -317,6 +353,10 @@ limitations under the License.
 						AND cited_groups.current_name = cited_guids.current_name
 						AND cited_groups.cited_taxon_name_id = cited_guids.cited_taxon_name_id
 						AND nvl(cited_groups.type_status, '-') = nvl(cited_guids.type_status, '-')
+					LEFT JOIN cited_publications ON cited_groups.collection_cde = cited_publications.collection_cde
+						AND cited_groups.current_name = cited_publications.current_name
+						AND cited_groups.cited_taxon_name_id = cited_publications.cited_taxon_name_id
+						AND nvl(cited_groups.type_status, '-') = nvl(cited_publications.type_status, '-')
 				ORDER BY
 					cited_groups.collection, cited_groups.current_name, cited_groups.cited_name, cited_groups.type_status
 			</cfquery>
@@ -361,8 +401,12 @@ limitations under the License.
 									</cfif>
 									<tr>
 										<td>#encodeForHtml(cit.collection)#</td>
-										<td>#encodeForHtml(cit.current_name)#</td>
-										<td><a href="/taxonomy/showTaxonomy.cfm?taxon_name_id=#cit.cited_taxon_name_id#" target="_blank">#encodeForHtml(cit.cited_name)#</a></td>
+										<td><a href="/Publications.cfm?execute=true&taxon_publication=#encodeForUrl('=' & cit.current_name)#" target="_blank">#encodeForHtml(cit.current_name)#</a></td>
+										<td>
+											<a href="/Publications.cfm?execute=true&cited_taxon=#encodeForUrl('=' & cit.cited_name)#" target="_blank">#encodeForHtml(cit.cited_name)#</a>
+											#encodeForHtml(cit.cited_author)#
+											<a href="/taxonomy/showTaxonomy.cfm?taxon_name_id=#cit.cited_taxon_name_id#" target="_blank" class="small" aria-label="taxon record for #encodeForHtml(cit.cited_name)#">[taxon record]</a>
+										</td>
 										<td class="#variables.sameClass#">#variables.sameName#</td>
 										<td>#encodeForHtml(cit.type_status)#</td>
 										<td>#encodeForHtml(cit.type_kind)#</td>
@@ -374,7 +418,32 @@ limitations under the License.
 												(<cfloop list="#cit.guids#" index="variables.oneGuid">#variables.guidSeparator#<a href="/guid/#encodeForUrl(variables.oneGuid)#" target="_blank">#encodeForHtml(variables.oneGuid)#</a><cfset variables.guidSeparator = ", "></cfloop>)
 											</cfif>
 										</td>
-										<td><a href="/Publications.cfm?execute=true&cited_taxon=#encodeForUrl('=' & cit.cited_name)#&accepted_for_cited_taxon=#encodeForUrl('=' & cit.current_name)#&cites_collection=#encodeForUrl(cit.collection_cde)#" target="_blank">#cit.publications#</a></td>
+										<td>
+											<a href="/Publications.cfm?execute=true&cited_taxon=#encodeForUrl('=' & cit.cited_name)#&accepted_for_cited_taxon=#encodeForUrl('=' & cit.current_name)#&cites_collection=#encodeForUrl(cit.collection_cde)#" target="_blank">#cit.publications#</a>
+											<cfif len(cit.publication_list) GT 0>
+												<cfset variables.publicationSeparator = "">
+												(<cfloop list="#cit.publication_list#" delimiters="#chr(30)#" index="variables.onePublication">
+													<cfset variables.publicationParts = listToArray(variables.onePublication, chr(31), true)>
+													<cfloop condition="arrayLen(variables.publicationParts) LT 3">
+														<cfset arrayAppend(variables.publicationParts, "")>
+													</cfloop>
+													<!--- formatted citations may carry markup and entities; show them as plain text --->
+													<cfset variables.shortCitation = reReplace(variables.publicationParts[3], "<[^>]*>", "", "all")>
+													<cfset variables.shortCitation = trim(decodeForHtml(variables.shortCitation))>
+													<cfif len(variables.shortCitation) EQ 0>
+														<cfset variables.shortCitation = "publication #variables.publicationParts[1]#">
+													</cfif>
+													<cfset variables.pageText = "">
+													<cfif len(variables.publicationParts[2]) GT 0>
+														<cfset variables.pageText = ", p. #variables.publicationParts[2]#">
+														<cfif find(",", variables.publicationParts[2]) GT 0>
+															<cfset variables.pageText = ", pp. #variables.publicationParts[2]#">
+														</cfif>
+													</cfif>
+													#variables.publicationSeparator#<a href="/publications/showPublication.cfm?publication_id=#encodeForUrl(variables.publicationParts[1])#" target="_blank">#encodeForHtml(variables.shortCitation)#</a>#encodeForHtml(variables.pageText)#<cfset variables.publicationSeparator = "; ">
+												</cfloop>)
+											</cfif>
+										</td>
 									</tr>
 								</cfloop>
 							</tbody>
