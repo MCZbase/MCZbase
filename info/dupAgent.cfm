@@ -19,7 +19,7 @@ limitations under the License.
 --->
 <!--- Lists pairs of agents that may be duplicates, scored by how likely they are to be the same agent, with what each
 	agent is used for, so that one can be marked as a bad duplicate of the other and merged.  The form submits by GET. --->
-<cfset variables.REQUEST_PARAMETERS = "action,page,hideRelated,hideDistinct,name,agent_type,vetted,collection_id,sort,band,score,scoreMode,letter">
+<cfset variables.REQUEST_PARAMETERS = "action,page,hideRelated,hideDistinct,name,agent_type,vetted,collection_id,sort,band,score,scoreMode,longSpan,letter">
 <cfloop list="#variables.REQUEST_PARAMETERS#" index="parameterName">
 	<cfparam name="url.#variables.parameterName#" default="">
 	<cfset variables[variables.parameterName] = url[variables.parameterName]>
@@ -58,6 +58,10 @@ limitations under the License.
 <cfif variables.scoreMode NEQ "exact">
 	<cfset variables.scoreMode = "atLeast">
 </cfif>
+<cfset variables.LONG_SPAN_CHOICES = "any,either,neither">
+<cfif listFind(variables.LONG_SPAN_CHOICES, variables.longSpan) EQ 0>
+	<cfset variables.longSpan = "any">
+</cfif>
 <cfif len(variables.letter) NEQ 1>
 	<cfset variables.letter = "">
 </cfif>
@@ -70,6 +74,10 @@ limitations under the License.
 <cfset variables.THIN_USES = 5>
 <cfset variables.NEAR_YEARS = 10>
 <cfset variables.FAR_YEARS = 50>
+<!--- an agent whose dated collecting spans more than this many years is probably more than one person --->
+<cfset variables.LONG_SPAN_YEARS = 80>
+<!--- written into agent remarks by recordNotSameAgent in /agents/component/functions.cfc, followed by the other agent_id and ] --->
+<cfset variables.NOT_SAME_MARKER = "[not the same agent as agent_id ">
 
 <cfset pageTitle = "Duplicate Agents">
 <cfinclude template="/shared/_header.cfm">
@@ -99,7 +107,8 @@ limitations under the License.
 					and open the agent's page when in doubt. When two agents are the same, mark the one with less
 					information and fewer uses as a bad duplicate of the other: the merge is then scheduled, and can be put on hold in
 					<a href="/Admin/agentMergeReview.cfm">Review Pending Duplicate Agent Merges</a>.
-					When two agents are different people, record that in their remarks.
+					When two agents are different, record that with the Not the Same Agent button, which adds your reasons to the
+					internal remarks of both agents; the pair is then no longer listed as a possible duplicate.
 				</p>
 				<p>
 					Each pair is listed once. An agent that shares a name with several others appears in a pair with each of them.
@@ -107,9 +116,14 @@ limitations under the License.
 				</p>
 				<details class="mb-2">
 					<summary>How pairs are scored</summary>
-					<p class="mb-1">Active years are the years of the specimens an agent collected or prepared, and of the identifications they made. Points for being the same agent:</p>
+					<p class="mb-1">
+						Active years are the years of the specimens an agent collected or prepared, counting only collecting events known to a year
+						(began and ended in the same year), and the years of the identifications they made.
+						An agent whose dated collecting spans more than #variables.LONG_SPAN_YEARS# years is marked as probably more than one person.
+						Points for being the same agent:
+					</p>
 					<ul class="mb-1">
-						<li>Active years overlap: 3; or are within #variables.NEAR_YEARS# years of each other: 2.</li>
+						<li>Active years overlap: 3; or are within #variables.NEAR_YEARS# years of each other: 2. Not counted when either agent's dated collecting spans more than #variables.LONG_SPAN_YEARS# years.</li>
 						<li>Both collected or prepared for the same collection: 2.</li>
 						<li>One agent is unvetted, has no GUID, and has #variables.THIN_USES# or fewer specimens and identifications: 2.</li>
 						<li>The two share more than one name: 1 for each further name, up to 2.</li>
@@ -118,7 +132,8 @@ limitations under the License.
 					<p class="mb-1">
 						Likely duplicates score #variables.LIKELY_SCORE# or more, possible duplicates #variables.POSSIBLE_SCORE# to #variables.LIKELY_SCORE - 1#.
 						Evidence that the two are different agents: their recorded birth or death dates differ, they have different GUIDs of the same type,
-						both are collectors of the same specimen, or their active years are more than #variables.FAR_YEARS# years apart.
+						both are collectors of the same specimen, their active years are more than #variables.FAR_YEARS# years apart,
+						or they have been recorded in their remarks as not the same agent.
 					</p>
 				</details>
 				<form name="dupAgentForm" id="dupAgentForm" method="get" action="/info/dupAgent.cfm" class="border rounded bg-light p-2 mb-3">
@@ -167,6 +182,19 @@ limitations under the License.
 							</select>
 						</div>
 						<div class="col-12 col-md-6 col-lg-4">
+							<label for="collection_id" class="data-entry-label">One of them collected or prepared for</label>
+							<select name="collection_id" id="collection_id" class="data-entry-select">
+								<option value="">any collection, or none</option>
+								<cfloop query="ctcollection">
+									<cfset variables.selected = "">
+									<cfif ctcollection.collection_id EQ variables.collection_id>
+										<cfset variables.selected = "selected">
+									</cfif>
+									<option value="#ctcollection.collection_id#" #variables.selected#>#encodeForHtml(ctcollection.collection)#</option>
+								</cfloop>
+							</select>
+						</div>
+						<div class="col-12 col-md-6 col-lg-4">
 							<label for="vetted" class="data-entry-label">Vetted</label>
 							<select name="vetted" id="vetted" class="data-entry-select">
 								<cfloop list="#variables.VETTED_CHOICES#" index="variables.oneChoice">
@@ -189,15 +217,20 @@ limitations under the License.
 							</select>
 						</div>
 						<div class="col-12 col-md-6 col-lg-4">
-							<label for="collection_id" class="data-entry-label">One of them collected or prepared for</label>
-							<select name="collection_id" id="collection_id" class="data-entry-select">
-								<option value="">any collection, or none</option>
-								<cfloop query="ctcollection">
+							<label for="longSpan" class="data-entry-label">Dated collecting spans more than #variables.LONG_SPAN_YEARS# years</label>
+							<select name="longSpan" id="longSpan" class="data-entry-select">
+								<cfloop list="#variables.LONG_SPAN_CHOICES#" index="variables.oneChoice">
+									<cfset variables.choiceLabel = "any">
+									<cfif variables.oneChoice EQ "either">
+										<cfset variables.choiceLabel = "for at least one of the pair">
+									<cfelseif variables.oneChoice EQ "neither">
+										<cfset variables.choiceLabel = "for neither of the pair">
+									</cfif>
 									<cfset variables.selected = "">
-									<cfif ctcollection.collection_id EQ variables.collection_id>
+									<cfif variables.oneChoice EQ variables.longSpan>
 										<cfset variables.selected = "selected">
 									</cfif>
-									<option value="#ctcollection.collection_id#" #variables.selected#>#encodeForHtml(ctcollection.collection)#</option>
+									<option value="#variables.oneChoice#" #variables.selected#>#variables.choiceLabel#</option>
 								</cfloop>
 							</select>
 						</div>
@@ -323,12 +356,25 @@ limitations under the License.
 					SELECT id2 FROM candidates
 				),
 				activity AS (
-					SELECT /*+ MATERIALIZE */ agent_id, MIN(first_year) first_year, MAX(last_year) last_year, SUM(ct) uses
+					SELECT /*+ MATERIALIZE */
+						agent_id,
+						MIN(first_year) first_year,
+						MAX(last_year) last_year,
+						MIN(collecting_first_year) collecting_first_year,
+						MAX(collecting_last_year) collecting_last_year,
+						SUM(ct) uses
 					FROM (
+						<!--- only collecting events known to a year: an undated event may carry a placeholder range, such as 1700 to the date it was entered --->
 						SELECT
 							collector.agent_id,
-							MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') THEN to_number(substr(collecting_event.began_date,1,4)) END) first_year,
-							MAX(CASE WHEN regexp_like(collecting_event.ended_date, '^[0-9]{4}') THEN to_number(substr(collecting_event.ended_date,1,4)) END) last_year,
+							MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+								THEN to_number(substr(collecting_event.began_date,1,4)) END) first_year,
+							MAX(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+								THEN to_number(substr(collecting_event.began_date,1,4)) END) last_year,
+							MIN(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+								THEN to_number(substr(collecting_event.began_date,1,4)) END) collecting_first_year,
+							MAX(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+								THEN to_number(substr(collecting_event.began_date,1,4)) END) collecting_last_year,
 							COUNT(*) ct
 						FROM
 							collector
@@ -342,6 +388,8 @@ limitations under the License.
 							identification_agent.agent_id,
 							MIN(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
 							MAX(CASE WHEN regexp_like(identification.made_date, '^[0-9]{4}') THEN to_number(substr(identification.made_date,1,4)) END),
+							NULL,
+							NULL,
 							COUNT(*)
 						FROM
 							identification_agent
@@ -386,6 +434,13 @@ limitations under the License.
 						activity2.first_year first_year2,
 						nvl(activity2.last_year, activity2.first_year) last_year2,
 						nvl(activity2.uses, 0) uses2,
+						CASE WHEN activity1.collecting_last_year - activity1.collecting_first_year > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.LONG_SPAN_YEARS#">
+							THEN 1 ELSE 0 END long_span1,
+						CASE WHEN activity2.collecting_last_year - activity2.collecting_first_year > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.LONG_SPAN_YEARS#">
+							THEN 1 ELSE 0 END long_span2,
+						CASE WHEN instr(agent1.agent_remarks, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.NOT_SAME_MARKER#"> || candidates.id2 || ']') > 0
+								OR instr(agent2.agent_remarks, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.NOT_SAME_MARKER#"> || candidates.id1 || ']') > 0
+							THEN 1 ELSE 0 END recorded_different,
 						CASE WHEN activity1.first_year IS NOT NULL AND activity2.first_year IS NOT NULL
 							THEN greatest(activity1.first_year - nvl(activity2.last_year, activity2.first_year), activity2.first_year - nvl(activity1.last_year, activity1.first_year), 0)
 						END year_gap,
@@ -458,19 +513,27 @@ limitations under the License.
 									AND agent_collections.collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
 							)
 						</cfif>
+						<cfif variables.longSpan EQ "either">
+							AND (activity1.collecting_last_year - activity1.collecting_first_year > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.LONG_SPAN_YEARS#">
+								OR activity2.collecting_last_year - activity2.collecting_first_year > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.LONG_SPAN_YEARS#">)
+						<cfelseif variables.longSpan EQ "neither">
+							AND NOT nvl(activity1.collecting_last_year - activity1.collecting_first_year, 0) > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.LONG_SPAN_YEARS#">
+							AND NOT nvl(activity2.collecting_last_year - activity2.collecting_first_year, 0) > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.LONG_SPAN_YEARS#">
+						</cfif>
 				)
 				SELECT *
 				FROM (
 					SELECT
 						evidence.*,
-						CASE WHEN year_gap = 0 THEN 3
+						CASE WHEN long_span1 = 1 OR long_span2 = 1 THEN 0
+							WHEN year_gap = 0 THEN 3
 							WHEN year_gap <= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.NEAR_YEARS#"> THEN 2
 							ELSE 0 END
 						+ 2 * same_collection
 						+ CASE WHEN thin1 = 1 OR thin2 = 1 THEN 2 ELSE 0 END
 						+ least(shared_name_count - 1, 2)
 						- 3 * both_vetted score,
-						CASE WHEN date_conflict = 1 OR guid_conflict = 1 OR co_collected = 1
+						CASE WHEN date_conflict = 1 OR guid_conflict = 1 OR co_collected = 1 OR recorded_different = 1
 							OR year_gap > <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.FAR_YEARS#">
 							THEN 1 ELSE 0 END distinct_evidence
 					FROM evidence
@@ -559,12 +622,14 @@ limitations under the License.
 			<cfset variables.agentNames = structNew()>
 			<cfset variables.agentUses = structNew()>
 			<cfset variables.agentCollecting = structNew()>
+			<cfset variables.agentSpan = structNew()>
 			<cfset variables.pairRelations = structNew()>
 			<cfif len(variables.pageAgentIds) GT 0>
 				<cfloop list="#variables.pageAgentIds#" index="variables.oneAgentId">
 					<cfset variables.agentNames[variables.oneAgentId] = arrayNew(1)>
 					<cfset variables.agentUses[variables.oneAgentId] = arrayNew(1)>
 					<cfset variables.agentCollecting[variables.oneAgentId] = arrayNew(1)>
+					<cfset variables.agentSpan[variables.oneAgentId] = { first = "", last = "" }>
 				</cfloop>
 				<cfquery name="agentDetails" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="agentDetails_result">
 					SELECT
@@ -626,8 +691,10 @@ limitations under the License.
 						collector.collector_role,
 						collection.collection,
 						count(*) ct,
-						min(substr(collecting_event.began_date,1,4)) first_year,
-						max(substr(collecting_event.ended_date,1,4)) last_year
+						min(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+							THEN to_number(substr(collecting_event.began_date,1,4)) END) first_year,
+						max(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
+							THEN to_number(substr(collecting_event.began_date,1,4)) END) last_year
 					FROM
 						collector
 						JOIN cataloged_item ON collector.collection_object_id = cataloged_item.collection_object_id
@@ -641,9 +708,19 @@ limitations under the License.
 						collector.agent_id, collector.collector_role, collection.collection
 				</cfquery>
 				<cfloop query="collecting">
-					<cfset variables.yearRange = collecting.first_year>
-					<cfif collecting.last_year NEQ collecting.first_year>
-						<cfset variables.yearRange = "#collecting.first_year##chr(8211)##collecting.last_year#">
+					<cfset variables.yearRange = "no events dated to a year">
+					<cfif len(collecting.first_year) GT 0>
+						<cfset variables.yearRange = collecting.first_year>
+						<cfif collecting.last_year NEQ collecting.first_year>
+							<cfset variables.yearRange = "#collecting.first_year##chr(8211)##collecting.last_year#">
+						</cfif>
+						<cfset variables.span = variables.agentSpan[collecting.agent_id]>
+						<cfif len(variables.span.first) EQ 0 OR collecting.first_year LT variables.span.first>
+							<cfset variables.span.first = collecting.first_year>
+						</cfif>
+						<cfif len(variables.span.last) EQ 0 OR collecting.last_year GT variables.span.last>
+							<cfset variables.span.last = collecting.last_year>
+						</cfif>
 					</cfif>
 					<cfset arrayAppend(variables.agentCollecting[collecting.agent_id], {
 						role = collecting.collector_role,
@@ -778,7 +855,7 @@ limitations under the License.
 			<cfelseif variables.action EQ "shareInitial">
 				<cfset variables.modeDescription = "People with the same last name and first initial">
 			</cfif>
-			<cfset variables.searchBase = "/info/dupAgent.cfm?action=#encodeForUrl(variables.action)#&hideRelated=#encodeForUrl(variables.hideRelated)#&hideDistinct=#encodeForUrl(variables.hideDistinct)#&name=#encodeForUrl(variables.name)#&agent_type=#encodeForUrl(variables.agent_type)#&vetted=#encodeForUrl(variables.vetted)#&collection_id=#encodeForUrl(variables.collection_id)#&sort=#encodeForUrl(variables.sort)#&score=#encodeForUrl(variables.score)#&scoreMode=#encodeForUrl(variables.scoreMode)#">
+			<cfset variables.searchBase = "/info/dupAgent.cfm?action=#encodeForUrl(variables.action)#&hideRelated=#encodeForUrl(variables.hideRelated)#&hideDistinct=#encodeForUrl(variables.hideDistinct)#&name=#encodeForUrl(variables.name)#&agent_type=#encodeForUrl(variables.agent_type)#&vetted=#encodeForUrl(variables.vetted)#&collection_id=#encodeForUrl(variables.collection_id)#&sort=#encodeForUrl(variables.sort)#&score=#encodeForUrl(variables.score)#&scoreMode=#encodeForUrl(variables.scoreMode)#&longSpan=#encodeForUrl(variables.longSpan)#">
 			<cfset variables.pagingBase = "#variables.searchBase#&band=#encodeForUrl(variables.band)#&letter=#encodeForUrl(variables.letter)#">
 			<section class="row" aria-labelledby="pairsHeading">
 				<div class="col-12">
@@ -845,7 +922,16 @@ limitations under the License.
 						<cfset variables.reasonsFor = arrayNew(1)>
 						<cfset variables.reasonsAgainst = arrayNew(1)>
 						<cfset variables.yearGap = pairs.year_gap[variables.row]>
-						<cfif len(variables.yearGap) GT 0>
+						<cfset variables.longSpanIds = "">
+						<cfif pairs.long_span1[variables.row] EQ 1>
+							<cfset variables.longSpanIds = listAppend(variables.longSpanIds, variables.id1)>
+						</cfif>
+						<cfif pairs.long_span2[variables.row] EQ 1>
+							<cfset variables.longSpanIds = listAppend(variables.longSpanIds, variables.id2)>
+						</cfif>
+						<cfif len(variables.longSpanIds) GT 0 AND len(variables.yearGap) GT 0 AND variables.yearGap LTE variables.NEAR_YEARS>
+							<cfset arrayAppend(variables.reasonsAgainst, "active years overlap, not counted as agent #listChangeDelims(variables.longSpanIds, ' and ')# is probably more than one person")>
+						<cfelseif len(variables.yearGap) GT 0>
 							<cfset variables.years = "#pairs.first_year1[variables.row]##chr(8211)##pairs.last_year1[variables.row]# and #pairs.first_year2[variables.row]##chr(8211)##pairs.last_year2[variables.row]#">
 							<cfif variables.yearGap EQ 0>
 								<cfset arrayAppend(variables.reasonsFor, "active years overlap (#variables.years#)")>
@@ -877,6 +963,9 @@ limitations under the License.
 						</cfif>
 						<cfif pairs.guid_conflict[variables.row] EQ 1>
 							<cfset arrayAppend(variables.reasonsAgainst, "different GUIDs of the same type")>
+						</cfif>
+						<cfif pairs.recorded_different[variables.row] EQ 1>
+							<cfset arrayAppend(variables.reasonsAgainst, "recorded in remarks as not the same agent")>
 						</cfif>
 						<cfif pairs.co_collected[variables.row] EQ 1>
 							<cfset arrayAppend(variables.reasonsAgainst, "both are collectors of the same specimen")>
@@ -927,6 +1016,10 @@ limitations under the License.
 												<cfif variables.agentVetted EQ "true">
 													<li class="text-danger">Vetted</li>
 												</cfif>
+												<cfset variables.span = variables.agentSpan[variables.thisId]>
+												<cfif len(variables.span.first) GT 0 AND variables.span.last - variables.span.first GT variables.LONG_SPAN_YEARS>
+													<li class="text-danger">Dated collecting spans #variables.span.last - variables.span.first# years (#variables.span.first#&ndash;#variables.span.last#): probably more than one person</li>
+												</cfif>
 												<cfif len(variables.thisAgent.birth_date) GT 0 OR len(variables.thisAgent.death_date) GT 0>
 													<li>Born #encodeForHtml(variables.thisAgent.birth_date)#; died #encodeForHtml(variables.thisAgent.death_date)#</li>
 												</cfif>
@@ -976,12 +1069,28 @@ limitations under the License.
 									</div>
 								</cfloop>
 							</div>
+							<cfif variables.canFlag>
+								<button type="button" class="btn btn-xs btn-secondary mt-1 pairButton_#variables.pairNumber#"
+									onclick="openNotSameDialog(#variables.id1#, #variables.id2#, 'pairFeedback_#variables.pairNumber#', 'pairButton_#variables.pairNumber#');">Not the Same Agent</button>
+							</cfif>
 							<output id="pairFeedback_#variables.pairNumber#" class="d-block small"></output>
 						</section>
 					</cfloop>
 					#variables.pagingLinks#
 				</div>
 			</section>
+		</cfif>
+		<cfif variables.canFlag>
+			<div id="notSameDialog" class="d-none" title="Not the Same Agent">
+				<p id="notSameDialogPair" class="mb-2"></p>
+				<label for="notSameReason" class="data-entry-label">Why are these different agents? (required)</label>
+				<textarea id="notSameReason" class="data-entry-textarea w-100" rows="5" maxlength="1000" aria-describedby="notSameReasonHelp"></textarea>
+				<small id="notSameReasonHelp" class="d-block text-muted">
+					At least 20 characters, for example: collected a malacology specimen in Georgia in 1855; the other collected an ichthyology specimen in Wisconsin in 1925.
+					Your reasons, the date and your username are added to the internal remarks of both agents, each naming the other.
+				</small>
+				<output id="notSameDialogFeedback" class="d-block small text-danger"></output>
+			</div>
 		</cfif>
 	</main>
 	<cfif variables.canFlag>
@@ -1002,6 +1111,81 @@ limitations under the License.
 				} else {
 					saveBadDuplicate(badAgentId, goodAgentId, feedbackId, buttonClass);
 				}
+			}
+			/** Open a dialog asking why two agents are different, and on Save record that in the remarks of both.
+			 * @param agentId the agent_id of one agent of the pair.
+			 * @param otherAgentId the agent_id of the other agent of the pair.
+			 * @param feedbackId the id of the output element for the pair's result, without a leading ## selector.
+			 * @param buttonClass the class shared by the pair's buttons, disabled on success.
+			 */
+			function openNotSameDialog(agentId, otherAgentId, feedbackId, buttonClass) {
+				var MIN_REASON = 20;
+				$('##notSameDialogPair').text('Agent ' + agentId + ' and agent ' + otherAgentId + ' are not the same agent.');
+				$('##notSameReason').val('');
+				$('##notSameDialogFeedback').text('');
+				$('##notSameDialog').removeClass('d-none').dialog({
+					modal: true,
+					width: 'auto',
+					maxWidth: 600,
+					buttons: {
+						Save: function() {
+							var reason = $.trim($('##notSameReason').val());
+							if (reason.length < MIN_REASON) {
+								$('##notSameDialogFeedback').text('Give the reasons in at least ' + MIN_REASON + ' characters.');
+								$('##notSameReason').focus();
+								return;
+							}
+							$(this).dialog('close');
+							saveNotSameAgent(agentId, otherAgentId, reason, feedbackId, buttonClass);
+						},
+						Cancel: function() {
+							$(this).dialog('close');
+						}
+					},
+					open: function() {
+						// lay the dialog above any other elements in the page, as confirmDialog does.
+						var maxZindex = getMaxZIndex();
+						$('.ui-dialog').css({'z-index': maxZindex + 6 });
+						$('.ui-widget-overlay').css({'z-index': maxZindex + 5 });
+						$('##notSameReason').focus();
+					}
+				});
+			}
+			/** Save the record that two agents are different, see openNotSameDialog.
+			 * @param agentId the agent_id of one agent of the pair.
+			 * @param otherAgentId the agent_id of the other agent of the pair.
+			 * @param reason the reasons the two are different agents.
+			 * @param feedbackId the id of the output element for the result, without a leading ## selector.
+			 * @param buttonClass the class shared by the pair's buttons, disabled on success.
+			 */
+			function saveNotSameAgent(agentId, otherAgentId, reason, feedbackId, buttonClass) {
+				$('##' + feedbackId).html('Saving...');
+				$.ajax({
+					url: "/agents/component/functions.cfc",
+					type: "post",
+					dataType: "json",
+					data: {
+						method: "recordNotSameAgent",
+						agent_id: agentId,
+						other_agent_id: otherAgentId,
+						reason: reason,
+						returnformat: "json",
+						queryformat: "struct"
+					},
+					success: function(result) {
+						if (result[0].STATUS == 1) {
+							$('.' + buttonClass).prop('disabled', true);
+							$('##' + feedbackId).text(result[0].MESSAGE);
+						} else {
+							$('##' + feedbackId).html('');
+							messageDialog(result[0].MESSAGE, "Not recorded");
+						}
+					},
+					error: function(jqXHR, textStatus, error) {
+						$('##' + feedbackId).html('');
+						handleFail(jqXHR, textStatus, error, "recording that two agents are not the same");
+					}
+				});
 			}
 			/** Save a bad duplicate relationship, see flagBadDuplicate.
 			 * @param badAgentId the agent_id of the agent to be merged away.
