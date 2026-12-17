@@ -19,7 +19,7 @@ limitations under the License.
 --->
 <!--- Lists pairs of agents that may be duplicates, scored by how likely they are to be the same agent, with what each
 	agent is used for, so that one can be marked as a bad duplicate of the other and merged.  The form submits by GET. --->
-<cfset variables.REQUEST_PARAMETERS = "action,page,hideRelated,hideDistinct,name,agent_type,vetted,collection_id,sort,band,letter">
+<cfset variables.REQUEST_PARAMETERS = "action,page,hideRelated,hideDistinct,name,agent_type,vetted,collection_id,sort,band,score,scoreMode,letter">
 <cfloop list="#variables.REQUEST_PARAMETERS#" index="parameterName">
 	<cfparam name="url.#variables.parameterName#" default="">
 	<cfset variables[variables.parameterName] = url[variables.parameterName]>
@@ -38,7 +38,7 @@ limitations under the License.
 <cfif variables.hideDistinct NEQ "false">
 	<cfset variables.hideDistinct = "true">
 </cfif>
-<cfset variables.VETTED_CHOICES = "any,notBoth,neither">
+<cfset variables.VETTED_CHOICES = "any,both,one,notBoth,neither">
 <cfif listFind(variables.VETTED_CHOICES, variables.vetted) EQ 0>
 	<cfset variables.vetted = "any">
 </cfif>
@@ -51,6 +51,12 @@ limitations under the License.
 <cfset variables.BANDS = "likely,possible,unlikely">
 <cfif listFind(variables.BANDS, variables.band) EQ 0>
 	<cfset variables.band = "">
+</cfif>
+<cfif NOT isValid("integer", variables.score)>
+	<cfset variables.score = "">
+</cfif>
+<cfif variables.scoreMode NEQ "exact">
+	<cfset variables.scoreMode = "atLeast">
 </cfif>
 <cfif len(variables.letter) NEQ 1>
 	<cfset variables.letter = "">
@@ -164,8 +170,12 @@ limitations under the License.
 							<label for="vetted" class="data-entry-label">Vetted</label>
 							<select name="vetted" id="vetted" class="data-entry-select">
 								<cfloop list="#variables.VETTED_CHOICES#" index="variables.oneChoice">
-									<cfset variables.choiceLabel = "either, both or neither">
-									<cfif variables.oneChoice EQ "notBoth">
+									<cfset variables.choiceLabel = "any">
+									<cfif variables.oneChoice EQ "both">
+										<cfset variables.choiceLabel = "both">
+									<cfelseif variables.oneChoice EQ "one">
+										<cfset variables.choiceLabel = "one vetted, the other not">
+									<cfelseif variables.oneChoice EQ "notBoth">
 										<cfset variables.choiceLabel = "not both (at least one unvetted)">
 									<cfelseif variables.oneChoice EQ "neither">
 										<cfset variables.choiceLabel = "neither">
@@ -204,6 +214,35 @@ limitations under the License.
 								<option value="score" #variables.selectedSortScore#>most likely duplicates first</option>
 								<option value="name" #variables.selectedSortName#>by name</option>
 							</select>
+						</div>
+						<div class="col-12 col-md-6 col-lg-4">
+							<label for="band" class="data-entry-label">Likelihood</label>
+							<select name="band" id="band" class="data-entry-select">
+								<option value="">any</option>
+								<cfloop list="#variables.BANDS#" index="variables.oneBand">
+									<cfset variables.selected = "">
+									<cfif variables.oneBand EQ variables.band>
+										<cfset variables.selected = "selected">
+									</cfif>
+									<option value="#variables.oneBand#" #variables.selected#>#variables.oneBand#</option>
+								</cfloop>
+							</select>
+						</div>
+						<div class="col-12 col-md-6 col-lg-4">
+							<label for="score" class="data-entry-label">Score</label>
+							<div class="input-group">
+								<cfset variables.selectedAtLeast = "selected">
+								<cfset variables.selectedExact = "">
+								<cfif variables.scoreMode EQ "exact">
+									<cfset variables.selectedAtLeast = "">
+									<cfset variables.selectedExact = "selected">
+								</cfif>
+								<select name="scoreMode" id="scoreMode" class="data-entry-select w-50" aria-label="Score comparison">
+									<option value="atLeast" #variables.selectedAtLeast#>this score or better</option>
+									<option value="exact" #variables.selectedExact#>exactly this score</option>
+								</select>
+								<input type="number" name="score" id="score" class="data-entry-input w-50" step="1" value="#encodeForHtml(variables.score)#">
+							</div>
 						</div>
 					</div>
 					<cfset variables.checkedHideRelated = "">
@@ -401,7 +440,12 @@ limitations under the License.
 							AND agent1.agent_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.agent_type#">
 							AND agent2.agent_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.agent_type#">
 						</cfif>
-						<cfif variables.vetted EQ "notBoth">
+						<cfif variables.vetted EQ "both">
+							AND nvl(agent1.edited, '0') = '1'
+							AND nvl(agent2.edited, '0') = '1'
+						<cfelseif variables.vetted EQ "one">
+							AND (CASE WHEN nvl(agent1.edited, '0') = '1' THEN 1 ELSE 0 END) + (CASE WHEN nvl(agent2.edited, '0') = '1' THEN 1 ELSE 0 END) = 1
+						<cfelseif variables.vetted EQ "notBoth">
 							AND NOT (nvl(agent1.edited, '0') = '1' AND nvl(agent2.edited, '0') = '1')
 						<cfelseif variables.vetted EQ "neither">
 							AND nvl(agent1.edited, '0') <> '1'
@@ -431,9 +475,18 @@ limitations under the License.
 							THEN 1 ELSE 0 END distinct_evidence
 					FROM evidence
 				)
-				<cfif variables.hideDistinct EQ "true">
-					WHERE distinct_evidence = 0
-				</cfif>
+				WHERE
+					1 = 1
+					<cfif variables.hideDistinct EQ "true">
+						AND distinct_evidence = 0
+					</cfif>
+					<cfif len(variables.score) GT 0>
+						<cfif variables.scoreMode EQ "exact">
+							AND score = <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.score#">
+						<cfelse>
+							AND score >= <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.score#">
+						</cfif>
+					</cfif>
 				ORDER BY
 					<cfif variables.sort EQ "score">score DESC,</cfif>
 					sort_key, id1, id2
@@ -725,7 +778,7 @@ limitations under the License.
 			<cfelseif variables.action EQ "shareInitial">
 				<cfset variables.modeDescription = "People with the same last name and first initial">
 			</cfif>
-			<cfset variables.searchBase = "/info/dupAgent.cfm?action=#encodeForUrl(variables.action)#&hideRelated=#encodeForUrl(variables.hideRelated)#&hideDistinct=#encodeForUrl(variables.hideDistinct)#&name=#encodeForUrl(variables.name)#&agent_type=#encodeForUrl(variables.agent_type)#&vetted=#encodeForUrl(variables.vetted)#&collection_id=#encodeForUrl(variables.collection_id)#&sort=#encodeForUrl(variables.sort)#">
+			<cfset variables.searchBase = "/info/dupAgent.cfm?action=#encodeForUrl(variables.action)#&hideRelated=#encodeForUrl(variables.hideRelated)#&hideDistinct=#encodeForUrl(variables.hideDistinct)#&name=#encodeForUrl(variables.name)#&agent_type=#encodeForUrl(variables.agent_type)#&vetted=#encodeForUrl(variables.vetted)#&collection_id=#encodeForUrl(variables.collection_id)#&sort=#encodeForUrl(variables.sort)#&score=#encodeForUrl(variables.score)#&scoreMode=#encodeForUrl(variables.scoreMode)#">
 			<cfset variables.pagingBase = "#variables.searchBase#&band=#encodeForUrl(variables.band)#&letter=#encodeForUrl(variables.letter)#">
 			<section class="row" aria-labelledby="pairsHeading">
 				<div class="col-12">
@@ -861,17 +914,17 @@ limitations under the License.
 										<cfif structKeyExists(variables.agentInfo, variables.thisId)>
 											<cfset variables.thisAgent = variables.agentInfo[variables.thisId]>
 											<!--- a string, as it is written into the onclick below --->
-											<cfset variables.vetted = "false">
+											<cfset variables.agentVetted = "false">
 											<cfif variables.thisAgent.edited EQ "1">
-												<cfset variables.vetted = "true">
+												<cfset variables.agentVetted = "true">
 											</cfif>
 											<h4 class="h5 mb-1">
 												<a href="/agents/Agent.cfm?agent_id=#variables.thisId#" target="_blank">#encodeForHtml(variables.thisAgent.preferred_name)#</a>
-												<cfif variables.vetted EQ "true"><span class="text-danger" aria-hidden="true">*</span></cfif>
+												<cfif variables.agentVetted EQ "true"><span class="text-danger" aria-hidden="true">*</span></cfif>
 												<span class="small">(#encodeForHtml(variables.thisAgent.agent_type)#, agent_id #variables.thisId#)</span>
 											</h4>
 											<ul class="list-unstyled small mb-1">
-												<cfif variables.vetted EQ "true">
+												<cfif variables.agentVetted EQ "true">
 													<li class="text-danger">Vetted</li>
 												</cfif>
 												<cfif len(variables.thisAgent.birth_date) GT 0 OR len(variables.thisAgent.death_date) GT 0>
@@ -914,7 +967,7 @@ limitations under the License.
 												<a class="btn btn-xs btn-secondary" href="/agents/editAgent.cfm?agent_id=#variables.thisId#" target="_blank">Edit Agent #variables.thisId#</a>
 												<cfif variables.canFlag>
 													<button type="button" class="btn btn-xs btn-secondary pairButton_#variables.pairNumber#"
-														onclick="flagBadDuplicate(#variables.thisId#, #variables.otherId#, #variables.vetted#, 'pairFeedback_#variables.pairNumber#', 'pairButton_#variables.pairNumber#');">#variables.thisId# is a bad duplicate of #variables.otherId#</button>
+														onclick="flagBadDuplicate(#variables.thisId#, #variables.otherId#, #variables.agentVetted#, 'pairFeedback_#variables.pairNumber#', 'pairButton_#variables.pairNumber#');">#variables.thisId# is a bad duplicate of #variables.otherId#</button>
 												</cfif>
 											</div>
 										<cfelse>
