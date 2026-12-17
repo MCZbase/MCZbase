@@ -20,75 +20,87 @@ limitations under the License.
  top portion of the specimen summarys page, header, summary information/type bar, then the bulk of the body of the
  specimen summarys page, then the footer.
 --->
-<cfif isDefined("url.result_id") and len(url.result_id) GT 0>
-	<cfset result_id = url.result_id>
+<!--- Reached directly with url parameters, or included by /errors/missing.cfm for /guid/{guid},
+	which sets variables.guid; the record navigation forms below post result_id or old. --->
+<cfparam name="url.result_id" default="">
+<cfparam name="form.result_id" default="">
+<cfparam name="url.old" default="">
+<cfparam name="form.old" default="">
+<cfparam name="url.collection_object_id" default="">
+<cfparam name="url.guid" default="">
+<cfset variables.result_id = url.result_id>
+<cfif len(variables.result_id) EQ 0>
+	<cfset variables.result_id = form.result_id>
 </cfif>
-<cfif isDefined("url.collection_object_id") and len(url.collection_object_id) GT 0>
-	<cfset collection_object_id = url.collection_object_id>
+<cfset variables.old = url.old>
+<cfif len(variables.old) EQ 0>
+	<cfset variables.old = form.old>
 </cfif>
-<cfif isDefined("url.guid") and len(url.guid) GT 0>
-	<cfset guid = url.guid>
+<cfset variables.collection_object_id = url.collection_object_id>
+<cfif len(url.guid) GT 0>
+	<cfset variables.guid = url.guid>
 </cfif>
+<cfparam name="variables.guid" default="">
 
 <!--- (1) Check the provided guid or collection object id --->
 <!--- Set page title to reflect failure condition, if queries succeed it will be changed to reflect specimen record found --->
 <cfset pageTitle = "Specimen not found.">
 
 
-<cfif isdefined("collection_object_id")>
+<cfif len(variables.collection_object_id) GT 0>
 	<cfoutput>
 		<cfquery name="c" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select GUID 
 			from <cfif ucase(session.flatTableName) EQ "FLAT"> flat <cfelse> filtered_flat </cfif>
-			where collection_object_id = <cfqueryparam value="#collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
+			where collection_object_id = <cfqueryparam value="#variables.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
 		</cfquery>
-		<cfif isDefined("result_id") and len(result_id) GT 0>
+		<cfif len(variables.result_id) GT 0>
 			<!--- Use 308 to preserve result_id post parameter see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/308  --->
 			<cfheader statuscode="308" statustext="Permanent Redirect">
-		<cfelseif isDefined("old") and len(old) GT 0>
+		<cfelseif len(variables.old) GT 0>
 			<!--- Use 308 to preserve old post parameter see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/308  --->
 			<cfheader statuscode="308" statustext="Permanent Redirect">
 		<cfelse>
 			<cfheader statuscode="301" statustext="Moved permanently">
 		</cfif>
-		<cfset guid = c.GUID>
-		<cfheader name="Location" value="/guid/#guid#">
+		<cfset variables.guid = c.GUID>
+		<cfheader name="Location" value="/guid/#variables.guid#">
 		<cfabort>
 	</cfoutput>
 </cfif>
-<cfif isdefined("guid")>
-	<cfset pageTitle = "Specimen not found: #guid#">
+<cfif len(variables.guid) GT 0>
+	<cfset pageTitle = "Specimen not found: #encodeForHtml(variables.guid)#">
 	<!---  Lookup the GUID, handling several possible variations --->
 
 	<!---  Redirect from explicit Specimen Detail page to  to /guid/ --->
 	<cfif cgi.script_name contains "/specimens/Specimen.cfm">
-		<cfif isDefined("result_id") and len(result_id) GT 0>
+		<cfif len(variables.result_id) GT 0>
 			<!--- Use 308 to preserve result_id post parameter see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/308  --->
 			<cfheader statuscode="308" statustext="Permanent Redirect">
-		<cfelseif isDefined("old") and len(old) GT 0>
+		<cfelseif len(variables.old) GT 0>
 			<!--- Use 308 to preserve old post parameter see: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/308  --->
 			<cfheader statuscode="308" statustext="Permanent Redirect">
 		<cfelse>
 			<cfheader statuscode="301" statustext="Moved permanently">
 		</cfif>
-		<cfheader name="Location" value="/guid/#guid#">
+		<cfheader name="Location" value="/guid/#variables.guid#">
 		<cfabort>
 	</cfif>
 	
 	<!---  GUID is expected to be in the form institutioncode:collectioncode:catalognumber --->
-	<cfif guid contains ":">
+	<cfif variables.guid contains ":">
 		<cfquery name="c" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="cresult">
 			select collection_object_id 
 			from <cfif ucase(session.flatTableName) EQ "FLAT"> flat <cfelse> filtered_flat </cfif>
 			WHERE
-				upper(guid) = <cfqueryparam value='#ucase(guid)#' cfsqltype="CF_SQL_VARCHAR">
+				upper(guid) = <cfqueryparam value='#ucase(variables.guid)#' cfsqltype="CF_SQL_VARCHAR">
 		</cfquery>
-	<cfelseif guid contains " ">
+	<cfelseif variables.guid contains " ">
 		<!--- TODO: Do we want to continue supporting guid={collection catalognumber}? --->
 		<!--- TODO: NOTE: Existing MCZbase code is broken without trim on cn. --->
-		<cfset spos=find(" ",reverse(guid))>
-		<cfset cc=left(guid,len(guid)-spos)>
-		<cfset cn=trim(right(guid,spos))>
+		<cfset spos=find(" ",reverse(variables.guid))>
+		<cfset cc=left(variables.guid,len(variables.guid)-spos)>
+		<cfset cn=trim(right(variables.guid,spos))>
 		<cfquery name="c" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="cresult">
 			select collection_object_id 
 			from
@@ -106,7 +118,7 @@ limitations under the License.
 	<cfelse>
 		<!--- Record for this GUID was found, make the collection_object_id available to obtain specimen record summarys. ---> 
 		<cfoutput query="c">
-			<cfset collection_object_id=c.collection_object_id>
+			<cfset variables.collection_object_id=c.collection_object_id>
 		</cfoutput>
 	</cfif>
 <cfelse>
@@ -122,7 +134,7 @@ limitations under the License.
 </cfif>
 <cfquery name="check" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 	SELECT 
-		concatEncumbranceDetails(<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">) encumbranceDetail
+		concatEncumbranceDetails(<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">) encumbranceDetail
 	FROM DUAL
 </cfquery>
 
@@ -140,7 +152,7 @@ limitations under the License.
 	FROM
 		<cfif ucase(session.flatTableName) EQ "FLAT"> flat <cfelse> filtered_flat </cfif>
 	WHERE
-		collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
+		collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
 </cfquery>
 <!--- check for mixed collection --->
 <cfset variables.isMixed = false>
@@ -153,7 +165,7 @@ limitations under the License.
 		join specimen_part on coll_object.collection_object_id = specimen_part.derived_from_cat_item
 		join identification on specimen_part.collection_object_id = identification.collection_object_id
 	WHERE
-		flatTable.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
+		flatTable.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
 </cfquery>
 <cfif checkMixed.ct GT 0>
 	<cfset variables.isMixed = true>
@@ -167,7 +179,7 @@ limitations under the License.
 <!--- Ahead of the header, so a record the user may not see shows its error page in this request: a forward
 	to it would start a second session for a client without a session cookie. --->
 <cfset variables.specimenRefusal = { page = "" }>
-<cfset summaryHeadingBlock = getSummaryHeaderHTML(collection_object_id = "#collection_object_id#", refusal = variables.specimenRefusal)>
+<cfset summaryHeadingBlock = getSummaryHeaderHTML(collection_object_id = "#variables.collection_object_id#", refusal = variables.specimenRefusal)>
 <cfif len(variables.specimenRefusal.page) GT 0>
 	<cfinclude template="#variables.specimenRefusal.page#">
 	<cfabort>
@@ -175,9 +187,10 @@ limitations under the License.
 
 <!--- (3) Display the page header ---> 
 <!--- Successfully found a specimen, set the pageTitle plus page metadata and call the header to reflect this ---> 
-<cfset addedMetaDescription="Specimen Record for: #guid# in the #header.collection# collection; #header.scientific_name#; #header.higher_geog#; #header.spec_locality#; #header.typestatusplain#">
-<cfset addedKeywords=",#header.full_taxon_name#,#header.higher_geog#,#header.typestatuswords#">
-<cfset pageTitle = "MCZbase #guid# specimen record">
+<!--- the header writes these into the page as they are --->
+<cfset addedMetaDescription=encodeForHtml("Specimen Record for: #variables.guid# in the #header.collection# collection; #header.scientific_name#; #header.higher_geog#; #header.spec_locality#; #header.typestatusplain#")>
+<cfset addedKeywords=encodeForHtml(",#header.full_taxon_name#,#header.higher_geog#,#header.typestatuswords#")>
+<cfset pageTitle = "MCZbase #encodeForHtml(variables.guid)# specimen record">
 <cfset pageHasContainers = "true"><!--- for containers/js/containers.js's openContainerPickerDialog/loadPlacementWarningBadge, used by the Edit Parts dialog's Container field --->
 <cfinclude template="/shared/_header.cfm">
 <link rel="stylesheet" href="/containers/css/containers.css"><!--- for the container-role-badge classes used by the Part Container Placement dialog's proxy badges --->
@@ -221,19 +234,19 @@ limitations under the License.
 		cataloged_item
 		join collection on cataloged_item.collection_id = collection.collection_id
 	WHERE
-		cataloged_item.collection_object_id = <cfqueryparam value="#collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
+		cataloged_item.collection_object_id = <cfqueryparam value="#variables.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
 </cfquery>
 <cfif getCatalogedItem.recordcount EQ 0>
-	<cfthrow message = "Error: Unable to find cataloged_item.collection_object_id = '#encodeForHtml(collection_object_id)#'">
+	<cfthrow message = "Error: Unable to find cataloged_item.collection_object_id = '#encodeForHtml(variables.collection_object_id)#'">
 </cfif>
 <cfif getCatalogedItem.recordcount GT 1>
-	<cfthrow message = "Error: multiple rows returned from query 'getCatalogedItem' for cataloged_item.collection_object_id = '#encodeForHtml(collection_object_id)#'">
+	<cfthrow message = "Error: multiple rows returned from query 'getCatalogedItem' for cataloged_item.collection_object_id = '#encodeForHtml(variables.collection_object_id)#'">
 </cfif>
 <cfif getCatalogedItem.encumbranceDetail contains "mask record" and oneOfUs neq 1>
 	<!--- it shouldn't be possible to reach this check, as it is preceeded by a query on session.flattablename which has the same effect --->
 	<cfthrow message="Record masked.">
 </cfif>
-<cfset guid = "#getCatalogedItem.institution_acronym#:#getCatalogedItem.collection_cde#:#getCatalogedItem.cat_num#">
+<cfset variables.guid = "#getCatalogedItem.institution_acronym#:#getCatalogedItem.collection_cde#:#getCatalogedItem.cat_num#">
 <cfif oneOfUs NEQ 1 AND Findnocase("mask parts", getCatalogedItem.encumbranceDetail)>
 	<cfset partCount="">
 <cfelse>
@@ -374,7 +387,7 @@ limitations under the License.
 		<!--- setup for navigation between specimen records within a result set. --->
 		<cfset navigable = false>
 		<cfset oldBit = ""><!--- explicit marker for using session.collObjIdList for result navigation --->
-		<cfif isdefined("result_id") and len(result_id) gt 0>
+		<cfif len(variables.result_id) GT 0>
 			<!--- orders records by institution:collection_cde:catalog_number, to change, change all the order by and over clauses --->
 		   <cfset isPrev = "no">
 			<cfset isNext = "no">
@@ -383,7 +396,7 @@ limitations under the License.
 				SELECT pagesort  
 				FROM user_search_table
 				WHERE collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getCatalogedItem.collection_object_id#">
-					AND result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+					AND result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 			</cfquery>
 			<cfif positionInResult.recordcount GT 0>
 				<cfset navigable = true>
@@ -394,7 +407,7 @@ limitations under the License.
 						FROM user_search_table 
 							join <cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat 
 							on user_search_table.collection_object_id = flat.collection_object_id
-						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 						ORDER BY guid ASC
 					) WHERE rownum < 2
 				</cfquery>
@@ -407,7 +420,7 @@ limitations under the License.
 						FROM user_search_table 
 							JOIN <cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat 
 							on user_search_table.collection_object_id = flat.collection_object_id
-						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 						ORDER BY guid DESC
 					) WHERE rownum < 2
 				</cfquery>
@@ -425,9 +438,9 @@ limitations under the License.
 						FROM user_search_table 
 						JOIN <cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat 
 							on user_search_table.collection_object_id = flat.collection_object_id
-						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#result_id#">
+						WHERE result_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.result_id#">
 						ORDER by guid asc
-					) WHERE collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
+					) WHERE collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
 				</cfquery>
 				<cfset prevID = previousNext.prevcol>
 				<cfif len(prevID) GT 0>
@@ -440,7 +453,7 @@ limitations under the License.
 					<cfset nextGUID = previousNext.nextguid>
 				</cfif>
 			</cfif>
-		<cfelseif isdefined("session.collObjIdList") and len(session.collObjIdList) gt 0 AND isDefined("old") and old EQ 'true' >
+		<cfelseif isdefined("session.collObjIdList") and len(session.collObjIdList) gt 0 AND variables.old EQ "true">
 			<cfset navigable = true>
 		   <cfset isPrev = "no">
 			<cfset isNext = "no">
@@ -448,11 +461,11 @@ limitations under the License.
 			<cfset oldBit = "&old=true">
 
 			<cfset lenOfIdList = 0>
-			<cfset firstID = collection_object_id>
-			<cfset nextID = collection_object_id>
-			<cfset prevID = collection_object_id>
-			<cfset lastID = collection_object_id>
-			<cfset currPos = listfind(session.collObjIdList,collection_object_id)>
+			<cfset firstID = variables.collection_object_id>
+			<cfset nextID = variables.collection_object_id>
+			<cfset prevID = variables.collection_object_id>
+			<cfset lastID = variables.collection_object_id>
+			<cfset currPos = listfind(session.collObjIdList,variables.collection_object_id)>
 			<cfset lenOfIdList = listlen(session.collObjIdList)>
 			<cfset firstID = listGetAt(session.collObjIdList,1)>
 			<cfif currPos lt lenOfIdList>
@@ -514,8 +527,8 @@ limitations under the License.
 					<cfset resultBit = "">
 					<!--- Navigation through records in a result set --->
 					<cfif navigable>
-						<cfif isdefined("result_id") and len(result_id) gt 0>
-							<cfset resultBit = "&result_id=#result_id#">
+						<cfif len(variables.result_id) GT 0>
+							<cfset resultBit = "&result_id=#encodeForUrl(variables.result_id)#">
 						</cfif>
 						<cfif isPrev is "yes">
 							<li class="px-0 m-1">
@@ -525,8 +538,8 @@ limitations under the License.
 									</a>
 									<form action="/guid/#firstGUID#" method="post" id="firstRecordForm">
 										<cfif len(resultBit) GT 0>
-											<input type="hidden" name="result_id" value="#result_id#" />
-										<cfelseif isDefined("old") AND len(old) GT 0>
+											<input type="hidden" name="result_id" value="#encodeForHtml(variables.result_id)#" />
+										<cfelseif len(variables.old) GT 0>
 											<input type="hidden" name="old" value="true" />
 										</cfif>
 									</form>
@@ -539,8 +552,8 @@ limitations under the License.
 									</a>
 									<form action="/guid/#prevGUID#" method="post" id="previousRecordForm">
 										<cfif len(resultBit) GT 0>
-											<input type="hidden" name="result_id" value="#result_id#" />
-										<cfelseif isDefined("old") AND len(old) GT 0>
+											<input type="hidden" name="result_id" value="#encodeForHtml(variables.result_id)#" />
+										<cfelseif len(variables.old) GT 0>
 											<input type="hidden" name="old" value="true" />
 										</cfif>
 									</form>
@@ -558,36 +571,36 @@ limitations under the License.
 					<!--- Task Bar of edit dialog controls --->
 					<li class="px-0 m-1">
 						<div id="catalogDialog"></div>
-						<button type="button" id="btn_pane1" class="btn btn-xs btn-powder-blue px-1 py-0 small" onclick="openEditCatalogDialog(#collection_object_id#,'catalogDialog','#guid#',reloadPage)">Catalog/Clone</button>
+						<button type="button" id="btn_pane1" class="btn btn-xs btn-powder-blue px-1 py-0 small" onclick="openEditCatalogDialog(#variables.collection_object_id#,'catalogDialog','#variables.guid#',reloadPage)">Catalog/Clone</button>
 					</li>
 					<li class="px-0 m-1">
 						<cfif listcontainsnocase(session.roles,"manage_media")>
-							<button type="button" class="btn btn-xs btn-powder-blue small px-1 py-0" onClick="openEditMediaDialog(#collection_object_id#,'mediaDialog','#guid#',reloadSpecimenMedia)">Media</button>
+							<button type="button" class="btn btn-xs btn-powder-blue small px-1 py-0" onClick="openEditMediaDialog(#variables.collection_object_id#,'mediaDialog','#variables.guid#',reloadSpecimenMedia)">Media</button>
 						</cfif>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane2" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditIdentificationsInPage(#collection_object_id#,'identificationsDialog','#guid#',reloadIdentifications)">Identifications</button>
+						<button type="button" id="btn_pane2" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditIdentificationsInPage(#variables.collection_object_id#,'identificationsDialog','#variables.guid#',reloadIdentifications)">Identifications</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane3" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditCitationsDialog(#collection_object_id#,'citationsDialog','#guid#',reloadCitations)">Citations</button>
+						<button type="button" id="btn_pane3" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditCitationsDialog(#variables.collection_object_id#,'citationsDialog','#variables.guid#',reloadCitations)">Citations</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane4" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditOtherIDsDialog(#collection_object_id#,'otherIDsDialog','#guid#',reloadOtherIDs)">Other&nbsp;IDs</button>
+						<button type="button" id="btn_pane4" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditOtherIDsDialog(#variables.collection_object_id#,'otherIDsDialog','#variables.guid#',reloadOtherIDs)">Other&nbsp;IDs</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane5" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditPartsInPage(#collection_object_id#,reloadParts)">Parts</button>
+						<button type="button" id="btn_pane5" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditPartsInPage(#variables.collection_object_id#,reloadParts)">Parts</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane6" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditPreparatorsDialog(#collection_object_id#,'collectorsDialog','#guid#',reloadPreparators)">Preparators</button>
+						<button type="button" id="btn_pane6" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditPreparatorsDialog(#variables.collection_object_id#,'collectorsDialog','#variables.guid#',reloadPreparators)">Preparators</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane7" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditAttributesDialog(#collection_object_id#,'attributesDialog','#guid#',reloadAttributes)">Attributes</button>
+						<button type="button" id="btn_pane7" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditAttributesDialog(#variables.collection_object_id#,'attributesDialog','#variables.guid#',reloadAttributes)">Attributes</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane8" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditRelationsDialog(#collection_object_id#,'relationsDialog','#guid#',reloadRelations)">Relationships</button>
+						<button type="button" id="btn_pane8" class="btn btn-xs btn-powder-blue py-0 px-1 small" onclick="openEditRelationsDialog(#variables.collection_object_id#,'relationsDialog','#variables.guid#',reloadRelations)">Relationships</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane9" class="btn btn-xs btn-powder-blue py-0 small" onclick="openEditRemarksDialog(#collection_object_id#,'remarksDialog','#guid#',reloadRemarks)">Remarks</button>
+						<button type="button" id="btn_pane9" class="btn btn-xs btn-powder-blue py-0 small" onclick="openEditRemarksDialog(#variables.collection_object_id#,'remarksDialog','#variables.guid#',reloadRemarks)">Remarks</button>
 					</li>
 					<li class="px-0 m-1">
 						<div id="collEventPickerDialogDiv"></div>
@@ -598,7 +611,7 @@ limitations under the License.
 							function launchCollectingEventDialog() {
 								console.log("launchCollectingEventDialog called");
 								// open the collecting event dialog to select a new collecting event
-								openlinkcollectingeventdialog('collEventPickerDialogDiv', '#guid#', 'collecting_event_id_control', 'changeCollectingEvent', null);
+								openlinkcollectingeventdialog('collEventPickerDialogDiv', '#variables.guid#', 'collecting_event_id_control', 'changeCollectingEvent', null);
 							}
 							function changeCollectingEvent() {
 								console.log("changeCollectingEvent called");
@@ -622,7 +635,7 @@ limitations under the License.
 										url: '/specimens/component/functions.cfc',
 										data: {
 											method: 'changeCollectingEvent',
-											collection_object_id: #collection_object_id#,
+											collection_object_id: #variables.collection_object_id#,
 											collecting_event_id: new_collecting_event_id
 										},
 										success: function(response) {
@@ -649,13 +662,13 @@ limitations under the License.
 						<!--- 
 						<button type="button" id="btn_pane11" class="btn btn-xs btn-powder-blue py-0 small" onclick="openEditLocalityDialog(#collection_object_id#,'localityDialog','#guid#',reloadLocality)">Locality</button>
 						--->
-						<button type="button" id="btn_pane12" class="btn btn-xs btn-powder-blue px-1 py-0 small" onclick="openEditLocalityInPage(#collection_object_id#,reloadLocality)">Locality/Event</button>
+						<button type="button" id="btn_pane12" class="btn btn-xs btn-powder-blue px-1 py-0 small" onclick="openEditLocalityInPage(#variables.collection_object_id#,reloadLocality)">Locality/Event</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane13" class="btn btn-xs btn-powder-blue px-1 py-0 small" onclick="openEditCollectorsDialog(#collection_object_id#,'collectorsDialog','#guid#',reloadLocality)">Collectors</button>
+						<button type="button" id="btn_pane13" class="btn btn-xs btn-powder-blue px-1 py-0 small" onclick="openEditCollectorsDialog(#variables.collection_object_id#,'collectorsDialog','#variables.guid#',reloadLocality)">Collectors</button>
 					</li>
 					<li class="px-0 m-1">
-						<button type="button" id="btn_pane14" class="btn btn-xs btn-powder-blue px-1 py-0 small" onclick="openEditNamedGroupsDialog(#collection_object_id#,'NamedGroupsDialog','#guid#',reloadNamedGroups)">Named&nbsp;Groups</button>
+						<button type="button" id="btn_pane14" class="btn btn-xs btn-powder-blue px-1 py-0 small" onclick="openEditNamedGroupsDialog(#variables.collection_object_id#,'NamedGroupsDialog','#variables.guid#',reloadNamedGroups)">Named&nbsp;Groups</button>
 					</li>
 					<!--- Navigation through records in a result set --->
 					<cfif navigable>
@@ -667,8 +680,8 @@ limitations under the License.
 									</a>
 									<form action="/guid/#nextGUID#" method="post" id="nextRecordForm">
 										<cfif len(resultBit) GT 0>
-											<input type="hidden" name="result_id" value="#result_id#" />
-										<cfelseif isDefined("old") AND len(old) GT 0>
+											<input type="hidden" name="result_id" value="#encodeForHtml(variables.result_id)#" />
+										<cfelseif len(variables.old) GT 0>
 											<input type="hidden" name="old" value="true" />
 										</cfif>
 									</form>
@@ -681,8 +694,8 @@ limitations under the License.
 									</a>
 									<form action="/guid/#lastGUID#" method="post" id="lastRecordForm">
 										<cfif len(resultBit) GT 0>
-											<input type="hidden" name="result_id" value="#result_id#" />
-										<cfelseif isDefined("old") AND len(old) GT 0>
+											<input type="hidden" name="result_id" value="#encodeForHtml(variables.result_id)#" />
+										<cfelseif len(variables.old) GT 0>
 											<input type="hidden" name="old" value="true" />
 										</cfif>
 									</form>
@@ -706,7 +719,7 @@ limitations under the License.
 		<div class="row mx-0 mt-2">
 
 			<!----------------------------- one left column for media only if media exist ---------------------------------->
-			<cfset specimenMediaCount = getMediaHTML(collection_object_id = "#collection_object_id#", relationship_type = "shows", get_count = 'true')>
+			<cfset specimenMediaCount = getMediaHTML(collection_object_id = "#variables.collection_object_id#", relationship_type = "shows", get_count = 'true')>
 			<cfset specimenMediaCount = val(rereplace(specimenMediaCount,"[^0-9]","","all"))>
 			<cfif specimenMediaCount gt 0>
 				<div class="col-12 col-sm-3 col-md-3 col-lg-3 col-xl-3 px-1 mb-2 float-left">
@@ -722,12 +735,12 @@ limitations under the License.
 										<span class="text-dark">(<span id="specimenMediaCount">#specimenMediaCount#</span>)</span>
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a role="button" href="javascript:void(0)" class="btn btn-xs small py-0 anchorFocus" id="btn_openEditMediaDialog" onClick="openEditMediaDialog(#collection_object_id#,'mediaDialog','#guid#',reloadSpecimenMedia)">Add/Remove</a>
+										<a role="button" href="javascript:void(0)" class="btn btn-xs small py-0 anchorFocus" id="btn_openEditMediaDialog" onClick="openEditMediaDialog(#variables.collection_object_id#,'mediaDialog','#variables.guid#',reloadSpecimenMedia)">Add/Remove</a>
 									</cfif>
 								</h3>
 							</div> 
 							<div id="mediaPane" class="collapse show"aria-labelledby="headingMedia" <cfif #specimenMediaCount# gt 24>style="height:940px;"</cfif> data-parent="##accordionMedia">
-								<cfset specimenMediaBlock = getMediaHTML(collection_object_id = "#collection_object_id#", relationship_type = "shows")>
+								<cfset specimenMediaBlock = getMediaHTML(collection_object_id = "#variables.collection_object_id#", relationship_type = "shows")>
 								<div class="card-body text-center" id="specimenMediaCardBody">
 									<cfif #specimenMediaCount# gt 24><p class="smaller">Click media header once to close and again to see all #specimenMediaCount#.</p></cfif>
 									#specimenMediaBlock#
@@ -762,14 +775,14 @@ limitations under the License.
 							
 					<div class="accordion" id="accordionIdentifiers">
 						<div class="card mb-2 bg-light">
-							<cfset blockidentifiers = getIdentifiersHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockidentifiers = getIdentifiersHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div class="card-header" id="headingIdentifiers">
 								<h3 class="h5 my-0">
 									<button type="button" class="headerLnk text-left w-100" data-toggle="collapse" data-target="##identifiersPane" aria-expanded="true" aria-controls="identifiersPane">
 										Cataloged Item
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a role="button" href="javascript:void(0)" id="btn_openCatalogDialog" class="anchorFocus btn btn-xs small py-0 d-block d-xl-none" onclick="openEditCatalogDialog(#collection_object_id#,'catalogDialog','#guid#',reloadPage)">
+										<a role="button" href="javascript:void(0)" id="btn_openCatalogDialog" class="anchorFocus btn btn-xs small py-0 d-block d-xl-none" onclick="openEditCatalogDialog(#variables.collection_object_id#,'catalogDialog','#variables.guid#',reloadPage)">
 											Edit/Clone
 										</a>
 									</cfif>
@@ -787,7 +800,7 @@ limitations under the License.
 					<div class="accordion" id="accordionID">
 						<div class="card mb-2 bg-light">
 							<div id="identificationsDialog"></div>
-							<cfset blockident = getIdentificationsHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockident = getIdentificationsHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div class="card-header" id="headingID">
 								<h3 class="h5 my-0">
 									<button type="button" class="headerLnk text-left w-100" data-toggle="collapse" data-target="##identificationsPane" aria-expanded="true" aria-controls="identificationsPane">
@@ -795,13 +808,13 @@ limitations under the License.
 									</button>
 									<cfif len(#blockident#) gt 10> 
 										<cfif listcontainsnocase(session.roles,"manage_specimens")>
-											<a role="button" href="javascript:void(0)" id="btn_openEditIdentDialog" class="anchorFocus btn btn-xs small py-0" onClick="openEditIdentificationsInPage(#collection_object_id#,'identificationsDialog','#guid#',reloadIdentifications)">
+											<a role="button" href="javascript:void(0)" id="btn_openEditIdentDialog" class="anchorFocus btn btn-xs small py-0" onClick="openEditIdentificationsInPage(#variables.collection_object_id#,'identificationsDialog','#variables.guid#',reloadIdentifications)">
 												Edit
 											</a>
 										</cfif>
 									<cfelse>
 										<cfif listcontainsnocase(session.roles,"manage_specimens")>
-											<a role="button" href="javascript:void(0)" id="btn_openEditIdentDialog" class="anchorFocus btn btn-xs small py-0" onClick="openEditIdentificationsDialog(#collection_object_id#,'identificationsDialog','#guid#',reloadIdentifications)">
+											<a role="button" href="javascript:void(0)" id="btn_openEditIdentDialog" class="anchorFocus btn btn-xs small py-0" onClick="openEditIdentificationsDialog(#variables.collection_object_id#,'identificationsDialog','#variables.guid#',reloadIdentifications)">
 												Add
 											</a>
 										</cfif>
@@ -821,14 +834,14 @@ limitations under the License.
 					<div class="accordion" id="accordionCitations">
 						<div class="card mb-2 bg-light">
 							<div id="citationsDialog"></div>
-							<cfset blockcit = getCitationsHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockcit = getCitationsHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div class="card-header" id="headingCitations">
 								<h3 class="h5 my-0 text-dark">
 									<button type="button" class="headerLnk text-left h-100 w-100" data-toggle="collapse" data-target="##citationsPane" aria-expanded="true" aria-controls="citationsPane">
 										Citations
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a role="button" href="javascript:void(0)" class="btn btn-xs small py-0 anchorFocus" onClick="openEditCitationsDialog(#collection_object_id#,'citationsDialog','#guid#',reloadCitations)">Edit</a>
+										<a role="button" href="javascript:void(0)" class="btn btn-xs small py-0 anchorFocus" onClick="openEditCitationsDialog(#variables.collection_object_id#,'citationsDialog','#variables.guid#',reloadCitations)">Edit</a>
 									</cfif>
 								</h3>
 							</div>
@@ -844,14 +857,14 @@ limitations under the License.
 										</ul>
 									</div>
 								</cfif>
-								<cfset citationMediaCount = getCitationMediaHTML(collection_object_id="#collection_object_id#",get_count="true")>
+								<cfset citationMediaCount = getCitationMediaHTML(collection_object_id="#variables.collection_object_id#",get_count="true")>
 								<cfif refind("^[0-9 ]+$",citationMediaCount) EQ 0>
 									<!--- error, display the resulting error message --->
 									#citationMediaCount#
 								</cfif>
 								<cfif citationMediaCount gt 0>
 									<div class="">
-										<cfset citationMediaBlock= getCitationMediaHtml(collection_object_id="#collection_object_id#")>
+										<cfset citationMediaBlock= getCitationMediaHtml(collection_object_id="#variables.collection_object_id#")>
 										<div id="citationMediaBlock" class="px-2">
 											#citationMediaBlock#
 										</div>
@@ -865,7 +878,7 @@ limitations under the License.
 					<div class="accordion" id="accordionOtherID">
 						<div class="card mb-2 bg-light">
 							<div id="otherIDsDialog"></div>
-							<cfset blockotherid = getOtherIDsHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockotherid = getOtherIDsHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div class="card-header" id="headingOtherID">
 								<h3 class="h5 my-0">
 									<button type="button" class="headerLnk text-left w-100 h-100" aria-expanded="true" aria-controls="OtherIDsPane" data-toggle="collapse" data-target="##OtherIDsPane">
@@ -873,13 +886,13 @@ limitations under the License.
 									</button>
 									<cfif len(#blockotherid#) gt 1> 
 										<cfif listcontainsnocase(session.roles,"manage_specimens")>
-											<a role="button" href="javascript:void(0)" class="anchorFocus btn btn-xs small py-0" onClick="openEditOtherIDsDialog(#collection_object_id#,'otherIDsDialog','#guid#',reloadOtherIDs)">
+											<a role="button" href="javascript:void(0)" class="anchorFocus btn btn-xs small py-0" onClick="openEditOtherIDsDialog(#variables.collection_object_id#,'otherIDsDialog','#variables.guid#',reloadOtherIDs)">
 												Edit
 											</a>
 										</cfif>
 									<cfelse>
 										<cfif listcontainsnocase(session.roles,"manage_specimens")>
-											<a role="button" href="javascript:void(0)" class="btn btn-xs small py-0 anchorFocus" onClick="openEditOtherIDsDialog(#collection_object_id#,'otherIDsDialog','#guid#',reloadOtherIDs)">
+											<a role="button" href="javascript:void(0)" class="btn btn-xs small py-0 anchorFocus" onClick="openEditOtherIDsDialog(#variables.collection_object_id#,'otherIDsDialog','#variables.guid#',reloadOtherIDs)">
 												Add
 											</a>
 										</cfif>
@@ -916,8 +929,8 @@ limitations under the License.
 										</cfif>
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a href="/Reports/report_printer.cfm?collection_object_id=#collection_object_id#" target="_blank" role="button" class="btn btn-xs small py-0 anchorFocus mr-5" title="Print Labels for this Specimen">Print Labels</a>
-										<a href="javascript:void(0)" role="button" aria-label="edit parts" class="btn btn-xs small py-0 anchorFocus" onClick="openEditPartsInPage(#collection_object_id#,reloadParts)">Edit</a>
+										<a href="/Reports/report_printer.cfm?collection_object_id=#variables.collection_object_id#" target="_blank" role="button" class="btn btn-xs small py-0 anchorFocus mr-5" title="Print Labels for this Specimen">Print Labels</a>
+										<a href="javascript:void(0)" role="button" aria-label="edit parts" class="btn btn-xs small py-0 anchorFocus" onClick="openEditPartsInPage(#variables.collection_object_id#,reloadParts)">Edit</a>
 									</cfif>
 								</h3>
 							</div>
@@ -933,7 +946,7 @@ limitations under the License.
 											<cfif #partCount# gt 5>Click Parts header once to close and again to see all #partCount#.</cfif>
 										</p>
 									</cfif>
-									<cfset blockparts = getPartsHTML(collection_object_id = "#collection_object_id#")>
+									<cfset blockparts = getPartsHTML(collection_object_id = "#variables.collection_object_id#")>
 									#blockparts#
 								</div>
 							</div>
@@ -943,7 +956,7 @@ limitations under the License.
 					<div class="accordion" id="accordionAttributes">
 						<div class="card mb-2 bg-light">
 							<div id="attributesDialog"></div>
-							<cfset blockattributes = getAttributesHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockattributes = getAttributesHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div class="card-header" id="headingAttributes">
 								<h3 class="h5 my-0">
 									<button type="button" class="headerLnk text-left w-100 h-100" aria-expanded="true" aria-controls="AttributesPane" data-toggle="collapse" data-target="##AttributesPane">
@@ -951,13 +964,13 @@ limitations under the License.
 									</button>
 									<cfif len(#blockattributes#) gt 50> 
 										<cfif listcontainsnocase(session.roles,"manage_specimens")>
-											<a href="javascript:void(0)" role="button" class="btn btn-xs small py-0 anchorFocus" onClick="openEditAttributesDialog(#collection_object_id#,'attributesDialog','#guid#',reloadAttributes)">
+											<a href="javascript:void(0)" role="button" class="btn btn-xs small py-0 anchorFocus" onClick="openEditAttributesDialog(#variables.collection_object_id#,'attributesDialog','#variables.guid#',reloadAttributes)">
 												Edit
 											</a>
 										</cfif>
 									<cfelse>
 										<cfif listcontainsnocase(session.roles,"manage_specimens")>
-											<a href="javascript:void(0)" role="button" class="btn btn-xs small py-0 anchorFocus" onClick="openEditAttributesDialog(#collection_object_id#,'attributesDialog','#guid#',reloadAttributes)">
+											<a href="javascript:void(0)" role="button" class="btn btn-xs small py-0 anchorFocus" onClick="openEditAttributesDialog(#variables.collection_object_id#,'attributesDialog','#variables.guid#',reloadAttributes)">
 												Add
 											</a>
 										</cfif>
@@ -989,11 +1002,11 @@ limitations under the License.
 										Relationships
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a role="button" href="javascript:void(0)" aria-label="edit relationships" class="btn btn-xs small py-0 anchorFocus" onClick="openEditRelationsDialog(#collection_object_id#,'relationsDialog','#guid#',reloadRelations)">Edit</a>
+										<a role="button" href="javascript:void(0)" aria-label="edit relationships" class="btn btn-xs small py-0 anchorFocus" onClick="openEditRelationsDialog(#variables.collection_object_id#,'relationsDialog','#variables.guid#',reloadRelations)">Edit</a>
 									</cfif>
 								</h3>
 							</div>
-							<cfset blockrel = getRelationsHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockrel = getRelationsHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div id="RelationsPane" class="collapse show py-1" aria-labelledby="headingRelations" data-parent="##accordionRelations">
 								<div class="card-body" id="relationsCardBody">
 									#blockrel# 
@@ -1005,14 +1018,14 @@ limitations under the License.
 					<div class="accordion" id="accordionRemarks">
 						<div class="card mb-2 bg-light">
 							<div id="remarksDialog"></div>
-							<cfset blockRemarks = getRemarksHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockRemarks = getRemarksHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div class="card-header" id="headingRemarks">
 								<h3 class="h5 my-0">
 									<button type="button" class="headerLnk text-left w-100 h-100" aria-expanded="true" aria-controls="RemarksPane" data-toggle="collapse" data-target="##RemarksPane">
 										Cataloged Item Remarks
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a href="javascript:void(0)" role="button" aria-label="edit specimen remarks" class="btn btn-xs small py-0 anchorFocus" onClick="openEditRemarksDialog(#collection_object_id#,'remarksDialog','#guid#',reloadRemarks)">Edit</a>
+										<a href="javascript:void(0)" role="button" aria-label="edit specimen remarks" class="btn btn-xs small py-0 anchorFocus" onClick="openEditRemarksDialog(#variables.collection_object_id#,'remarksDialog','#variables.guid#',reloadRemarks)">Edit</a>
 									</cfif>
 								</h3>
 							</div>
@@ -1035,7 +1048,7 @@ limitations under the License.
 									annotations
 								WHERE
 									target_table = 'COLL_OBJECT'
-									AND target_primary_key = <cfqueryparam value="#collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
+									AND target_primary_key = <cfqueryparam value="#variables.collection_object_id#" cfsqltype="CF_SQL_DECIMAL">
 									<cfif NOT listcontainsnocase(session.roles,"coldfusion_user")>
 										AND (mask_annotation_fg = 0 OR cf_username = <cfqueryparam value="#session.username#" cfsqltype="CF_SQL_VARCHAR">)
 									</cfif>
@@ -1047,7 +1060,7 @@ limitations under the License.
 							<cfelse>
 								<cfset hasAnnotations = false>
 							</cfif>
-							<cfset blockAnnotations = getAnnotationsHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockAnnotations = getAnnotationsHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div class="card-header" id="headingAnnotations">
 								<h3 class="h5 my-0">
 									<button type="button" class="headerLnk text-left w-100 h-100" aria-expanded="true" aria-controls="AnnotationsPane" data-toggle="collapse" data-target="##AnnotationsPane">
@@ -1056,12 +1069,12 @@ limitations under the License.
 									<cfif isdefined("session.roles") AND listfindnocase(session.roles,"manage_collection") AND hasAnnotations>
 										<a href="javascript:void(0)" role="button" 
 											aria-label="edit annotations" class="btn btn-xs small py-0 anchorFocus" 
-											onClick="openEditAnnotationsDialog(#collection_object_id#,'AnnotationsDialog','#guid#',reloadAnnotations)">
+											onClick="openEditAnnotationsDialog(#variables.collection_object_id#,'AnnotationsDialog','#variables.guid#',reloadAnnotations)">
 											Edit Annotations
 										</a>
  									<cfelseif isdefined("session.username") AND len(session.username) gt 0>
 										<!--- anyone with a username can create annotations --->
-										<a href="javascript:void(0)" role="button" class="btn btn-xs small py-0 anchorFocus" onclick="openAnnotationsDialog('annotationDialog','COLL_OBJECT',#collection_object_id#,reloadAnnotations);">
+										<a href="javascript:void(0)" role="button" class="btn btn-xs small py-0 anchorFocus" onclick="openAnnotationsDialog('annotationDialog','COLL_OBJECT',#variables.collection_object_id#,reloadAnnotations);">
 											Annotate
 										</a>
 									</cfif>
@@ -1079,7 +1092,7 @@ limitations under the License.
 						<div class="accordion" id="accordionMeta">
 							<div class="card mb-2 bg-light">
 								<div id="metaDialog"></div>
-								<cfset blockmeta = getMetaHTML(collection_object_id = "#collection_object_id#")>
+								<cfset blockmeta = getMetaHTML(collection_object_id = "#variables.collection_object_id#")>
 								<div class="card-header" id="headingMeta">
 									<h3 class="h5 my-0">
 										<button type="button" class="headerLnk text-left w-100 h-100" aria-expanded="true" aria-controls="MetaPane" data-toggle="collapse" data-target="##MetaPane">
@@ -1099,7 +1112,7 @@ limitations under the License.
 					<cfif #oneOfUs# eq 1>
 						<div class="accordion" id="accordionKVS">
 							<div class="card mb-2 bg-light">
-								<cfset blockkvs = getKeyValueStoreHTML(collection_object_id = "#collection_object_id#")>
+								<cfset blockkvs = getKeyValueStoreHTML(collection_object_id = "#variables.collection_object_id#")>
 								<div class="card-header" id="headingKVS">
 									<h3 class="h5 my-0">
 										<button type="button" class="headerLnk text-left w-100 h-100" aria-expanded="true" aria-controls="KVSPane" data-toggle="collapse" data-target="##KVSPane">
@@ -1130,11 +1143,11 @@ limitations under the License.
 										Location and Collecting Event
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a href="javascript:void(0)" role="button" aria-label="edit locality and collecting event" class="btn btn-xs small py-0 anchorFocus" onClick="openEditLocalityInPage(#collection_object_id#,reloadLocality)">Edit</a>
+										<a href="javascript:void(0)" role="button" aria-label="edit locality and collecting event" class="btn btn-xs small py-0 anchorFocus" onClick="openEditLocalityInPage(#variables.collection_object_id#,reloadLocality)">Edit</a>
 									</cfif>
 								</h3>
 							</div>
-							<cfset blocklocality = getLocalityHTML(collection_object_id = "#collection_object_id#",twoThreeColumnClasses="#twoThreeColumnClasses#")>
+							<cfset blocklocality = getLocalityHTML(collection_object_id = "#variables.collection_object_id#",twoThreeColumnClasses="#twoThreeColumnClasses#")>
 							<div id="LocalityPane" class="collapse show" aria-labelledby="headingLocality" data-parent="##accordionLocality">
 								<div class="card-body" id="localityCardBody">
 									#blocklocality# 
@@ -1146,14 +1159,14 @@ limitations under the License.
 					<div class="accordion" id="accordionPreparators">
 						<div class="card mb-2 bg-light">
 							<div id="preparatorsDialog"></div>
-							<cfset blockpreparators = getPreparatorsHTML(collection_object_id = "#collection_object_id#")>
+							<cfset blockpreparators = getPreparatorsHTML(collection_object_id = "#variables.collection_object_id#")>
 							<div class="card-header" id="headingPreparators">
 								<h3 class="h5 my-0">
 									<button type="button" data-toggle="collapse" class="w-100 h-100 headerLnk text-left" aria-controls="PreparatorsPane" aria-expanded="true" data-target="##PreparatorsPane">
 										Preparators
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a href="javascript:void(0)" role="button" aria-label="edit preparators" class="btn btn-xs small py-0 anchorFocus" onClick="openEditPreparatorsDialog(#collection_object_id#,'preparatorsDialog','#guid#',reloadPreparators)">Edit</a>
+										<a href="javascript:void(0)" role="button" aria-label="edit preparators" class="btn btn-xs small py-0 anchorFocus" onClick="openEditPreparatorsDialog(#variables.collection_object_id#,'preparatorsDialog','#variables.guid#',reloadPreparators)">Edit</a>
 									</cfif>
 								</h3>
 							</div>
@@ -1165,7 +1178,7 @@ limitations under the License.
 						</div>
 					</div>
 					<!------------------- Ledger---------------------------------------->
-				<cfset ledgerMediaCount = getMediaHTML(collection_object_id = "#collection_object_id#", relationship_type = "documents", get_count = 'true')>
+				<cfset ledgerMediaCount = getMediaHTML(collection_object_id = "#variables.collection_object_id#", relationship_type = "documents", get_count = 'true')>
 					<cfset ledgerMediaCount = val(rereplace(ledgerMediaCount,"[^0-9]","","all"))>
 					<div class="accordion" id="accordionLedger">
 						<div class="card mb-2 bg-light">
@@ -1180,7 +1193,7 @@ limitations under the License.
 							<div id="ledgerPane" class="collapse show" aria-labelledby="headingLedger" data-parent="##accordionLedger">
 								<cfif ledgerMediaCount gt 0> 
 									<div class="card-body" id="ledgerCardBody">
-										<cfset ledgerBlock = getMediaHTML(collection_object_id = "#collection_object_id#", relationship_type = "documents")>
+										<cfset ledgerBlock = getMediaHTML(collection_object_id = "#variables.collection_object_id#", relationship_type = "documents")>
 										<div class="col-12 px-2 mb-1 px-md-2 pt-1 float-left">
 											#ledgerBlock# 
 										</div>
@@ -1208,7 +1221,7 @@ limitations under the License.
 							</div>
 							<div id="TransactionsPane" class="collapse show" aria-labelledby="headingTransactions" data-parent="##accordionTransactions">
 								<div class="card-body" id="transactionsCardBody">
-									<cfset block = getTransactionsHTML(collection_object_id = "#collection_object_id#")>
+									<cfset block = getTransactionsHTML(collection_object_id = "#variables.collection_object_id#")>
 									#block#
 								</div>
 							</div>
@@ -1224,12 +1237,12 @@ limitations under the License.
 										Featured Collections (Named Groups)
 									</button>
 									<cfif listcontainsnocase(session.roles,"manage_specimens")>
-										<a role="button" href="javascript:void(0)" aria-label="edit named groups" class="btn btn-xs small py-0 anchorFocus" onClick="openEditNamedGroupsDialog(#collection_object_id#,'NamedGroupsDialog','#GUID#',reloadNamedGroups)">Edit</a>
+										<a role="button" href="javascript:void(0)" aria-label="edit named groups" class="btn btn-xs small py-0 anchorFocus" onClick="openEditNamedGroupsDialog(#variables.collection_object_id#,'NamedGroupsDialog','#variables.GUID#',reloadNamedGroups)">Edit</a>
 									</cfif>
 								</h3>
 							</div>
 							<div id="NamedGroupsPane" class="collapse show" aria-labelledby="headingNamedGroups" data-parent="##accordionNamedGroups">
-								<cfset namedGroupBlock = getNamedGroupsHTML(collection_object_id = "#collection_object_id#")>
+								<cfset namedGroupBlock = getNamedGroupsHTML(collection_object_id = "#variables.collection_object_id#")>
 								<div class="card-body" id="namedGroupsCardBody">
 									#namedGroupBlock#
 								</div>
@@ -1247,12 +1260,12 @@ limitations under the License.
 											Encumbrances
 										</button>
 										<cfif listcontainsnocase(session.roles,"manage_specimens")>
-											<a role="button" href="javascript:void(0)" aria-label="edit encumbrances" class="btn btn-xs small py-0 anchorFocus" onClick="openEditEncumbarancesDialog(#collection_object_id#,'EncumbranceDialog','#guid#',reloadEncumbrances);">Edit</a>
+											<a role="button" href="javascript:void(0)" aria-label="edit encumbrances" class="btn btn-xs small py-0 anchorFocus" onClick="openEditEncumbarancesDialog(#variables.collection_object_id#,'EncumbranceDialog','#variables.guid#',reloadEncumbrances);">Edit</a>
 										</cfif>
 									</h3>
 								</div>
 								<div id="EncumbrancePane" class="collapse show" aria-labelledby="headingEncumbrance" data-parent="##accordionEncumbrance">
-									<cfset encumbranceBlock = getEncumbrancesDetailsHTML(collection_object_id = "#collection_object_id#")>
+									<cfset encumbranceBlock = getEncumbrancesDetailsHTML(collection_object_id = "#variables.collection_object_id#")>
 									<div class="card-body" id="encumbranceCardBody">
 										#encumbranceBlock#
 									</div>
@@ -1283,9 +1296,9 @@ limitations under the License.
 					<script type='text/javascript' language="javascript" src='/dataquality/js/bdq_quality_control.js?v=#encodeForUrl(variables.bdqQualityControlVersion)#'></script>
 					<script>
 						function runTests() {
-							loadNameQC(#collection_object_id#, "", "NameDQDiv", true);
-							loadSpaceQC(#collection_object_id#, "", "SpatialDQDiv");
-							loadEventQC(#collection_object_id#, "", "EventDQDiv");
+							loadNameQC(#variables.collection_object_id#, "", "NameDQDiv", true);
+							loadSpaceQC(#variables.collection_object_id#, "", "SpatialDQDiv");
+							loadEventQC(#variables.collection_object_id#, "", "EventDQDiv");
 						}
 					</script>
 					<input type="button" value="Run Quality Control Tests" class="btn btn-secondary btn-xs" onClick=" runTests(); ">
