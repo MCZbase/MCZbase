@@ -18,7 +18,7 @@ limitations under the License.
 
 --->
 <!--- Citation statistics by collection, and citations by cited and current taxon.  The form and links on this page use GET. --->
-<cfset variables.REQUEST_PARAMETERS = "action,collection_id,ismatch">
+<cfset variables.REQUEST_PARAMETERS = "action,collection_id,ismatch,type_kind,type_status">
 <cfloop list="#variables.REQUEST_PARAMETERS#" index="parameterName">
 	<cfparam name="url.#variables.parameterName#" default="">
 	<cfset variables[variables.parameterName] = url[variables.parameterName]>
@@ -41,6 +41,16 @@ limitations under the License.
 	SELECT collection_id, collection, collection_cde
 	FROM collection
 	ORDER BY collection
+</cfquery>
+<cfquery name="cttype_status" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="cttype_status_result">
+	SELECT type_status, category
+	FROM ctcitation_type_status
+	ORDER BY category, type_status
+</cfquery>
+<cfquery name="cttype_kind" dbtype="query">
+	SELECT DISTINCT category
+	FROM cttype_status
+	ORDER BY category
 </cfquery>
 <cfset variables.collectionName = "">
 <cfloop query="ctcollection">
@@ -135,7 +145,7 @@ limitations under the License.
 				</p>
 				<form name="citationsByTaxon" id="citationsByTaxon" method="get" action="/info/Citations.cfm" class="form-row align-items-end mb-3">
 					<input type="hidden" name="action" value="byTaxon">
-					<div class="col-12 col-md-4">
+					<div class="col-12 col-md-6 col-lg-3">
 						<label for="collection_id" class="data-entry-label">Collection</label>
 						<select name="collection_id" id="collection_id" class="data-entry-select">
 							<option value="">Any</option>
@@ -148,7 +158,7 @@ limitations under the License.
 							</cfloop>
 						</select>
 					</div>
-					<div class="col-12 col-md-4">
+					<div class="col-12 col-md-6 col-lg-3">
 						<cfset variables.selectedAll = "">
 						<cfset variables.selectedMatch = "">
 						<cfset variables.selectedDiffer = "">
@@ -166,7 +176,37 @@ limitations under the License.
 							<option value="0" #variables.selectedDiffer#>Different</option>
 						</select>
 					</div>
-					<div class="col-12 col-md-4">
+					<div class="col-12 col-md-6 col-lg-3">
+						<label for="type_kind" class="data-entry-label">Kind of type</label>
+						<select name="type_kind" id="type_kind" class="data-entry-select">
+							<option value="">Any</option>
+							<cfloop query="cttype_kind">
+								<cfset variables.selected = "">
+								<cfif cttype_kind.category EQ variables.type_kind>
+									<cfset variables.selected = "selected">
+								</cfif>
+								<option value="#encodeForHtml(cttype_kind.category)#" #variables.selected#>#encodeForHtml(cttype_kind.category)#</option>
+							</cfloop>
+						</select>
+					</div>
+					<div class="col-12 col-md-6 col-lg-3">
+						<label for="type_status" class="data-entry-label">Type status</label>
+						<select name="type_status" id="type_status" class="data-entry-select">
+							<option value="">Any</option>
+							<cfloop query="cttype_status" group="category">
+								<optgroup label="#encodeForHtml(cttype_status.category)#">
+									<cfloop>
+										<cfset variables.selected = "">
+										<cfif cttype_status.type_status EQ variables.type_status>
+											<cfset variables.selected = "selected">
+										</cfif>
+										<option value="#encodeForHtml(cttype_status.type_status)#" #variables.selected#>#encodeForHtml(cttype_status.type_status)#</option>
+									</cfloop>
+								</optgroup>
+							</cfloop>
+						</select>
+					</div>
+					<div class="col-12 mt-2">
 						<input type="submit" class="btn btn-xs btn-primary" value="Show Cited Taxon Names">
 					</div>
 				</form>
@@ -206,6 +246,12 @@ limitations under the License.
 							AND identification.scientific_name <> taxonomy.scientific_name
 						<cfelseif variables.ismatch EQ "1">
 							AND identification.scientific_name = taxonomy.scientific_name
+						</cfif>
+						<cfif len(variables.type_kind) GT 0>
+							AND ctcitation_type_status.category = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.type_kind#">
+						</cfif>
+						<cfif len(variables.type_status) GT 0>
+							AND citation.type_status = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.type_status#">
 						</cfif>
 				),
 				cited_groups AS (
@@ -254,6 +300,8 @@ limitations under the License.
 						#cit.recordcount# combination<cfif cit.recordcount NEQ 1>s</cfif> of collection, cited name, type status and current identification
 						<cfif len(variables.collectionName) GT 0>in #encodeForHtml(variables.collectionName)#</cfif>
 						<cfif variables.ismatch EQ "1">that are the same<cfelseif variables.ismatch EQ "0">that differ</cfif>
+						<cfif len(variables.type_kind) GT 0>, #encodeForHtml(variables.type_kind)# types</cfif>
+						<cfif len(variables.type_status) GT 0>, type status #encodeForHtml(variables.type_status)#</cfif>
 					</h2>
 					<cfif cit.recordcount GT 0>
 						<table id="taxonResultsTable" class="table table-sm table-responsive d-xl-table table-striped sortable" aria-labelledby="taxonResultsHeading">
