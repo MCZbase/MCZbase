@@ -635,7 +635,7 @@ limitations under the License.
 										<h2 class="h3 mt-0" id="existingvalues">Instances of this Collecting Event Number Series</h2>
 										<ul class="px-4 list-style-disc">
 											<cfloop query="numSeriesUse">
-												<li><a href="/SpecimenResults.cfm?collecting_event_id=#numSeriesUse.collecting_event_id#" target="_blank">#encodeForHtml(numSeriesUse.coll_event_number)#</a>
+												<li><a href="/Specimens.cfm?execute=true&builderMaxRows=1&action=builderSearch&nestdepth1=1&field1=COLLECTING_EVENT%3ACE_COLLECTING_EVENT_ID&searchText1=#encodeForUrl(numSeriesUse.collecting_event_id)#" target="_blank">#encodeForHtml(numSeriesUse.coll_event_number)#</a>
 											</cfloop>
 										</ul>
 									</cfif>
