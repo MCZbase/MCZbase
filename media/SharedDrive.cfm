@@ -1,10 +1,10 @@
 <!--
-media/Media.cfm
+media/SharedDrive.cfm
 
-media record editor
+add media from the shared drive
 
 Copyright 2008-2017 Contributors to Arctos
-Copyright 2008-2022 President and Fellows of Harvard College
+Copyright 2008-2026 President and Fellows of Harvard College
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -23,21 +23,32 @@ limitations under the License.
 <cfinclude template="/media/component/functions.cfc" runOnce="true"><!--- for autocompletes --->
 <cfinclude template="/media/component/public.cfc" runOnce="true"><!--- for media widget --->
 
-<cfif NOT isdefined("action")>
-	<cfset action="new">
-	<cfset pageTitle = "New Shared Drive Media">
+<!--- Values that may prefill the form: url parameters, or the form posted back to this page. --->
+<cfset variables.PREFILL_PARAMETERS = "protocol,path,filename,extension">
+<cfparam name="url.action" default="new">
+<cfloop list="#variables.PREFILL_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfparam name="form.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = url[variables.parameterName]>
+	<cfif len(form[variables.parameterName]) GT 0>
+		<cfset variables[variables.parameterName] = form[variables.parameterName]>
+	</cfif>
+</cfloop>
+<cfset variables.action = url.action>
+<cfif NOT listFind("new,newMedia,edit", variables.action)>
+	<cfset variables.action = "new">
 </cfif>
-<cfif isdefined("action") AND action EQ 'new'>
-	<cfset pageTitle = "New Shared Drive Media">
-</cfif>
-<cfif isdefined("action") AND action EQ 'newMedia'>
-	<cfset pageTitle = "New Shared Drive Media Metadata">
-</cfif>
-<cfif isdefined("action") AND action EQ 'edit'>
-	<cfset action="edit">
-	<cfset pageTitle = "Edit Media">
-</cfif>
-	
+<cfswitch expression="#variables.action#">
+	<cfcase value="newMedia">
+		<cfset pageTitle = "New Shared Drive Media Metadata">
+	</cfcase>
+	<cfcase value="edit">
+		<cfset pageTitle = "Edit Media">
+	</cfcase>
+	<cfdefaultcase>
+		<cfset pageTitle = "New Shared Drive Media">
+	</cfdefaultcase>
+</cfswitch>
 
 <cfinclude template = "/shared/_header.cfm">
 <cfquery name="ctcollection" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" cachedwithin="#createtimespan(0,0,60,0)#">
@@ -69,124 +80,10 @@ limitations under the License.
 	group by trim(auto_extension)
 	order by upper(trim(auto_extension))
 </cfquery>
-	<cfif not isdefined("mask_media_fg")> 
-		<cfset mask_media_fg="">
-	</cfif>
-	<cfif not isdefined("media_uri")> 
-		<cfset media_uri="">
-	</cfif>
-	<cfif not isdefined("preview_uri")> 
-		<cfset preview_uri="">
-	</cfif>
-	<cfif not isdefined("mime_type")> 
-		<cfset mime_type="">
-	</cfif>
-	<cfset in_mime_type=mime_type>
-	<cfif not isdefined("media_type")> 
-		<cfset media_type="">
-	</cfif>
-	<cfset in_media_type=media_type>
-	<cfif not isdefined("media_id")> 
-		<cfset media_id="">
-	</cfif>
-	<cfif not isdefined("keywords")> 
-		<cfset keywords="">
-	</cfif>
-	<cfif not isdefined("description")> 
-		<cfset description="">
-	</cfif>
-	<cfif not isdefined("protocol")> 
-		<cfset protocol="">
-	</cfif>
-	<cfif not isdefined("protocol2")> 
-		<cfset protocol2="">
-	</cfif>
-	<cfif not isdefined("hostname2")> 
-		<cfset hostname2="">
-	</cfif>
-	<cfif not isdefined("hostname")> 
-		<cfset hostname="">
-	</cfif>
-	<cfif not isdefined("path2")> 
-		<cfset path2="">
-	</cfif>
-	<cfif not isdefined("path")> 
-		<cfset path="">
-	</cfif>
-	<cfif not isdefined("filename2")> 
-		<cfset filename2="">
-	</cfif>
-	<cfif not isdefined("filename")> 
-		<cfset filename="">
-	</cfif>
-	<cfif not isdefined("extension")> 
-		<cfset extension="">
-	</cfif>
-	<cfset in_extension=extension>
-	<cfif not isdefined("created_by_agent_name")>
-		<cfset created_by_agent_name="">
-	</cfif>
-	<cfif not isdefined("created_by_agent_id")>
-		<cfset created_by_agent_id="">
-	</cfif>
-	<cfif not isdefined("text_made_date")>
-		<cfset text_made_date="">
-	</cfif>
-	<cfif not isdefined("to_made_date")>
-		<cfset to_made_date="">
-	</cfif>
-	<cfif not isdefined("dcterms_identifier")>
-		<cfset dcterms_identifier="">
-	</cfif>
-	<cfif not isdefined("related_cataloged_item")>
-		<cfset related_cataloged_item="">
-	</cfif>
-	<cfif not isdefined("collection_object_id")>
-		<cfset collection_object_id="">
-	</cfif>
-	<cfif not isdefined("unlinked")>
-		<cfset unlinked="">
-	</cfif>
-	<cfif not isdefined("multilink")>
-		<cfset multilink="">
-	</cfif>
-	<cfif not isdefined("multitypelink")>
-		<cfset multitypelink="">
-	</cfif>
-	<cfif not isdefined("collection")>
-		<cfset collection="">
-	</cfif>
-	<cfif not isdefined("folder")>
-		<cfset folder="">
-	</cfif>
-	<cfif not isdefined("media_label_type")>
-		<cfset media_label_type="">
-	</cfif>
-	<cfif not isdefined("media_label_value")>
-		<cfset media_label_value="">
-	</cfif>
-	<cfif not isdefined("media_relationship_type")>
-		<cfset media_relationship_type="">
-	</cfif>
-	<cfif not isdefined("media_relationship_value")>
-		<cfset media_relationship_value="">
-	</cfif>
-	<cfif not isdefined("media_relationship_id")>
-		<cfset media_relationship_id="">
-	</cfif>
-	<cfif not isdefined("media_relationship_type_1")>
-		<cfset media_relationship_type_1="">
-	</cfif>
-	<cfif not isdefined("media_relationship_value_1")>
-		<cfset media_relationship_value_1="">
-	</cfif>
-	<cfif not isdefined("media_relationship_id_1")>
-		<cfset media_relationship_id_1="">
-	</cfif>
 <!---------------------------------------------------------------------------------------------------->
 
 
-<cfif action is 'new'>
+<cfif variables.action EQ "new">
 	<cfoutput>
 		<section class="jumbotron pb-3 bg-white text-center">
 			<div class="container">
@@ -207,14 +104,14 @@ limitations under the License.
 									<label for="keywords" class="data-entry-label mb-0" id="keywords_label">Protocol<span></span></label>
 									<select id="protocol" name="protocol" class="data-entry-select">
 										<option>https://</option>
-										<cfif protocol EQ "http://"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-										<option value="http://" #sel#>http://</option>
-										<cfif protocol EQ "https://"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-										<option value="https://" #sel#>https://</option>
-										<cfif protocol EQ "httphttps"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-										<option value="httphttps" #sel#>http or https</option>
-										<cfif protocol EQ "NULL"><cfset sel = "selected='true'"><cfelse><cfset sel = ""></cfif>
-										<option value="NULL" #sel#>NULL</option>
+										<cfif variables.protocol EQ "http://"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+										<option value="http://" #variables.sel#>http://</option>
+										<cfif variables.protocol EQ "https://"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+										<option value="https://" #variables.sel#>https://</option>
+										<cfif variables.protocol EQ "httphttps"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+										<option value="httphttps" #variables.sel#>http or https</option>
+										<cfif variables.protocol EQ "NULL"><cfset variables.sel = "selected='true'"><cfelse><cfset variables.sel = ""></cfif>
+										<option value="NULL" #variables.sel#>NULL</option>
 									</select>
 								</div>
 							</div>
@@ -232,7 +129,7 @@ limitations under the License.
 							<div class="col-12 col-md-4 float-left">
 								<div class="form-group mb-2">
 									<label for="path" class="data-entry-label mb-0">Path<span class="text-italic"> (e.g., "/specimen_images/herpetology/large/")</span></label>
-									<input type="text" id="path" name="path" placeholder="/specimen_images/+collection+/+folder+/" class="data-entry-input" value="#encodeForHtml(path)#">
+									<input type="text" id="path" name="path" placeholder="/specimen_images/+collection+/+folder+/" class="data-entry-input" value="#encodeForHtml(variables.path)#">
 								</div>
 								<script>
 									$(document).ready(function() {
@@ -243,7 +140,7 @@ limitations under the License.
 							<div class="col-12 col-md-4 float-left">
 								<div class="form-group mb-2">
 									<label for="filename" class="data-entry-label mb-0">Filename (e.g., A139491_Bufo_fustiger_d_4.jpg ) <span></span></label>
-								<input type="text" id="filename" name="filename" placeholder="name of file on the shared drive" class="data-entry-input" value="#encodeForHtml(filename)#">
+								<input type="text" id="filename" name="filename" placeholder="name of file on the shared drive" class="data-entry-input" value="#encodeForHtml(variables.filename)#">
 								</div>
 								<script>
 									$(document).ready(function() {
@@ -254,17 +151,17 @@ limitations under the License.
 							<div class="float-left d-none">
 								<div class="form-group mb-2">
 									<label for="extension" class="data-entry-label mb-0">Extension<span></span></label>
-									<cfset selectedextensionlist = "">
+									<cfset variables.selectedextensionlist = "">
 									<select id="extension" name="extension" class="data-entry-select" multiple="true">
 										<option></option>
 										<cfloop query="distinctExtensions">
-											<cfif listFind(in_extension, distinctExtensions.extension) GT 0>
-												<cfset selected="">
-												<cfset selectedextensionlist = listAppend(selectedextensionlist,'#distinctExtensions.extension#') >
+											<cfif listFind(variables.extension, distinctExtensions.extension) GT 0>
+												<cfset variables.selected="">
+												<cfset variables.selectedextensionlist = listAppend(variables.selectedextensionlist, distinctExtensions.extension)>
 											<cfelse>
-												<cfset selected="">
+												<cfset variables.selected="">
 											</cfif>
-											<option value="#distinctExtensions.extension#" #selected#>#distinctExtensions.extension# (#distinctExtensions.ct#)</option>
+											<option value="#encodeForHtml(distinctExtensions.extension)#" #variables.selected#>#encodeForHtml(distinctExtensions.extension)# (#distinctExtensions.ct#)</option>
 										</cfloop>
 										<option value="Select All">Select All</option>
 										<option value="NULL">NULL</option>
@@ -274,8 +171,8 @@ limitations under the License.
 										$(document).ready(function () {
 											$("##extension").jqxComboBox({  multiSelect: false, width: '100%', enableBrowserBoundsDetection: true });  
 											mczMakeComboBoxAccessible("extension", "Extension");
-											<cfloop list="#selectedextensionlist#" index="ext">
-												$("##extension").jqxComboBox('selectItem', '#ext#');
+											<cfloop list="#variables.selectedextensionlist#" index="ext">
+												$("##extension").jqxComboBox('selectItem', '#encodeForJavaScript(variables.ext)#');
 											</cfloop>
 											$("##extension").jqxComboBox().on('select', function (event) {
 												var args = event.args;
@@ -485,7 +382,7 @@ limitations under the License.
 		</script>
 	</cfoutput>
 </cfif>
-<cfif action is 'newMedia'>
+<cfif variables.action EQ "newMedia">
 	<cfoutput>
 		<div class="container">
 			<div class="row">
@@ -516,7 +413,7 @@ limitations under the License.
 		</div>
 	</cfoutput>
 </cfif>
-<cfif action is 'edit'>
+<cfif variables.action EQ "edit">
 	<cfoutput>
 		<div class="container">
 			<div class="row">
