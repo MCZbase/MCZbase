@@ -19,14 +19,20 @@ limitations under the License.
 
 --->
 
-<cfif not isdefined("action")>
-	<cfset action="search">
+<!--- Parameters, from the url (including the link to this search, with execute=true to run it on load). --->
+<cfset variables.PARAMETERS = "action,execute,category,hidden,column_name,label,access_role,sql_element,search_category,table_name,description,ui_function">
+<cfloop list="#variables.PARAMETERS#" index="parameterName">
+	<cfparam name="url.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = url[variables.parameterName]>
+</cfloop>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "search">
 </cfif>
-<cfif action EQ "flat" AND (NOT isdefined("session.roles") OR NOT listcontainsnocase(session.roles,"coldfusion_user"))>
+<cfif variables.action EQ "flat" AND (NOT isdefined("session.roles") OR NOT listcontainsnocase(session.roles,"coldfusion_user"))>
 	<!--- external users have no need to see the flat columns --->
-	<cfset action="search">
+	<cfset variables.action="search">
 </cfif>
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="search">
 		<cfset pageTitle = "View Specimen Search Fields">
 	</cfcase>
@@ -43,14 +49,14 @@ limitations under the License.
 <!---------------------------------------------------------------------------------->
 <cfinclude template = "/shared/_header.cfm">
 
-<cfset defaultSelectionMode = "none">
-<cfif defaultSelectionMode EQ "none">
-	<cfset defaultenablebrowserselection = "true">
+<cfset variables.defaultSelectionMode = "none">
+<cfif variables.defaultSelectionMode EQ "none">
+	<cfset variables.defaultenablebrowserselection = "true">
 <cfelse>
-	<cfset defaultenablebrowserselection = "false">
+	<cfset variables.defaultenablebrowserselection = "false">
 </cfif>	
 <!---------------------------------------------------------------------------------->
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="flat">
 		<script src="/lib/misc/sorttable.js"></script>
 		<cfoutput>
@@ -103,34 +109,34 @@ limitations under the License.
 											<cfcontinue>
 										</cfif>
 										<!--- Calculate optimal sample percentage from Oracle statistics --->
-										<cfset samplePct = 20><!--- default if stats unavailable --->
-										<cfset statsAvailable = ( NOT isNull(getFlatCols.num_rows) AND NOT isNull(getFlatCols.num_nulls) AND getFlatCols.num_rows GT 0)>
-										<cfif statsAvailable>
-											<cfset nonNullRows = getFlatCols.num_rows - getFlatCols.num_nulls>
-											<cfset nullFraction = 0>
-											<cfif nonNullRows LTE 0>
+										<cfset variables.samplePct = 20><!--- default if stats unavailable --->
+										<cfset variables.statsAvailable = ( NOT isNull(getFlatCols.num_rows) AND NOT isNull(getFlatCols.num_nulls) AND getFlatCols.num_rows GT 0)>
+										<cfif variables.statsAvailable>
+											<cfset variables.nonNullRows = getFlatCols.num_rows - getFlatCols.num_nulls>
+											<cfset variables.nullFraction = 0>
+											<cfif variables.nonNullRows LTE 0>
 												<!--- Statistics say column is entirely null: skip queries entirely --->
-												<cfset samplePct = 0>
-												<cfset nullFraction = 1> <!--- for display purposes --->
-											<cfelseif (nonNullRows / getFlatCols.num_rows) GTE 1.0>
+												<cfset variables.samplePct = 0>
+												<cfset variables.nullFraction = 1> <!--- for display purposes --->
+											<cfelseif (variables.nonNullRows / getFlatCols.num_rows) GTE 1.0>
 												<!--- All (or statistically all) rows non-null: use minimum sample --->
-												<cfset samplePct = 0.000001>
-												<cfset nullFraction = 0> <!--- for display purposes --->
+												<cfset variables.samplePct = 0.000001>
+												<cfset variables.nullFraction = 0> <!--- for display purposes --->
 											<cfelse>
-												<cfset nonNullFraction = nonNullRows / getFlatCols.num_rows>
+												<cfset variables.nonNullFraction = variables.nonNullRows / getFlatCols.num_rows>
 												<!--- ln(1-0.99) / (num_rows * ln(1-p)), target 99% probability --->
-												<cfset rawPct = 100 * log(0.01) / (getFlatCols.num_rows * log(1 - nonNullFraction))>
+												<cfset variables.rawPct = 100 * log(0.01) / (getFlatCols.num_rows * log(1 - variables.nonNullFraction))>
 												<!--- 
 													Lower bound: Oracle SAMPLE minimum is 0.000001
 													Upper bound: beyond ~20% the COALESCE fallback is comparably fast 
 																 and more reliable than a large sample scan
 												--->
-												<cfset samplePct = min(20, max(0.000001, rawPct))>
-												<cfset nullFraction = 1 - nonNullFraction> <!--- for display purposes --->
+												<cfset variables.samplePct = min(20, max(0.000001, variables.rawPct))>
+												<cfset variables.nullFraction = 1 - variables.nonNullFraction> <!--- for display purposes --->
 											</cfif>
 										</cfif>
 
-										<cfif statsAvailable AND nonNullRows EQ 0>
+										<cfif variables.statsAvailable AND variables.nonNullRows EQ 0>
 											<!--- Statistics confirm no values exist: skip DB round-trip entirely --->
 											<cfset getExample = queryNew("value", "varchar", [{value: ""}])>
 										<cfelse>
@@ -147,7 +153,7 @@ limitations under the License.
 														<cfelse>
 															#getFlatCols.column_name#
 														</cfif>
-													 FROM flat SAMPLE(#samplePct#)
+													 FROM flat SAMPLE(#variables.samplePct#)
 													 WHERE #getFlatCols.column_name# IS NOT NULL
 														<cfif getFlatCols.column_name EQ 'ATTRIBUTES_JSON'>
 															AND ATTRIBUTES_JSON <> '{}'
@@ -197,9 +203,9 @@ limitations under the License.
 												</cfif>
 											</td>
 											<td>
-												<cfif statsAvailable>
-													<cfset hasValueFraction = 1 - nullFraction>
-													#numberFormat(hasValueFraction * 100, "9.99")#% 
+												<cfif variables.statsAvailable>
+													<cfset variables.hasValueFraction = 1 - variables.nullFraction>
+													#numberFormat(variables.hasValueFraction * 100, "9.99")#%
 												<cfelse>
 													[Unknown]
 												</cfif>
@@ -217,19 +223,6 @@ limitations under the License.
 	</cfcase>
 	<cfcase value="results">
 		<div id="overlaycontainer" style="position: relative;"> 
-			<!--- ensure fields have empty values present if not defined. --->
-			<cfif not isdefined("category")>
-				<cfset category="">
-			</cfif>
-			<cfif not isdefined("hidden")>
-				<cfset hidden="">
-			</cfif>
-			<cfif not isdefined("column_name")>
-				<cfset column_name="">
-			</cfif>
-			<cfif not isdefined("label")>
-				<cfset label="">
-			</cfif>
 			<!--- Search Form ---> 
 			<cfoutput>
 				<main id="content">
@@ -244,9 +237,8 @@ limitations under the License.
 										<input type="hidden" name="method" value="getcf_spec_res_cols" class="keeponclear">
 										<div class="form-row mt-1 mb-2">
 											<div class="col-md-2">
-												<cfif NOT isDefined("category")><cfset category=""></cfif>
 												<label for="category" class="data-entry-label" id="category_label">Category (= ! ~ !~ ,)</label>
-												<input type="text" id="category" name="category" class="data-entry-input" value="#encodeForHtmlAttribute(category)#" aria-labelledby="category_label" >
+												<input type="text" id="category" name="category" class="data-entry-input" value="#encodeForHtmlAttribute(variables.category)#" aria-labelledby="category_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('category','category');
@@ -254,9 +246,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-md-2">
-												<cfif NOT isDefined("column_name")><cfset column_name=""></cfif>
 												<label for="column_name" class="data-entry-label" id="column_name_label">Column Name (= ! ~ !~ ,)</label>
-												<input type="text" id="column_name" name="column_name" class="data-entry-input" value="#encodeForHtmlAttribute(column_name)#" aria-labelledby="column_name_label" >
+												<input type="text" id="column_name" name="column_name" class="data-entry-input" value="#encodeForHtmlAttribute(variables.column_name)#" aria-labelledby="column_name_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('column_name','column_name');
@@ -264,9 +255,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-md-2">
-												<cfif NOT isDefined("label")><cfset label=""></cfif>
 												<label for="label" class="data-entry-label" id="label_label">Label (= ! ~ !~ ,)</label>
-												<input type="text" id="label" name="label" class="data-entry-input" value="#encodeForHtmlAttribute(label)#" aria-labelledby="label_label" >
+												<input type="text" id="label" name="label" class="data-entry-input" value="#encodeForHtmlAttribute(variables.label)#" aria-labelledby="label_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('label','label');
@@ -274,9 +264,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-md-2">
-												<cfif NOT isDefined("hidden")><cfset hidden=""></cfif>
 												<label for="hiddenctl" class="data-entry-label" id="hidden_label">Hidden (= ! ~ !~ ,)</label>
-												<input type="text" id="hiddenctl" name="hidden" class="data-entry-input" value="#encodeForHtmlAttribute(hidden)#" aria-labelledby="hidden_label" >
+												<input type="text" id="hiddenctl" name="hidden" class="data-entry-input" value="#encodeForHtmlAttribute(variables.hidden)#" aria-labelledby="hidden_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('hiddenctl','hidden');
@@ -284,9 +273,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("access_role")><cfset access_role=""></cfif>
 												<label for="access_role" class="data-entry-label" id="label_access_role">Access Role (= ! ~ !~ ,)</label>
-												<input type="text" id="access_role" name="access_role" class="data-entry-input" value="#encodeForHtmlAttribute(access_role)#" aria-labelledby="label_access_role" >
+												<input type="text" id="access_role" name="access_role" class="data-entry-input" value="#encodeForHtmlAttribute(variables.access_role)#" aria-labelledby="label_access_role" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('access_role','access_role');
@@ -294,9 +282,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("sql_element")><cfset sql_element=""></cfif>
 												<label for="sql_element" class="data-entry-label" id="label_sql_element">SQL (= ! ~ !~ ,)</label>
-												<input type="text" id="sql_element" name="sql_element" class="data-entry-input" value="#encodeForHtmlAttribute(sql_element)#" aria-labelledby="label_sql_element" >
+												<input type="text" id="sql_element" name="sql_element" class="data-entry-input" value="#encodeForHtmlAttribute(variables.sql_element)#" aria-labelledby="label_sql_element" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecResColsAutocomplete('sql_element','sql_element');
@@ -343,16 +330,16 @@ limitations under the License.
 											</script>
 											<label class="data-entry-label d-inline w-auto mt-1" for="selectMode">Grid Select:</label>
 											<select class="data-entry-select d-inline w-auto mt-1" id="selectMode" onChange="changeSelectMode();">
-												<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="none">Text</option>
-												<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="singlecell">Single Cell</option>
-												<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="singlerow">Single Row</option>
-												<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-												<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+												<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="none">Text</option>
+												<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="singlecell">Single Cell</option>
+												<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="singlerow">Single Row</option>
+												<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+												<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 											</select>
 										</div>
 									</div>
@@ -366,7 +353,7 @@ limitations under the License.
 						</div>
 					</section>
 				</main>
-				<cfset cellRenderClasses = "ml-1">
+				<cfset variables.cellRenderClasses = "ml-1">
 				<script>
 					window.columnHiddenSettings = new Object();
 					<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
@@ -442,8 +429,8 @@ limitations under the License.
 								autoshowloadelement: false,  // overlay acts as load element for form+results
 								columnsreorder: true,
 								groupable: true,
-								selectionmode: '#defaultSelectionMode#',
-								enablebrowserselection: #defaultenablebrowserselection#,
+								selectionmode: '#variables.defaultSelectionMode#',
+								enablebrowserselection: #variables.defaultenablebrowserselection#,
 								altrows: true,
 								showtoolbar: false,
 								columns: [
@@ -489,7 +476,7 @@ limitations under the License.
 						/* End Setup jqxgrid for Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif len(variables.execute) GT 0>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
@@ -594,19 +581,6 @@ limitations under the License.
 	</cfcase>
 	<cfcase value="search">
 		<div id="overlaycontainer" style="position: relative;"> 
-			<!--- ensure fields have empty values present if not defined. --->
-			<cfif not isdefined("search_category")>
-				<cfset search_category="">
-			</cfif>
-			<cfif not isdefined("table_name")>
-				<cfset table_name="">
-			</cfif>
-			<cfif not isdefined("column_name")>
-				<cfset column_name="">
-			</cfif>
-			<cfif not isdefined("label")>
-				<cfset label="">
-			</cfif>
 			<!--- Search Form ---> 
 			<cfoutput>
 				<main id="content">
@@ -623,9 +597,8 @@ limitations under the License.
 										<input type="hidden" name="method" value="getcf_spec_search_cols" class="keeponclear">
 										<div class="form-row mt-1 mb-2">
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("search_category")><cfset search_category=""></cfif>
 												<label for="search_category" class="data-entry-label" id="search_category_label">Search Category (= ! ~ !~ ,)</label>
-												<input type="text" id="search_category" name="search_category" class="data-entry-input" value="#encodeForHtmlAttribute(search_category)#" aria-labelledby="search_category_label" >
+												<input type="text" id="search_category" name="search_category" class="data-entry-input" value="#encodeForHtmlAttribute(variables.search_category)#" aria-labelledby="search_category_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('search_category','search_category');
@@ -633,9 +606,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("table_name")><cfset table_name=""></cfif>
 												<label for="table_name" class="data-entry-label" id="table_name_label">Table Name (= ! ~ !~ ,)</label>
-												<input type="text" id="table_name" name="table_name" class="data-entry-input" value="#encodeForHtmlAttribute(table_name)#" aria-labelledby="table_name_label" >
+												<input type="text" id="table_name" name="table_name" class="data-entry-input" value="#encodeForHtmlAttribute(variables.table_name)#" aria-labelledby="table_name_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('table_name','table_name');
@@ -643,9 +615,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("column_name")><cfset column_name=""></cfif>
 												<label for="column_name" class="data-entry-label" id="column_name_label">Column Name (= ! ~ !~ ,)</label>
-												<input type="text" id="column_name" name="column_name" class="data-entry-input" value="#encodeForHtmlAttribute(column_name)#" aria-labelledby="column_name_label" >
+												<input type="text" id="column_name" name="column_name" class="data-entry-input" value="#encodeForHtmlAttribute(variables.column_name)#" aria-labelledby="column_name_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('column_name','column_name');
@@ -653,9 +624,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("label")><cfset label=""></cfif>
 												<label for="label" class="data-entry-label" id="label_label">Label (= ! ~ !~ ,)</label>
-												<input type="text" id="label" name="label" class="data-entry-input" value="#encodeForHtmlAttribute(label)#" aria-labelledby="label_label" >
+												<input type="text" id="label" name="label" class="data-entry-input" value="#encodeForHtmlAttribute(variables.label)#" aria-labelledby="label_label" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('label','label');
@@ -663,9 +633,8 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("access_role")><cfset access_role=""></cfif>
 												<label for="access_role" class="data-entry-label" id="label_access_role">Access Role (= ! ~ !~ ,)</label>
-												<input type="text" id="access_role" name="access_role" class="data-entry-input" value="#encodeForHtmlAttribute(access_role)#" aria-labelledby="label_access_role" >
+												<input type="text" id="access_role" name="access_role" class="data-entry-input" value="#encodeForHtmlAttribute(variables.access_role)#" aria-labelledby="label_access_role" >
 												<script>
 													jQuery(document).ready(function() {
 														makeSpecSearchColsAutocomplete('access_role','access_role');
@@ -673,15 +642,13 @@ limitations under the License.
 												</script>
 											</div>
 											<div class="col-12 col-md-2">
-												<cfif NOT isDefined("description")><cfset description=""></cfif>
 												<label for="description" class="data-entry-label" id="label_description">Description <span class="small">(NULL, NOT NULL)</span></label>
-												<input type="text" id="description" name="description" class="data-entry-input" value="#encodeForHtmlAttribute(description)#" aria-labelledby="label_description" >
+												<input type="text" id="description" name="description" class="data-entry-input" value="#encodeForHtmlAttribute(variables.description)#" aria-labelledby="label_description" >
 											</div>
 											<cfif isdefined("session.roles") and listfindnocase(session.roles,"COLLOPS")>
 												<div class="col-12 col-md-2">
-													<cfif NOT isDefined("ui_function")><cfset ui_function=""></cfif>
 													<label for="ui_function" class="data-entry-label" id="label_ui_function">UI Function (NOT NULL = ! ~ !~ , NULL)</label>
-													<input type="text" id="ui_function" name="ui_function" class="data-entry-input" value="#encodeForHtmlAttribute(ui_function)#" aria-labelledby="label_ui_function" >
+													<input type="text" id="ui_function" name="ui_function" class="data-entry-input" value="#encodeForHtmlAttribute(variables.ui_function)#" aria-labelledby="label_ui_function" >
 													<script>
 														jQuery(document).ready(function() {
 															makeSpecSearchColsAutocomplete('ui_function','ui_function');
@@ -730,16 +697,16 @@ limitations under the License.
 											</script>
 											<label class="data-entry-label d-inline w-auto mt-1" for="selectMode">Grid Select:</label>
 											<select class="data-entry-select d-inline w-auto mt-1" id="selectMode" onChange="changeSelectMode();">
-												<cfif defaultSelectionMode EQ 'none'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="none">Text</option>
-												<cfif defaultSelectionMode EQ 'singlecell'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="singlecell">Single Cell</option>
-												<cfif defaultSelectionMode EQ 'singlerow'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="singlerow">Single Row</option>
-												<cfif defaultSelectionMode EQ 'multiplerowsextended'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
-												<cfif defaultSelectionMode EQ 'multiplecellsadvanced'><cfset selected="selected"><cfelse><cfset selected=""></cfif>
-												<option #selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
+												<cfif variables.defaultSelectionMode EQ 'none'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="none">Text</option>
+												<cfif variables.defaultSelectionMode EQ 'singlecell'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="singlecell">Single Cell</option>
+												<cfif variables.defaultSelectionMode EQ 'singlerow'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="singlerow">Single Row</option>
+												<cfif variables.defaultSelectionMode EQ 'multiplerowsextended'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="multiplerowsextended">Multiple Rows (click, drag, release)</option>
+												<cfif variables.defaultSelectionMode EQ 'multiplecellsadvanced'><cfset variables.selected="selected"><cfelse><cfset variables.selected=""></cfif>
+												<option #variables.selected# value="multiplecellsadvanced">Multiple Cells (click, drag, release)</option>
 											</select>
 										</div>
 									</div>
@@ -754,7 +721,7 @@ limitations under the License.
 					</section>
 				</main>
 		
-				<cfset cellRenderClasses = "ml-1">
+				<cfset variables.cellRenderClasses = "ml-1">
 				<script>
 					window.columnHiddenSettings = new Object();
 					<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
@@ -820,16 +787,16 @@ limitations under the License.
 											}
 										}
 										if (table.length > 0) {
-											result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; "><a href="/vocabularies/ControlledVocabulary.cfm?table=CT' + table + '" target="_blank" rel="noopener noreferrer">Yes</a></span>';
+											result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; "><a href="/vocabularies/ControlledVocabulary.cfm?table=CT' + table + '" target="_blank" rel="noopener noreferrer">Yes</a></span>';
 										} else {
-											result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">Yes</span>';
+											result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">Yes</span>';
 										}
 									} else {
-										result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">Yes</span>';
+										result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">Yes</span>';
 									}
 								} else {
 									// preserve existing display of DB value, but safely escaped
-									result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">' + escapeHtml(value) + '</span>';
+									result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">' + escapeHtml(value) + '</span>';
 								}
 								return result;
 							};
@@ -855,13 +822,13 @@ limitations under the License.
 								) {
 									var fileBase = safeCategoryFileBase(value);
 									if (fileBase.length > 0) {
-										result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; "><a href="/documentation/er_diagrams/' + fileBase + '.svg" target="_blank" rel="noopener noreferrer">' + safeValue + '</a></span>';
+										result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; "><a href="/documentation/er_diagrams/' + fileBase + '.svg" target="_blank" rel="noopener noreferrer">' + safeValue + '</a></span>';
 									} else {
 										// fallback preserves visible behavior if value is unusable for filename
-										result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">' + safeValue + '</span>';
+										result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">' + safeValue + '</span>';
 									}
 								} else {
-									result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">' + safeValue + '</span>';
+									result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">' + safeValue + '</span>';
 								}
 								return result;
 							};
@@ -875,9 +842,9 @@ limitations under the License.
 								var safeValue = escapeHtml(value);
 							
 								if (category == 'Collecting Events' && (tablename == 'LAT_LONG' || tablename == 'LOCALITY' || tablename == 'GEOG_AUTH_REC')) {
-									result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; "><a href="/documentation/er_diagrams/localities.svg" target="_blank" rel="noopener noreferrer">' + safeValue + '</a></span>';
+									result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; "><a href="/documentation/er_diagrams/localities.svg" target="_blank" rel="noopener noreferrer">' + safeValue + '</a></span>';
 								} else {
-									result = '<span class="#cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">' + safeValue + '</span>';
+									result = '<span class="#variables.cellRenderClasses#" style="margin-top: 8px; float: ' + align + '; ">' + safeValue + '</span>';
 								}
 								return result;
 							};
@@ -943,8 +910,8 @@ limitations under the License.
 								autoshowloadelement: false,  // overlay acts as load element for form+results
 								columnsreorder: true,
 								groupable: true,
-								selectionmode: '#defaultSelectionMode#',
-								enablebrowserselection: #defaultenablebrowserselection#,
+								selectionmode: '#variables.defaultSelectionMode#',
+								enablebrowserselection: #variables.defaultenablebrowserselection#,
 								altrows: true,
 								showtoolbar: false,
 								columns: [
@@ -988,7 +955,7 @@ limitations under the License.
 						/* End Setup jqxgrid for Search ******************************/
 		
 						// If requested in uri, execute search immediately.
-						<cfif isdefined("execute")>
+						<cfif len(variables.execute) GT 0>
 							$('##searchForm').submit();
 						</cfif>
 					}); /* End document.ready */
