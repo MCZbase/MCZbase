@@ -401,9 +401,9 @@ limitations under the License.
 								</div>
 								<div class="form-row mb-2">
 									<div class="col-12 col-md-12">
-										<label for="remarks" id="remarks_label" class="data-entry-label">Remarks (<span id="length_remarks">0 characters 4000 left</span>)</label>
+										<label for="remarks" id="remarks_label" class="data-entry-label">Remarks (<span id="length_remarks">0 characters 900 left</span>)</label>
 										<textarea id="remarks" name="remarks" class="data-entry-textarea"
-											onkeyup="countCharsLeft('remarks',4000,'length_remarks');"
+											onkeyup="countCharsLeft('remarks',900,'length_remarks');"
 											rows="3" aria-labelledby="remarks_label" ></textarea>
 									</div>
 								</div>
@@ -522,7 +522,7 @@ limitations under the License.
 										<div class="col-md-12">
 											<label for="remarks" id="remarks_label" class="data-entry-label">Remarks (<span id="length_remarks"></span>)</label>
 											<textarea id="remarks" name="remarks" class="data-entry-textarea mt-0 autogrow"
-												onkeyup="countCharsLeft('remarks',4000,'length_remarks');"
+												onkeyup="countCharsLeft('remarks',900,'length_remarks');"
 												rows="3" aria-labelledby="remarks_label" >#encodeForHtml(numSeries.remarks)#</textarea>
 										</div>
 									</div>
