@@ -40,6 +40,8 @@ limitations under the License.
 	<cfquery name="parts" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="parts_result">
 		SELECT
 			flat.guid,
+			loans.loan_history,
+			deaccessions.deaccession_history,
 			<cfif len(variables.customIdentifier) GT 0>
 				concatSingleOtherId(flat.collection_object_id, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.customIdentifier#">) custom_id,
 			</cfif>
@@ -54,9 +56,7 @@ limitations under the License.
 			CASE WHEN specimen_part.sampled_from_obj_id IS NULL THEN '' ELSE 'yes' END subsample,
 			coll_object.lot_count_modifier || coll_object.lot_count lot_count,
 			coll_object.coll_obj_disposition part_disposition,
-			parent_container.barcode container_barcode,
-			loans.loan_history,
-			deaccessions.deaccession_history
+			parent_container.barcode container_barcode
 		FROM
 			user_search_table
 			JOIN flat ON user_search_table.collection_object_id = flat.collection_object_id
@@ -152,6 +152,8 @@ limitations under the License.
 							<thead>
 								<tr>
 									<th scope="col">Cataloged Item</th>
+									<th scope="col">Loans</th>
+									<th scope="col">Deaccessions</th>
 									<cfif len(variables.customIdentifier) GT 0>
 										<th scope="col">#encodeForHtml(variables.customIdentifier)#</th>
 									</cfif>
@@ -166,14 +168,14 @@ limitations under the License.
 									<th scope="col">Count</th>
 									<th scope="col">Disposition</th>
 									<th scope="col">In Container</th>
-									<th scope="col">Loans</th>
-									<th scope="col">Deaccessions</th>
 								</tr>
 							</thead>
 							<tbody>
 								<cfloop query="parts">
 									<tr>
 										<td><a href="/guid/#encodeForUrl(parts.guid)#" target="_blank">#encodeForHtml(parts.guid)#</a></td>
+										<td>#encodeForHtml(parts.loan_history)#</td>
+										<td>#encodeForHtml(parts.deaccession_history)#</td>
 										<cfif len(variables.customIdentifier) GT 0>
 											<td>#encodeForHtml(parts.custom_id)#</td>
 										</cfif>
@@ -188,8 +190,6 @@ limitations under the License.
 										<td>#encodeForHtml(parts.lot_count)#</td>
 										<td>#encodeForHtml(parts.part_disposition)#</td>
 										<td>#encodeForHtml(parts.container_barcode)#</td>
-										<td>#encodeForHtml(parts.loan_history)#</td>
-										<td>#encodeForHtml(parts.deaccession_history)#</td>
 									</tr>
 								</cfloop>
 							</tbody>
