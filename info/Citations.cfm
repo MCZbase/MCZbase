@@ -42,11 +42,9 @@ limitations under the License.
 	FROM collection
 	ORDER BY collection
 </cfquery>
-<cfset variables.collection_cde = "">
 <cfset variables.collectionName = "">
 <cfloop query="ctcollection">
 	<cfif ctcollection.collection_id EQ variables.collection_id>
-		<cfset variables.collection_cde = ctcollection.collection_cde>
 		<cfset variables.collectionName = ctcollection.collection>
 	</cfif>
 </cfloop>
@@ -130,10 +128,10 @@ limitations under the License.
 		</section>
 		<section class="row" aria-labelledby="byTaxonHeading">
 			<div class="col-12">
-				<h2 class="h3" id="byTaxonHeading">Citations by taxon</h2>
+				<h2 class="h3" id="byTaxonHeading">Cited taxon names by collection</h2>
 				<p>
-					Compare the name each specimen was cited as with its current identification, for example to find citations whose
-					cited name differs from the current identification.
+					The names specimens were cited as, with their type status, compared with the current identification of each specimen,
+					for example to find citations whose cited name differs from the current identification.
 				</p>
 				<form name="citationsByTaxon" id="citationsByTaxon" method="get" action="/info/Citations.cfm" class="form-row align-items-end mb-3">
 					<input type="hidden" name="action" value="byTaxon">
@@ -169,7 +167,7 @@ limitations under the License.
 						</select>
 					</div>
 					<div class="col-12 col-md-4">
-						<input type="submit" class="btn btn-xs btn-primary" value="Show Citations by Taxon">
+						<input type="submit" class="btn btn-xs btn-primary" value="Show Cited Taxon Names">
 					</div>
 				</form>
 			</div>
@@ -177,15 +175,21 @@ limitations under the License.
 		<cfif variables.action EQ "byTaxon">
 			<cfquery name="cit" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="cit_result">
 				SELECT
+					collection.collection,
+					collection.collection_cde,
 					identification.scientific_name current_name,
 					taxonomy.scientific_name cited_name,
 					taxonomy.taxon_name_id cited_taxon_name_id,
+					citation.type_status,
+					ctcitation_type_status.category type_kind,
 					count(*) citations,
 					count(DISTINCT citation.collection_object_id) cited_items,
 					count(DISTINCT citation.publication_id) publications
 				FROM
 					citation
 					JOIN cataloged_item ON citation.collection_object_id = cataloged_item.collection_object_id
+					JOIN collection ON cataloged_item.collection_id = collection.collection_id
+					LEFT JOIN ctcitation_type_status ON citation.type_status = ctcitation_type_status.type_status
 					JOIN identification ON cataloged_item.collection_object_id = identification.collection_object_id
 						AND identification.accepted_id_fg = 1
 					JOIN taxonomy ON citation.cited_taxon_name_id = taxonomy.taxon_name_id
@@ -200,18 +204,15 @@ limitations under the License.
 						AND identification.scientific_name = taxonomy.scientific_name
 					</cfif>
 				GROUP BY
-					identification.scientific_name, taxonomy.scientific_name, taxonomy.taxon_name_id
+					collection.collection, collection.collection_cde, identification.scientific_name, taxonomy.scientific_name, taxonomy.taxon_name_id,
+					citation.type_status, ctcitation_type_status.category
 				ORDER BY
-					identification.scientific_name, taxonomy.scientific_name
+					collection.collection, identification.scientific_name, taxonomy.scientific_name, citation.type_status
 			</cfquery>
-			<cfset variables.collectionParameter = "">
-			<cfif len(variables.collection_cde) GT 0>
-				<cfset variables.collectionParameter = "&cites_collection=#encodeForUrl(variables.collection_cde)#">
-			</cfif>
 			<section class="row mb-4" aria-labelledby="taxonResultsHeading">
 				<div class="col-12">
 					<h2 class="h3" id="taxonResultsHeading">
-						#cit.recordcount# combination<cfif cit.recordcount NEQ 1>s</cfif> of cited name and current identification
+						#cit.recordcount# combination<cfif cit.recordcount NEQ 1>s</cfif> of collection, cited name, type status and current identification
 						<cfif len(variables.collectionName) GT 0>in #encodeForHtml(variables.collectionName)#</cfif>
 						<cfif variables.ismatch EQ "1">that are the same<cfelseif variables.ismatch EQ "0">that differ</cfif>
 					</h2>
@@ -219,9 +220,12 @@ limitations under the License.
 						<table id="taxonResultsTable" class="table table-sm table-responsive d-xl-table table-striped sortable" aria-labelledby="taxonResultsHeading">
 							<thead>
 								<tr>
+									<th scope="col">Collection</th>
 									<th scope="col">Current Identification</th>
 									<th scope="col">Cited As</th>
 									<th scope="col">Same?</th>
+									<th scope="col">Type Status</th>
+									<th scope="col">Kind of Type</th>
 									<th scope="col">Citations</th>
 									<th scope="col">Cited Specimens</th>
 									<th scope="col">Publications</th>
@@ -235,13 +239,18 @@ limitations under the License.
 										<cfset variables.sameName = "yes">
 										<cfset variables.sameClass = "">
 									</cfif>
+									<!--- the fixed specimen search cannot search on the cited name, so the link finds the specimens by current identification and type status --->
+									<cfset variables.citedSpecimens = "/Specimens.cfm?execute=true&action=fixedSearch&collection=#encodeForUrl(cit.collection_cde)#&scientific_name=#encodeForUrl('=' & cit.current_name)#&current_id_only=current&type_status=#encodeForUrl('=' & cit.type_status)#">
 									<tr>
+										<td>#encodeForHtml(cit.collection)#</td>
 										<td>#encodeForHtml(cit.current_name)#</td>
 										<td><a href="/taxonomy/showTaxonomy.cfm?taxon_name_id=#cit.cited_taxon_name_id#" target="_blank">#encodeForHtml(cit.cited_name)#</a></td>
 										<td class="#variables.sameClass#">#variables.sameName#</td>
+										<td>#encodeForHtml(cit.type_status)#</td>
+										<td>#encodeForHtml(cit.type_kind)#</td>
 										<td>#cit.citations#</td>
-										<td>#cit.cited_items#</td>
-										<td><a href="/Publications.cfm?execute=true&cited_taxon=#encodeForUrl('=' & cit.cited_name)#&accepted_for_cited_taxon=#encodeForUrl('=' & cit.current_name)##variables.collectionParameter#" target="_blank">#cit.publications#</a></td>
+										<td><a href="#variables.citedSpecimens#" target="_blank">#cit.cited_items#</a></td>
+										<td><a href="/Publications.cfm?execute=true&cited_taxon=#encodeForUrl('=' & cit.cited_name)#&accepted_for_cited_taxon=#encodeForUrl('=' & cit.current_name)#&cites_collection=#encodeForUrl(cit.collection_cde)#" target="_blank">#cit.publications#</a></td>
 									</tr>
 								</cfloop>
 							</tbody>
