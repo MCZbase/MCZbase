@@ -736,10 +736,8 @@ limitations under the License.
 							THEN to_number(substr(collecting_event.began_date,1,4)) END) first_year,
 						max(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) = substr(collecting_event.ended_date,1,4)
 							THEN to_number(substr(collecting_event.began_date,1,4)) END) last_year,
-						sum(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND regexp_like(collecting_event.ended_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) <> substr(collecting_event.ended_date,1,4)
-							THEN 1 ELSE 0 END) ranged_ct,
-						max(CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') AND regexp_like(collecting_event.ended_date, '^[0-9]{4}') AND substr(collecting_event.began_date,1,4) <> substr(collecting_event.ended_date,1,4)
-							THEN to_number(substr(collecting_event.ended_date,1,4)) END) ranged_latest_year
+						sum(CASE WHEN NOT regexp_like(nvl(collecting_event.began_date, '-'), '^[0-9]{4}') AND NOT regexp_like(nvl(collecting_event.ended_date, '-'), '^[0-9]{4}')
+							THEN 1 ELSE 0 END) undated_ct
 					FROM
 						collector
 						JOIN cataloged_item ON collector.collection_object_id = cataloged_item.collection_object_id
@@ -752,7 +750,52 @@ limitations under the License.
 					ORDER BY
 						collector.agent_id, collector.collector_role, collection.collection
 				</cfquery>
+				<!--- the date ranges of collecting events not known to a year, with a year at either end, most used first --->
+				<cfquery name="collectingRanges" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="collectingRanges_result">
+					SELECT agent_id, collector_role, collection, began_year, ended_year, count(*) ct
+					FROM (
+						SELECT
+							collector.agent_id,
+							collector.collector_role,
+							collection.collection,
+							CASE WHEN regexp_like(collecting_event.began_date, '^[0-9]{4}') THEN to_number(substr(collecting_event.began_date,1,4)) END began_year,
+							CASE WHEN regexp_like(collecting_event.ended_date, '^[0-9]{4}') THEN to_number(substr(collecting_event.ended_date,1,4)) END ended_year
+						FROM
+							collector
+							JOIN cataloged_item ON collector.collection_object_id = cataloged_item.collection_object_id
+							JOIN collection ON cataloged_item.collection_id = collection.collection_id
+							JOIN collecting_event ON cataloged_item.collecting_event_id = collecting_event.collecting_event_id
+						WHERE
+							collector.agent_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.pageAgentIds#" list="yes">)
+					)
+					WHERE
+						(began_year IS NOT NULL OR ended_year IS NOT NULL)
+						AND (began_year IS NULL OR ended_year IS NULL OR began_year <> ended_year)
+					GROUP BY
+						agent_id, collector_role, collection, began_year, ended_year
+					ORDER BY
+						agent_id, collector_role, collection, count(*) DESC, ended_year
+				</cfquery>
+				<cfset variables.MAX_RANGES_SHOWN = 5>
+				<cfset variables.rangesByCollection = structNew()>
+				<cfloop query="collectingRanges">
+					<cfset variables.rangeKey = "#collectingRanges.agent_id#|#collectingRanges.collector_role#|#collectingRanges.collection#">
+					<cfif NOT structKeyExists(variables.rangesByCollection, variables.rangeKey)>
+						<cfset variables.rangesByCollection[variables.rangeKey] = arrayNew(1)>
+					</cfif>
+					<cfset variables.rangeBegan = collectingRanges.began_year>
+					<cfif len(variables.rangeBegan) EQ 0>
+						<cfset variables.rangeBegan = "?">
+					</cfif>
+					<cfset variables.rangeEnded = collectingRanges.ended_year>
+					<cfif len(variables.rangeEnded) EQ 0>
+						<cfset variables.rangeEnded = "?">
+					</cfif>
+					<cfset arrayAppend(variables.rangesByCollection[variables.rangeKey], "#variables.rangeBegan##chr(8211)##variables.rangeEnded# (#collectingRanges.ct#)")>
+				</cfloop>
 				<cfloop query="collecting">
+					<!--- dates known to a year, then date ranges, then undated, kept apart as they are evidence of different strength --->
+					<cfset variables.dateParts = arrayNew(1)>
 					<cfset variables.yearRange = "">
 					<cfif len(collecting.first_year) GT 0>
 						<cfset variables.yearRange = collecting.first_year>
@@ -767,17 +810,26 @@ limitations under the License.
 							<cfset variables.span.last = collecting.last_year>
 						</cfif>
 					</cfif>
-					<cfif collecting.ranged_ct GT 0>
-						<cfset variables.rangedText = "#collecting.ranged_ct# with date ranges ending by #collecting.ranged_latest_year#">
-						<cfif len(variables.yearRange) GT 0>
-							<cfset variables.yearRange = "#variables.yearRange#, and #variables.rangedText#">
-						<cfelse>
-							<cfset variables.yearRange = variables.rangedText>
+					<cfif len(variables.yearRange) GT 0>
+						<cfset arrayAppend(variables.dateParts, "known to a year: #variables.yearRange#")>
+					</cfif>
+					<cfset variables.rangeKey = "#collecting.agent_id#|#collecting.collector_role#|#collecting.collection#">
+					<cfif structKeyExists(variables.rangesByCollection, variables.rangeKey)>
+						<cfset variables.ranges = variables.rangesByCollection[variables.rangeKey]>
+						<cfset variables.rangesText = "">
+						<cfloop from="1" to="#min(arrayLen(variables.ranges), variables.MAX_RANGES_SHOWN)#" index="variables.i">
+							<cfset variables.rangesText = listAppend(variables.rangesText, variables.ranges[variables.i], chr(31))>
+						</cfloop>
+						<cfset variables.rangesText = replace(variables.rangesText, chr(31), ", ", "all")>
+						<cfif arrayLen(variables.ranges) GT variables.MAX_RANGES_SHOWN>
+							<cfset variables.rangesText = "#variables.rangesText#, and #arrayLen(variables.ranges) - variables.MAX_RANGES_SHOWN# more">
 						</cfif>
+						<cfset arrayAppend(variables.dateParts, "date ranges: #variables.rangesText#")>
 					</cfif>
-					<cfif len(variables.yearRange) EQ 0>
-						<cfset variables.yearRange = "no dates">
+					<cfif collecting.undated_ct GT 0>
+						<cfset arrayAppend(variables.dateParts, "undated: #collecting.undated_ct#")>
 					</cfif>
+					<cfset variables.yearRange = arrayToList(variables.dateParts, "; ")>
 					<cfset arrayAppend(variables.agentCollecting[collecting.agent_id], {
 						role = collecting.collector_role,
 						collection = collecting.collection,
