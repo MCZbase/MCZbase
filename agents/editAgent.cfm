@@ -420,8 +420,10 @@ limitations under the License.
 										<cfset searchlink = "" >
 										<cfset searchtext = "" >
 										<cfset searchclass = "" >
+										<cfset guidTypeMatched = false>
 										<cfloop query="ctguid_type_agent">
 						 					<cfif getAgent.agentguid_guid_type is ctguid_type_agent.guid_type OR ctguid_type_agent.recordcount EQ 1 >
+												<cfset guidTypeMatched = true>
 												<cfset searchlink = ctguid_type_agent.search_uri & replace(EncodeForURL(trim(getAgent.first_name & ' ' & trim(getAgent.middle_name & ' ' & getAgent.last_name))),'+','%20') >
 												<cfif len(getAgent.agentguid) GT 0>
 													<cfset searchtext = "Edit" >
@@ -432,10 +434,15 @@ limitations under the License.
 												</cfif>
 											</cfif>
 										</cfloop>
+										<!--- A guid saved without a current type can still be edited, though there is no search for it. --->
+										<cfif NOT guidTypeMatched AND len(getAgent.agentguid) GT 0>
+											<cfset searchtext = "Edit" >
+											<cfset searchclass = 'class="btn btn-xs btn-secondary editGuidButton"' >
+										</cfif>
 										<div class="col-6 col-md-4 px-0 float-left">
-											<label for="agentguid"class="data-entry-label">GUID for Agent&nbsp;<i class="fas fas-info fa-info-circle" onclick="getMCZDocs('Add_Agent_GUID_from_ORCID')" aria-label="help link"></i></label>
+											<label for="agentguid_guid_type" class="data-entry-label">GUID for Agent&nbsp;<i class="fas fas-info fa-info-circle" onclick="getMCZDocs('Add_Agent_GUID_from_ORCID')" aria-label="help link"></i></label>
 											<select name="agentguid_guid_type" id="agentguid_guid_type" size="1" class="data-entry-select">
-												<cfif searchtext EQ "">
+												<cfif NOT guidTypeMatched>
 													<option value=""></option>
 												</cfif>
 												<cfloop query="ctguid_type_agent">
@@ -457,28 +464,30 @@ limitations under the License.
 										</div>
 										<div class="col-12 col-md-6 pl-0 float-left">
 											<label class="data-entry-label">&nbsp;</label>
+											<cfif len(pattern) GT 0>
+												<cfset patternAttribute = 'pattern="#encodeForHtml(pattern)#" title="Enter a guid in the form #encodeForHtml(placeholder)#"'>
+											<cfelse>
+												<cfset patternAttribute = 'title="Enter a guid"'>
+											</cfif>
 											<input class="data-entry-input" name="agentguid" id="agentguid" 
-												value="#getAgent.agentguid#" placeholder="#placeholder#" pattern="#pattern#" title="Enter a guid in the form #placeholder#">
+												value="#encodeForHtml(getAgent.agentguid)#" placeholder="#encodeForHtml(placeholder)#" #patternAttribute#>
 											<cfif len(regex) GT 0 >
 												<cfset link = REReplace(getAgent.agentguid,regex,replacement)>
 											<cfelse>
 												<cfset link = getAgent.agentguid>
 											</cfif>
-											<a id="agentguid_link" href="#link#" target="_blank" class="px-1 pt-0 pb-3 d-block line-height-sm small90">#agentguid#</a>
+											<a id="agentguid_link" href="#encodeForHtml(link)#" target="_blank" class="px-1 pt-0 pb-3 d-block line-height-sm small90">#encodeForHtml(getAgent.agentguid)#</a>
 										</div>
 										<script>
 											$(document).ready(function () {
-												if ($('##agentguid').val().length > 0) {
-													$('##agentguid').hide();
-												}
+												setGuidControlVisibility('agentguid_guid_type','agentguid','agentguid_link','agentguid_search');
 												$('##agentguid_search').click(function (evt) {
 													switchGuidEditToFind('agentguid','agentguid_search','agentguid_link',evt);
+													setGuidSearchVisibility('agentguid_search');
 												});
 												$('##agentguid_guid_type').change(function () {
-													// On selecting a guid_type, remove an existing guid value.
-													$('##agentguid').val("");
-													// On selecting a guid_type, change the pattern.
-													getGuidTypeInfo($('##agentguid_guid_type').val(), 'agentguid', 'agentguid_link','agentguid_search',getAssembledName());
+													// A new guid_type removes the existing guid value and changes the pattern.
+													changeGuidType('agentguid_guid_type','agentguid','agentguid_link','agentguid_search',getAssembledName());
 												});
 												$('##agentguid').blur( function () {
 													// On loss of focus for input, validate against the regex, update link
@@ -926,7 +935,7 @@ limitations under the License.
 							</div>
 							<div class="form-row mb-1">
 								<div class="col-12 col-md-6">
-									<label for="agentguid"class="data-entry-label">GUID for Agent</label>
+									<label for="agentguid_guid_type" class="data-entry-label">GUID for Agent</label>
 									<cfset pattern = "">
 									<cfset placeholder = "">
 									<cfset regex = "">
@@ -955,23 +964,25 @@ limitations under the License.
 										<a href="#searchlink#" id="agentguid_search" target="_blank" class="small90">#searchtext#</a>
 									</div>
 									<div class="col-12 col-md-7 col-xl-6 pl-0 float-left">
+										<cfif len(pattern) GT 0>
+											<cfset patternAttribute = 'pattern="#encodeForHtml(pattern)#" title="Enter a guid in the form #encodeForHtml(placeholder)#"'>
+										<cfelse>
+											<cfset patternAttribute = 'title="Enter a guid"'>
+										</cfif>
 										<input class="data-entry-input" name="agentguid" id="agentguid" 
-											value="" placeholder="#placeholder#" pattern="#pattern#" title="Enter a guid in the form #placeholder#">
+											value="" placeholder="#encodeForHtml(placeholder)#" #patternAttribute#>
 										<a id="agentguid_link" href="" target="_blank" class="px-1 py-0 d-block line-height-sm mt-1 small90"></a> 
 									</div>
 									<script>
 										$(document).ready(function () {
-											if ($('##agentguid').val().length > 0) {
-												$('##agentguid').hide();
-											}
+											setGuidControlVisibility('agentguid_guid_type','agentguid','agentguid_link','agentguid_search');
 											$('##agentguid_search').click(function (evt) {
 												switchGuidEditToFind('agentguid','agentguid_search','agentguid_link',evt);
+												setGuidSearchVisibility('agentguid_search');
 											});
 											$('##agentguid_guid_type').change(function () {
-												// On selecting a guid_type, remove an existing guid value.
-												$('##agentguid').val("");
-												// On selecting a guid_type, change the pattern.
-												getGuidTypeInfo($('##agentguid_guid_type').val(), 'agentguid', 'agentguid_link','agentguid_search',getAssembledName());
+												// A new guid_type removes the existing guid value and changes the pattern.
+												changeGuidType('agentguid_guid_type','agentguid','agentguid_link','agentguid_search',getAssembledName());
 											});
 											$('##agentguid').blur( function () {
 												// On loss of focus for input, validate against the regex, update link

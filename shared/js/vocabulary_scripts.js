@@ -112,6 +112,12 @@ function getGuidTypeInfo(guid_type, inputControl, linkControl, searchControl, se
 				$('#'+searchControl).html(""); 
 				$('#'+searchControl).removeClass("btn btn-xs btn-secondary external");
 			}
+			if ($.isArray(data) && data.length > 0) {
+				setGuidSearchVisibility(searchControl);
+			} else {
+				// no guid type selected, so no search target
+				$('#'+searchControl).hide();
+			}
 		},
 		error : function (jqXHR, status, error) {
 			var message = "";
@@ -132,3 +138,63 @@ function getGuidTypeInfo(guid_type, inputControl, linkControl, searchControl, se
 	});
 };
 
+
+/** Set which of a set of guid controls are visible when a page loads: the text input is hidden
+ * when it holds a valid guid (shown as a link instead) or when both it and the guid type are
+ * empty, and shown otherwise, including when the guid fails the pattern for its type so that it
+ * can be corrected.  A link or search control without text or target is hidden, as it would
+ * otherwise still take keyboard focus.
+ *
+ * @param typeControl the id for the select of guid types, without # id selector.
+ * @param inputControl the id for the guid text input, without # id selector.
+ * @param linkControl the id for the anchor showing the guid as a link, without # id selector.
+ * @param searchControl the id for the Edit/Find GUID anchor, without # id selector.
+ * @see changeGuidType
+ * @see setGuidSearchVisibility
+ */
+function setGuidControlVisibility(typeControl, inputControl, linkControl, searchControl) {
+	var input = $('#'+inputControl);
+	var hasValue = input.val().length > 0;
+	var hasType = ($('#'+typeControl).val() || "").length > 0;
+	var showInput = true;
+	if (hasValue && input.get(0).checkValidity()) {
+		showInput = false;
+	} else if (!hasValue && !hasType) {
+		showInput = false;
+	}
+	input.toggle(showInput);
+	$('#'+linkControl).toggle(!showInput && $('#'+linkControl).text().trim().length > 0);
+	setGuidSearchVisibility(searchControl);
+};
+
+/** Hide an Edit/Find GUID anchor that has no text, or that is a Find GUID link without a target
+ * (as when the guid type is empty), and show it otherwise.
+ *
+ * @param searchControl the id for the Edit/Find GUID anchor, without # id selector.
+ */
+function setGuidSearchVisibility(searchControl) {
+	var search = $('#'+searchControl);
+	var hasText = search.text().trim().length > 0;
+	var hasTarget = search.hasClass('editGuidButton') || (search.attr('href') || "").length > 0;
+	search.toggle(hasText && hasTarget);
+};
+
+/** Handle a change of guid type: remove the existing guid, which belongs to the old type, show
+ * the guid input if a type is selected (hide it if not), and look up the pattern, placeholder
+ * and search link for the new type.
+ *
+ * @param typeControl the id for the select of guid types, without # id selector.
+ * @param inputControl the id for the guid text input, without # id selector.
+ * @param linkControl the id for the anchor showing the guid as a link, without # id selector.
+ * @param searchControl the id for the Edit/Find GUID anchor, without # id selector.
+ * @param searchText the text to search for on the guid provider, passed to getGuidTypeInfo.
+ * @see getGuidTypeInfo
+ */
+function changeGuidType(typeControl, inputControl, linkControl, searchControl, searchText) {
+	var hasType = ($('#'+typeControl).val() || "").length > 0;
+	$('#'+inputControl).val("");
+	$('#'+inputControl).toggle(hasType);
+	$('#'+linkControl).html("").attr("href", "").hide();
+	$('#'+searchControl).toggle(hasType);
+	getGuidTypeInfo($('#'+typeControl).val(), inputControl, linkControl, searchControl, searchText);
+};
