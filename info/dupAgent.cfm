@@ -225,12 +225,15 @@ limitations under the License.
 						agent.agent_id IN (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.pageAgentIds#" list="yes">)
 				</cfquery>
 				<cfloop query="agentDetails">
+					<!--- remarks are saved as HTML by the rich text editor on the agent edit page; show them here as plain text --->
+					<cfset variables.remarksText = reReplace(agentDetails.agent_remarks, "<[^>]*>", " ", "all")>
+					<cfset variables.remarksText = trim(reReplace(decodeForHtml(variables.remarksText), "\s+", " ", "all"))>
 					<cfset variables.agentInfo[agentDetails.agent_id] = {
 						agent_type = agentDetails.agent_type,
 						edited = agentDetails.edited,
 						agentguid = agentDetails.agentguid,
 						agentguid_guid_type = agentDetails.agentguid_guid_type,
-						agent_remarks = agentDetails.agent_remarks,
+						agent_remarks = variables.remarksText,
 						preferred_name = agentDetails.preferred_name,
 						birth_date = agentDetails.birth_date,
 						death_date = agentDetails.death_date,
@@ -277,7 +280,7 @@ limitations under the License.
 				<cfloop query="collecting">
 					<cfset variables.yearRange = collecting.first_year>
 					<cfif collecting.last_year NEQ collecting.first_year>
-						<cfset variables.yearRange = "#collecting.first_year#&ndash;#collecting.last_year#">
+						<cfset variables.yearRange = "#collecting.first_year##chr(8211)##collecting.last_year#">
 					</cfif>
 					<cfset arrayAppend(variables.agentCollecting[collecting.agent_id], {
 						role = collecting.collector_role,
