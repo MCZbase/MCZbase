@@ -42,6 +42,7 @@ limitations under the License.
 			flat.guid,
 			loans.loan_history,
 			deaccessions.deaccession_history,
+			coll_object.coll_obj_disposition part_disposition,
 			<cfif len(variables.customIdentifier) GT 0>
 				concatSingleOtherId(flat.collection_object_id, <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.customIdentifier#">) custom_id,
 			</cfif>
@@ -55,7 +56,6 @@ limitations under the License.
 			specimen_part.preserve_method,
 			CASE WHEN specimen_part.sampled_from_obj_id IS NULL THEN '' ELSE 'yes' END subsample,
 			coll_object.lot_count_modifier || coll_object.lot_count lot_count,
-			coll_object.coll_obj_disposition part_disposition,
 			parent_container.barcode container_barcode
 		FROM
 			user_search_table
@@ -154,6 +154,7 @@ limitations under the License.
 									<th scope="col">Cataloged Item</th>
 									<th scope="col">Loans</th>
 									<th scope="col">Deaccessions</th>
+									<th scope="col">Disposition</th>
 									<cfif len(variables.customIdentifier) GT 0>
 										<th scope="col">#encodeForHtml(variables.customIdentifier)#</th>
 									</cfif>
@@ -166,7 +167,6 @@ limitations under the License.
 									<th scope="col">Part</th>
 									<th scope="col">Preservation</th>
 									<th scope="col">Count</th>
-									<th scope="col">Disposition</th>
 									<th scope="col">In Container</th>
 								</tr>
 							</thead>
@@ -176,6 +176,7 @@ limitations under the License.
 										<td><a href="/guid/#encodeForUrl(parts.guid)#" target="_blank">#encodeForHtml(parts.guid)#</a></td>
 										<td>#encodeForHtml(parts.loan_history)#</td>
 										<td>#encodeForHtml(parts.deaccession_history)#</td>
+										<td>#encodeForHtml(parts.part_disposition)#</td>
 										<cfif len(variables.customIdentifier) GT 0>
 											<td>#encodeForHtml(parts.custom_id)#</td>
 										</cfif>
@@ -188,7 +189,6 @@ limitations under the License.
 										<td>#encodeForHtml(parts.part_name)#<cfif parts.subsample EQ "yes"> (subsample)</cfif></td>
 										<td>#encodeForHtml(parts.preserve_method)#</td>
 										<td>#encodeForHtml(parts.lot_count)#</td>
-										<td>#encodeForHtml(parts.part_disposition)#</td>
 										<td>#encodeForHtml(parts.container_barcode)#</td>
 									</tr>
 								</cfloop>
