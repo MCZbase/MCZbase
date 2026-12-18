@@ -629,6 +629,14 @@ limitations under the License.
 						});
 					</script>
 					<script>
+						/** Return the values of the taxon form other than the taxonID and its type, to detect
+						 * whether anything else has changed since the page loaded or was last saved.
+						 * @return the serialized form values.
+						 */
+						function taxonFormValuesOtherThanTaxonId() {
+							return $('##taxon_form').find(':input').not('##taxonid, ##taxonid_guid_type').serialize();
+						};
+						var savedTaxonFormValues = "";
 						function changed(){
 							$('##saveResultDiv').html('Unsaved changes.');
 							$('##saveResultDiv').addClass('text-danger');
@@ -641,11 +649,13 @@ limitations under the License.
 							$('##taxon_form select').on("change",changed);
 							$('##taxon_remarks').on("change",changed);
 							countCharsLeft('taxon_remarks', 4000, 'length_taxon_remarks');
+							savedTaxonFormValues = taxonFormValuesOtherThanTaxonId();
 						});
 						function saveEdits(confirmClicked=false){ 
 								var savedTaxonId = $("##taxonid_link").attr("data-saved-guid") || "";
-								if (!confirmClicked && savedTaxonId.length > 0 && $("##taxonid").val()==savedTaxonId) {
-									// The taxon has a saved taxonID that is not being changed, but record changes are being saved, provide warning dialog.
+								var otherValuesChanged = taxonFormValuesOtherThanTaxonId() != savedTaxonFormValues;
+								if (!confirmClicked && savedTaxonId.length > 0 && $("##taxonid").val()==savedTaxonId && otherValuesChanged) {
+									// The taxon has a saved taxonID that is not being changed, but other values are, so the taxonID may no longer apply: provide warning dialog.
 									confirmDialog("This taxon record is linked to an authority with a taxonID value.  Changes to the taxon name (but not the higher taxonomy) should only be made to conform the name with authority.", "Confirm Edits to taxon with GUID", function(){ saveEdits(true); } )
 								} else { 
 									// no saved taxonid, the taxonid is being changed, or confirm edit clicked.
@@ -683,6 +693,7 @@ limitations under the License.
 												loadTaxonName(#getTaxa.taxon_name_id#,'scientificNameAndAuthor');
 												updateHigher();
 												guidSaved('taxonid');
+												savedTaxonFormValues = taxonFormValuesOtherThanTaxonId();
 												guidSaved('scientificnameid');
 											},
 											error: function(jqXHR,textStatus,error){
