@@ -1857,7 +1857,7 @@ function ScriptNumberListPartToJSON (atom, fieldname, nestDepth, leadingJoin) {
 		<cfset join='"join":"and",'>
 	</cfif>
 	<cfif isDefined("condition") AND len(condition) GT 0>
-		<cfset field = '"field": "condition"'>
+		<cfset field = '"field": "specimen_part_condition"'>
 		<cfset search_json = search_json & constructJsonForField(join="#join#",field="#field#",value="#condition#",separator="#separator#",nestDepth="#nest#")>
 		<cfset separator = ",">
 		<cfset join='"join":"and",'>
