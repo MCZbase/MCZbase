@@ -1610,7 +1610,7 @@
 																				<cfquery name="accessionAgentLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																					SELECT agent_id 
 																					FROM preferred_agent_name 
-																					WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#accession#"> 
+																					WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.accession_agent#">
 																						AND rownum < 2
 																				</cfquery>
 																				<cfloop query="accessionAgentLookup">
@@ -1645,7 +1645,7 @@
 																				<cfquery name="loanAgentLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																					SELECT agent_id 
 																					FROM preferred_agent_name 
-																					WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#loan#"> 
+																					WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.loan_agent#">
 																						AND rownum < 2
 																				</cfquery>
 																				<cfloop query="loanAgentLookup">
@@ -1680,7 +1680,7 @@
 																				<cfquery name="deaccessionAgentLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																					SELECT agent_id 
 																					FROM preferred_agent_name 
-																					WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#deaccession#"> 
+																					WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.deaccession_agent#">
 																						AND rownum < 2
 																				</cfquery>
 																				<cfloop query="deaccessionAgentLookup">
