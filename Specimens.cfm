@@ -24,78 +24,72 @@
 	</cfcatch>
 	</cftry>
 
-	<cfif isdefined("url.action") and len(url.action) GT 0>
-		<cfset action = url.action>
-	</cfif>
-	<cfif isdefined("url.execute") and len(url.execute) GT 0>
-		<cfset execute = url.execute>
-	</cfif>
-	<cfif isdefined("url.method") and len(url.method) GT 0>
-		<cfset method = url.method>
-	</cfif>
+	<!--- Request parameters.  Searches run by AJAX against specimens/component/search.cfc, so this
+		page is reached by GET: links, "Link to this search" and execute=true.  Search Builder rows
+		after the first (field2, searchText2 and so on) are read from the url scope where they are used. --->
+	<cfset variables.URL_PARAMETERS = "accession_agent,accession_agent_id,accn_number,accn_status,accn_trans_id,accn_type,action,any_geography,any_taxa_term,author_text,biol_indiv_relationship,builderMaxRows,cat_num,citation,closeParens1,coll_obj_disposition,coll_object_entered_date,coll_object_remarks,collecting_source,collection,collection_cde,collection_id,collector,collector_agent_id,common_name,condition,condition_remarks,continent_ocean,country,county,current_id_only,date_began_date,date_collected,date_ended_date,deaccession_agent,deaccession_agent_id,deaccession_number,debug,determiner,determiner_id,disposition_remarks,entered_by,entered_by_id,execute,family,feature,field1,genus,geo_att_value,higher_geog,identification_remarks,island,island_group,issued_by_agent_id,issued_to_agent_id,IssuedByAgent,IssuedToAgent,keyword,last_edit_date,last_edited_person,last_edited_person_id,loan_agent,loan_agent_id,loan_number,loan_trans_id,lot_count,max_depth_in_m,max_elev_in_m,media_type,method,min_depth_in_m,min_elev_in_m,nature_of_id,ocean_region,ocean_subregion,openParens1,other_id_number,other_id_number_1,other_id_type,other_id_type_1,part_attribute_remarks,part_attribute_type,part_attribute_units,part_attribute_value,part_name,part_remarks,permit_num,permit_title,permit_type,phylclass,phylorder,phylum,preparator,preparator_agent_id,preserve_method,publication_id,received_date,root_container_barcode,root_container_label,root_container_type,scientific_name,sea,searchId1,searchText,searchText1,spec_locality,species,specific_type,state_prov,taxon_name_id,type_status,underscore_collection,underscore_collection_id,verbatim_date,verbatim_locality,verificationstatus,water_feature">
+	<cfloop list="#variables.URL_PARAMETERS#" index="parameterName">
+		<cfparam name="url.#parameterName#" default="">
+		<cfset variables[parameterName] = url[parameterName]>
+	</cfloop>
+	<!--- The target loan or deaccession may also be posted from the transaction pages. --->
+	<cfloop list="target_loan_id,target_deacc_id" index="parameterName">
+		<cfparam name="url.#parameterName#" default="">
+		<cfparam name="form.#parameterName#" default="">
+		<cfset variables[parameterName] = url[parameterName]>
+		<cfif len(variables[parameterName]) EQ 0><cfset variables[parameterName] = form[parameterName]></cfif>
+	</cfloop>
+	<cfset variables.target_loan_number = "">
+	<cfset variables.target_deacc_number = "">
 
 	<!--- check for optional target loan or deaccession to add specimens to, allows pass through to manage from the edit Loan/Deaccession pages --->
-	<cfif isdefined("url.target_loan_id") and len(url.target_loan_id) GT 0>
-		<cfset target_loan_id = url.target_loan_id>
-	<cfelseif isdefined("form.target_loan_id") and len(form.target_loan_id) GT 0>
-		<cfset target_loan_id = form.target_loan_id>
-	<cfelse>
-		<cfset target_loan_id = "">
-	</cfif>
-	<cfif isdefined("target_loan_id") and len(target_loan_id) GT 0>
+	<cfif len(variables.target_loan_id) GT 0>
 		<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_transactions")>
 			<cfquery name="getLoan" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				SELECT loan_number
 				FROM loan
-				WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#target_loan_id#">
+				WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.target_loan_id#">
 			</cfquery>
 			<cfif getLoan.recordcount EQ 1>
-				<cfset target_loan_number = getLoan.loan_number>
+				<cfset variables.target_loan_number = getLoan.loan_number>
 			<cfelse>
-				<cfset target_loan_id = "">
+				<cfset variables.target_loan_id = "">
 			</cfif>
 		<cfelse>
-			<cfset target_loan_id = "">
+			<cfset variables.target_loan_id = "">
 		</cfif>
 	</cfif>
 
-	<cfif isdefined("url.target_deacc_id") and len(url.target_deacc_id) GT 0>
-		<cfset target_deacc_id = url.target_deacc_id>
-	<cfelseif isdefined("form.target_deacc_id") and len(form.target_deacc_id) GT 0>
-		<cfset target_deacc_id = form.target_deacc_id>
-	<cfelse>
-		<cfset target_deacc_id = "">
-	</cfif>
-	<cfif isdefined("target_deacc_id") and len(target_deacc_id) GT 0>
+	<cfif len(variables.target_deacc_id) GT 0>
 		<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_transactions")>
 			<cfquery name="getDeaccession" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				SELECT deacc_number
 				FROM deaccession
-				WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#target_deacc_id#">
+				WHERE transaction_id = <cfqueryparam cfsqltype="CF_SQL_INTEGER" value="#variables.target_deacc_id#">
 			</cfquery>
 			<cfif getDeaccession.recordcount EQ 1>
-				<cfset target_deacc_number = getDeaccession.deacc_number>
+				<cfset variables.target_deacc_number = getDeaccession.deacc_number>
 			<cfelse>
-				<cfset target_deacc_id = "">
+				<cfset variables.target_deacc_id = "">
 			</cfif>
 		<cfelse>
-			<cfset target_deacc_id = "">
+			<cfset variables.target_deacc_id = "">
 		</cfif>
 	</cfif>
 
 	<cfset enableMobileKeywordTabModal = false>
-	<cfif not isdefined("action") AND not isDefined("execute") AND not isDefined("method")>
+	<cfif len(variables.action) EQ 0 AND len(variables.execute) EQ 0 AND len(variables.method) EQ 0>
 		<!--- enable test for mobile browser to make the keyword tab modal on page load if no question was asked in the uri. --->
 		<cfset enableMobileKeywordTabModal = true>
 	</cfif>
 
-	<cfif not isdefined("action")>
+	<cfif len(variables.action) EQ 0>
 		<!--- set the default tab based on user preferences --->
 		<cfif isDefined("session.specimens_default_action") AND len(session.specimens_default_action) GT 0 >
-			<cfset action=session.specimens_default_action>
+			<cfset variables.action=session.specimens_default_action>
 		</cfif>
-		<cfif not isdefined("action") OR len(action) EQ 0 OR NOT ListContains("fixedSearch,keywordSearch,builderSearch",action)>
-			<cfset action="fixedSearch">
+		<cfif len(variables.action) EQ 0 OR NOT ListContains("fixedSearch,keywordSearch,builderSearch",variables.action)>
+			<cfset variables.action="fixedSearch">
 		</cfif>
 	</cfif>
 	<cfif not isDefined("session.gridenablemousewheel")>
@@ -106,7 +100,7 @@
 	<cfif isDefined("session.specimens_pagesize") AND session.specimens_pagesize EQ "1000">
 		<cfset session.specimens_pagesize = "500">
 	</cfif>
-	<cfswitch expression="#action#">
+	<cfswitch expression="#variables.action#">
 		<!--- API note: action and method seem duplicative, action is required and used to determine
 				which tab to show, method invokes target backing method in form submission, but when 
 				invoking this page with execute=true method does not need to be included in the call
@@ -116,29 +110,29 @@
 		<cfcase value="fixedSearch">
 			<cfset pageTitle = "Search Specimen | Basic">
 			<cfset thisTargetWikiPage = "Basic_Specimen_Search">
-			<cfif isdefined("execute")>
-				<cfset execute="fixed">
+			<cfif len(variables.execute) GT 0>
+				<cfset variables.execute="fixed">
 			</cfif>
 		</cfcase>
 		<cfcase value="keywordSearch">
 			<cfset pageTitle = "Search Specimens | by Keyword">
 			<cfset thisTargetWikiPage="Keyword_Search">
-			<cfif isdefined("execute")>
-				<cfset execute="keyword">
+			<cfif len(variables.execute) GT 0>
+				<cfset variables.execute="keyword">
 			</cfif>
 		</cfcase>
 		<cfcase value="builderSearch">
 			<cfset pageTitle = "Search Specimens | Build Parameters">
 			<cfset thisTargetWikiPage="Search_Builder">
-			<cfif isdefined("execute")>
-				<cfset execute="builder">
+			<cfif len(variables.execute) GT 0>
+				<cfset variables.execute="builder">
 			</cfif>
 		</cfcase>
 		<cfdefaultcase>
 			<cfset pageTitle = "Basic Specimen Search">
 			<cfset thisTargetWikiPage = "Basic_Specimen_Search">
-			<cfif isdefined("execute")>
-				<cfset execute="fixed">
+			<cfif len(variables.execute) GT 0>
+				<cfset variables.execute="fixed">
 			</cfif>
 		</cfdefaultcase>
 	</cfswitch>
@@ -189,13 +183,7 @@
 		select column_name, data_type from all_tab_columns where table_name = 'FLAT' and rownum = 1
 	</cfquery>
 
-	<!--- ensure that pass through parameters for linking to a search are defined --->
-	<cfif NOT isdefined("url.searchText")>
-		<cfset searchText = "">
-	<cfelse>
-		<cfset searchText = url.searchText>
-	</cfif>
-	<cfif not isdefined("collection_cde") AND isdefined("collection_id") AND len(collection_id) GT 0 >
+		<cfif len(variables.collection_cde) EQ 0 AND len(variables.collection_id) GT 0 >
 		<!--- if collection id was provided, but not a collection code, lookup the collection code --->
 		<cfquery name="lookupCollection_cde" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupCollection_cde_result" timeout="#Application.short_timeout#">
 			SELECT
@@ -203,14 +191,14 @@
 			FROM
 				collection
 			WHERE
-				collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_id#">
+				collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
 		</cfquery>
 		<cfloop query="lookupCollection_cde">
-			<cfset collection_cde = lookupCollection_cde.code>
-			<cfset collection = lookupCollection_cde.code>
+			<cfset variables.collection_cde = lookupCollection_cde.code>
+			<cfset variables.collection = lookupCollection_cde.code>
 		</cfloop>
 	</cfif>
-	<cfif not isdefined("underscore_collection") AND isdefined("underscore_collection_id") AND len(underscore_collection_id) GT 0 >
+	<cfif len(variables.underscore_collection) EQ 0 AND len(variables.underscore_collection_id) GT 0 >
 		<!--- if underscore collection id was provided, but not a collection name, lookup the collection name --->
 		<cfquery name="lookupNamedGroup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupNamedGroup_result" timeout="#Application.short_timeout#">
 			SELECT
@@ -218,10 +206,10 @@
 			FROM
 				underscore_collection
 			WHERE
-				underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#underscore_collection_id#">
+				underscore_collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.underscore_collection_id#">
 		</cfquery>
 		<cfloop query="lookupNamedGroup">
-			<cfset underscore_collection = lookupNamedGroup.collection_name>
+			<cfset variables.underscore_collection = lookupNamedGroup.collection_name>
 		</cfloop>
 	</cfif>
 
@@ -258,11 +246,11 @@
 								<small> #getSpecimenCount.cnt# records</small>
 								<small class="sr-only">Tab into search form</small>
 							</span>
-							<cfif isdefined("target_loan_id") and len(target_loan_id) GT 0 && isdefined("target_loan_number") and len(target_loan_number) GT 0>
-								to add to Loan #target_loan_number# (with manage)
+							<cfif len(variables.target_loan_id) GT 0 && len(variables.target_loan_number) GT 0>
+								to add to Loan #encodeForHtml(variables.target_loan_number)# (with manage)
 							</cfif>
-							<cfif isdefined("target_deacc_id") and len(target_deacc_id) GT 0 && isdefined("target_deacc_number") and len(target_deacc_number) GT 0>
-								to add to Deaccession #target_deacc_number# (with manage)
+							<cfif len(variables.target_deacc_id) GT 0 && len(variables.target_deacc_number) GT 0>
+								to add to Deaccession #encodeForHtml(variables.target_deacc_number)# (with manage)
 							</cfif>
 						</h1>
 						<!--- populated with download dialog for external users --->
@@ -273,7 +261,7 @@
 								<cfoutput>#renderWikiButtons(buttonClass="btn btn-xs btn-dark help-btnSp-SearchWiki mr-3 border-0")#</cfoutput>
 								<cfcatch><cfoutput>Error calling renderWikiButtons: #cfcatch.message#</cfoutput></cfcatch>
 							</cftry>
-							<cfswitch expression="#action#">
+							<cfswitch expression="#variables.action#">
 								<cfcase value="fixedSearch">
 									<cfset fixedTabActive = "active">
 									<cfset fixedTabShow = "">
@@ -351,8 +339,8 @@
 											<div class="container-flex" style="display: block;">
 												<div class="col-12 form-row mx-0 search-form-basic-odd px-0 pb-1 pb-xl-0 pl-xl-0 pr-xl-1">
 													<cfset hiddenHaveValue = false>
-													<cfif (isDefined("other_id_type_1") and len(other_id_type_1) GT 0) 
-														OR (isDefined("other_id_number_1") and len(other_id_number_1) GT 0)>
+													<cfif (len(variables.other_id_type_1) GT 0)
+														OR (len(variables.other_id_number_1) GT 0)>
 														<cfset hiddenHaveValue = true>
 													</cfif>
 													<cfif listFind(searchPrefList,"IDDetail") GT 0 OR hiddenHaveValue>
@@ -378,8 +366,7 @@
 														<div class="col-12 col-md-3 mb-1">
 															<label for="fixedCollection">Collection</label>
 															<div name="collection" id="fixedCollection" class="w-100"></div>
-															<cfif not isdefined("collection")><cfset collection=""></cfif>
-															<cfset collection_array = ListToArray(collection)>
+															<cfset collection_array = ListToArray(variables.collection)>
 															<script>
 																function setFixedCollectionValues() {
 																	$('##fixedCollection').jqxComboBox('clearSelection');
@@ -404,12 +391,11 @@
 															</script> 
 														</div>
 														<div class="col-12 col-md-3 mb-1">
-															<cfif not isdefined("cat_num")><cfset cat_num=""></cfif>
 															<label for="catalogNum">Catalog Number</label>
 															<input id="catalogNum" 
 																type="text" 
 																name="cat_num"
-																value="#encodeForHtml(cat_num)#"
+																value="#encodeForHtml(variables.cat_num)#"
 																placeholder="1,1-4,A-1,R1-4"
 																aria-describedby="catalogNum_help">
 															<small id="catalogNum_help" class="sr-only">
@@ -417,10 +403,9 @@
 															</small>
 														</div>
 														<div class="col-12 col-md-3 mb-1">
-															<cfif not isdefined("other_id_type")><cfset other_id_type=""></cfif>
 															<label for="otherID">Other ID Type</label>
 															<div name="other_id_type" id="other_id_type" class="w-100"></div>
-															<cfset otheridtype_array = ListToArray(other_id_type)>
+															<cfset otheridtype_array = ListToArray(variables.other_id_type)>
 															<script>
 																function setOtherIdTypeValues() {
 																	$('##other_id_type').jqxComboBox('clearSelection');
@@ -445,13 +430,12 @@
 															</script> 
 														</div>
 														<div class="col-12 col-md-3 mb-1">
-															<cfif not isdefined("other_id_number")><cfset other_id_number=""></cfif>
 															<label for="other_id_number">Other ID Numbers</label>
 															<input type="text" 
 																id="other_id_number" 
 																name="other_id_number" 
 																placeholder="10,20-30,=BT-782" 
-																value="#encodeForHtml(other_id_number)#"
+																value="#encodeForHtml(variables.other_id_number)#"
 																aria-describedby="otherIDNum_help">
 															<small id="otherIDNum_help" class="sr-only">
 																Enter other ID numbers separated by commas (not spaces); use a dash for ranges, or "=" for an exact match. Example: 10,20–30,=BT-782
@@ -465,10 +449,9 @@
 														<div id="IDDetail" class="col-9 col-md-10 col-xl-12 my-0 px-0 py-0" style="#IDDetailStyle#">
 															<div class="form-row col-12 px-0 mx-0">
 																<div class="col-12 col-md-3 mb-1">
-																	<cfif not isdefined("other_id_type_1")><cfset other_id_type_1=""></cfif>
 																	<label for="otherID">or Other ID Type</label>
 																	<div name="other_id_type_1" id="other_id_type_1" class="w-100"></div>
-																	<cfset otheridtype_array = ListToArray(other_id_type_1)>
+																	<cfset otheridtype_array = ListToArray(variables.other_id_type_1)>
 																	<script>
 																		function setOtherIdType_1_Values() {
 																			$('##other_id_type_1').jqxComboBox('clearSelection');
@@ -493,13 +476,12 @@
 																	</script> 
 																</div>
 																<div class="col-12 col-md-3 mb-1">
-																	<cfif not isdefined("other_id_number_1")><cfset other_id_number_1=""></cfif>
 																	<label for="other_id_number_1">Other ID Numbers</label>
 																	<input type="text" 
 																		id="other_id_number_1" 
 																		name="other_id_number_1" 
 																		placeholder="10,20-30,=BT-782" 
-																		value="#encodeForHtml(other_id_number_1)#" 
+																		value="#encodeForHtml(variables.other_id_number_1)#"
 																		aria-describedby="otherID_help">
 																	<small id="otherID_help" class="sr-only">Enter other ID numbers separated by commas (no spaces); use a dash for ranges, or "=" for an exact match. Example: 10,20–30,=BT-782</small>
 																</div>
@@ -508,7 +490,7 @@
 																		<label for="debug1">Debug JSON</label>
 																		<select name="debug" id="debug1">
 																			<option value=""></option>
-																			<cfif isdefined("debug") AND len(debug) GT 0>
+																			<cfif len(variables.debug) GT 0>
 																				<cfset selected=" selected ">
 																			<cfelse>
 																				<cfset selected="">
@@ -527,17 +509,17 @@
 												<!---TAXONOMY SECTION--->	 
 												<div class="col-12 form-row mx-0 search-form-basic-even px-0 pb-1 pb-xl-0 pl-xl-0 pr-xl-1">
 													<cfset hiddenHaveValue = false>
-													<cfif (isDefined("phylum") and len(phylum) GT 0)
-														OR (isDefined("phylclass") and len(phylclass) GT 0)
-														OR (isDefined("phylorder") and len(phylorder) GT 0)
-														OR (isDefined("family") and len(family) GT 0)
-														OR (isDefined("genus") and len(genus) GT 0)
-														OR (isDefined("species") and len(species) GT 0)
-														OR (isDefined("determiner") and len(determiner) GT 0)
-														OR (isDefined("citation") and len(citation) GT 0)
-														OR (isDefined("identification_remarks") and len(identification_remarks) GT 0)
-														OR (isDefined("common_name") and len(common_name) GT 0)
-														OR (isDefined("nature_of_id") and len(nature_of_id) GT 0)
+													<cfif (len(variables.phylum) GT 0)
+														OR (len(variables.phylclass) GT 0)
+														OR (len(variables.phylorder) GT 0)
+														OR (len(variables.family) GT 0)
+														OR (len(variables.genus) GT 0)
+														OR (len(variables.species) GT 0)
+														OR (len(variables.determiner) GT 0)
+														OR (len(variables.citation) GT 0)
+														OR (len(variables.identification_remarks) GT 0)
+														OR (len(variables.common_name) GT 0)
+														OR (len(variables.nature_of_id) GT 0)
 													>
 														<cfset hiddenHaveValue = true>
 													</cfif>
@@ -558,16 +540,15 @@
 													</div>
 													<div class="form-row col-12 col-xxl-11 pt-0 px-1 mb-0 mx-0">	
 														<div class="col-9 col-md-9 col-xl-3 mb-1">
-															<cfif not isdefined("any_taxa_term")><cfset any_taxa_term=""></cfif>
 															<label for="any_taxa_term">Any Taxonomic Element</label>
-															<input type="text" id="any_taxa_term" name="any_taxa_term" value="#encodeForHtml(any_taxa_term)#">
+															<input type="text" id="any_taxa_term" name="any_taxa_term" value="#encodeForHtml(variables.any_taxa_term)#">
 														</div>
 														<div class="col-3 col-md-3 col-xl-1 pl-0 mb-1">
-															<cfif not isdefined("current_id_only")><cfset current_id_only="any"></cfif>
+															<cfif len(variables.current_id_only) EQ 0><cfset variables.current_id_only="any"></cfif>
 															<label for="current_id_only" class="pl-0">Search</label>
 															<select id="current_id_only" name="current_id_only" style="font-size:.78rem;padding:1px;">
-																<cfif current_id_only EQ "current"><cfset current_selected = " selected "><cfset any_selected=""></cfif>
-																<cfif current_id_only EQ "any"><cfset current_selected = ""><cfset any_selected=" selected "></cfif>
+																<cfif variables.current_id_only EQ "current"><cfset current_selected = " selected "><cfset any_selected=""></cfif>
+																<cfif variables.current_id_only EQ "any"><cfset current_selected = ""><cfset any_selected=" selected "></cfif>
 																<option value="any" #any_selected#>Any Id</option>
 																<option value="current" #current_selected#>Current Id Only</option>
 															</select>
@@ -575,22 +556,20 @@
 
 														<div class="col-12 col-md-4 col-xl-3 mb-1">
 															<label for="scientific_name">Scientific Name</label>
-															<cfif not isdefined("scientific_name")><cfset scientific_name=""></cfif>
-															<cfif not isdefined("taxon_name_id")><cfset taxon_name_id=""></cfif>
-															<cfif len(taxon_name_id) GT 0 and len(scientific_name) EQ 0>
+															<cfif len(variables.taxon_name_id) GT 0 and len(variables.scientific_name) EQ 0>
 																<!--- lookup scientific name --->
 																<cfquery name="lookupTaxon" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupTaxon_result">
 																	SELECT scientific_name as sciname
 																	FROM taxonomy
 																	WHERE
-																		taxon_name_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#taxon_name_id#">
+																		taxon_name_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.taxon_name_id#">
 																</cfquery>
 																<cfif lookupTaxon.recordcount EQ 1>
-																	<cfset scientific_name = "=#lookupTaxon.sciname#">
+																	<cfset variables.scientific_name = "=#lookupTaxon.sciname#">
 																</cfif>
 															</cfif>
-															<input type="text" id="scientific_name" name="scientific_name" value="#encodeForHtml(scientific_name)#" >
-															<input type="hidden" id="taxon_name_id" name="taxon_name_id" value="#encodeForHtml(taxon_name_id)#" >
+															<input type="text" id="scientific_name" name="scientific_name" value="#encodeForHtml(variables.scientific_name)#" >
+															<input type="hidden" id="taxon_name_id" name="taxon_name_id" value="#encodeForHtml(variables.taxon_name_id)#" >
 															<script>
 																jQuery(document).ready(function() {
 																	makeScientificNameAutocompleteMeta('scientific_name','taxon_name_id');
@@ -599,8 +578,7 @@
 														</div>
 														<div class="col-12 col-md-4 col-xl-2 mb-1">
 															<label for="author_text">Authorship</label>
-															<cfif not isdefined("author_text")><cfset author_text=""></cfif>
-															<input type="text" id="author_text" name="author_text" value="#encodeForHtml(author_text)#" >
+															<input type="text" id="author_text" name="author_text" value="#encodeForHtml(variables.author_text)#" >
 															<script>
 																jQuery(document).ready(function() {
 																	makeTaxonSearchAutocomplete('author_text','author_text');
@@ -611,8 +589,7 @@
 															<label for="type_status">Type Status/Citation</label>
 															<button type="button" class="rules" onclick="$('##type_status').autocomplete('search','%%%'); return false;"
 																aria-label="open pick list">(&##8595;)</button>
-															<cfif not isdefined("type_status")><cfset type_status=""></cfif>
-															<input type="text" id="type_status" name="type_status" value="#encodeForHtml(type_status)#">
+															<input type="text" id="type_status" name="type_status" value="#encodeForHtml(variables.type_status)#">
 															<script>
 																jQuery(document).ready(function() {
 																	makeTypeStatusSearchAutocomplete('type_status');
@@ -628,8 +605,7 @@
 																	<button type="button" class="rules" onclick=" $('##phylum').autocomplete('search','%%%'); return false;" aria-label="open pick list">
 																		(&##8595;)
 																	</button>
-																	<cfif not isdefined("phylum")><cfset phylum=""></cfif>
-																	<input type="text" id="phylum" name="phylum" value="#encodeForHtml(phylum)#" >
+																	<input type="text" id="phylum" name="phylum" value="#encodeForHtml(variables.phylum)#" >
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeTaxonSearchAutocomplete('phylum','phylum');
@@ -638,8 +614,7 @@
 																</div>
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="phylclass">Class</label>
-																	<cfif not isdefined("phylclass")><cfset phylclass=""></cfif>
-																	<input type="text" id="phylclass" name="phylclass" value="#encodeForHtml(phylclass)#" >
+																	<input type="text" id="phylclass" name="phylclass" value="#encodeForHtml(variables.phylclass)#" >
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeTaxonSearchAutocomplete('phylclass','class');
@@ -648,8 +623,7 @@
 																</div>
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="phylorder">Order</label>
-																	<cfif not isdefined("phylorder")><cfset phylorder=""></cfif>
-																	<input type="text" id="phylorder" name="phylorder" value="#encodeForHtml(phylorder)#" >
+																	<input type="text" id="phylorder" name="phylorder" value="#encodeForHtml(variables.phylorder)#" >
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeTaxonSearchAutocomplete('phylorder','order');
@@ -658,8 +632,7 @@
 																</div>
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="family">Family</label>
-																	<cfif not isdefined("family")><cfset family=""></cfif>
-																	<input type="text" id="family" name="family" value="#encodeForHtml(family)#" >
+																	<input type="text" id="family" name="family" value="#encodeForHtml(variables.family)#" >
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeTaxonSearchAutocomplete('family','family');
@@ -668,8 +641,7 @@
 																</div>
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="genus">Genus</label>
-																	<cfif not isdefined("genus")><cfset genus=""></cfif>
-																	<input type="text" id="genus" name="genus" value="#encodeForHtml(genus)#">
+																	<input type="text" id="genus" name="genus" value="#encodeForHtml(variables.genus)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeTaxonSearchAutocomplete('genus','genus');
@@ -678,8 +650,7 @@
 																</div>
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="species">Specific Name</label>
-																	<cfif not isdefined("species")><cfset species=""></cfif>
-																	<input type="text" id="species" name="species" value="#encodeForHtml(species)#">
+																	<input type="text" id="species" name="species" value="#encodeForHtml(variables.species)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeTaxonSearchAutocomplete('species','species');
@@ -689,22 +660,20 @@
 
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="determiner">Determiner</label>
-																	<cfif not isdefined("determiner")><cfset determiner=""></cfif>
-																	<cfif not isdefined("determiner_id")><cfset determiner_id=""></cfif>
 																	<!--- lookup agent name --->
-																	<cfif len(determiner) EQ 0 AND len(determiner_id) GT 0>
+																	<cfif len(variables.determiner) EQ 0 AND len(variables.determiner_id) GT 0>
 																		<cfquery name="lookupDeterminer" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupDeterminer_result">
 																			SELECT agent_name
 																			FROM preferred_agent_name
 																			WHERE
-																				agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#determiner_id#">
+																				agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.determiner_id#">
 																		</cfquery>
 																		<cfif lookupDeterminer.recordcount EQ 1>
-																			<cfset determiner = "=#lookupDeterminer.agent_name#">
+																			<cfset variables.determiner = "=#lookupDeterminer.agent_name#">
 																		</cfif>
 																	</cfif>
-																	<input type="hidden" id="determiner_id" name="determiner_id" value="#encodeForHtml(determiner_id)#" >
-																	<input type="text" id="determiner" name="determiner" value="#encodeForHtml(determiner)#" >
+																	<input type="hidden" id="determiner_id" name="determiner_id" value="#encodeForHtml(variables.determiner_id)#" >
+																	<input type="text" id="determiner" name="determiner" value="#encodeForHtml(variables.determiner)#" >
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeConstrainedAgentPicker('determiner', 'determiner_id', 'determiner');
@@ -713,10 +682,8 @@
 																</div>
 																<div class="col-12 col-md-3 col-xl-4 mb-1">
 																	<label for="citation">Cited In</label>
-																	<cfif not isdefined("publication_id")><cfset publication_id=""></cfif>
-																	<cfif not isdefined("citation")><cfset citation=""></cfif>
-																	<input type="hidden"  id="publication_id" name="publication_id" value="#encodeForHtml(publication_id)#" >
-																	<input type="text" id="citation" name="citation" value="#encodeForHtml(citation)#" >
+																	<input type="hidden"  id="publication_id" name="publication_id" value="#encodeForHtml(variables.publication_id)#" >
+																	<input type="text" id="citation" name="citation" value="#encodeForHtml(variables.citation)#" >
 																	<script>
 																		jQuery(document).ready(function() {
 																			makePublicationPicker('citation','publication_id');
@@ -725,11 +692,10 @@
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<label for="nature_of_id">Nature of ID</label>
-																	<cfif not isdefined("nature_of_id")><cfset nature_of_id=""></cfif>
 																	<select name="nature_of_id" id="nature_of_id" class="col-sm-12 pl-2">
 																		<!--- style="color: rgba(0, 0, 0, .5);font-size:.75rem;padding:1px;"--->  
 																		<option value=""></option>
-																		<cfset nid = nature_of_id>
+																		<cfset nid = variables.nature_of_id>
 																		<cfloop query="ctnature_of_id">
 																			<cfif nid EQ "=#ctnature_of_id.nature_of_id#"><cfset selected=" selected "><cfelse><cfset selected = ""></cfif>
 																			<option value="=#ctnature_of_id.nature_of_id#" #selected#>#ctnature_of_id.nature_of_id# (#ctnature_of_id.ct#)</option>
@@ -738,13 +704,11 @@
 																</div>
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="identification_remarks">ID Remarks</label>
-																	<cfif not isdefined("identification_remarks")><cfset identification_remarks=""></cfif>
-																	<input type="text" id="identification_remarks" name="identification_remarks" value="#encodeForHtml(identification_remarks)#">
+																	<input type="text" id="identification_remarks" name="identification_remarks" value="#encodeForHtml(variables.identification_remarks)#">
 																</div>
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="common_name">Common Name</label>
-																	<cfif not isdefined("common_name")><cfset common_name=""></cfif>
-																	<input type="text" id="common_name" name="common_name" value="#encodeForHtml(common_name)#">
+																	<input type="text" id="common_name" name="common_name" value="#encodeForHtml(variables.common_name)#">
 																</div>
 															</div>
 														</div>
@@ -755,23 +719,23 @@
 
 												<div class="col-12 form-row mx-0 search-form-basic-odd px-0 pb-1 pb-xl-0 pl-xl-0 pr-xl-1">
 													<cfset hiddenHaveValue = false>
-													<cfif (isDefined("continent_ocean") and len(continent_ocean) GT 0)
-														OR (isDefined("country") and len(country) GT 0)
-														OR (isDefined("state_prov") and len(state_prov) GT 0)
-														OR (isDefined("county") and len(county) GT 0)
-														OR (isDefined("ocean_region") and len(ocean_region) GT 0)
-														OR (isDefined("ocean_subregion") and len(ocean_subregion) GT 0)
-														OR (isDefined("sea") and len(sea) GT 0)
-														OR (isDefined("island_group") and len(island_group) GT 0)
-														OR (isDefined("island") and len(island) GT 0)
-														OR (isDefined("feature") and len(feature) GT 0)
-														OR (isDefined("water_feature") and len(water_feature) GT 0)
-														OR (isDefined("geo_att_value") and len(geo_att_value) GT 0)
-														OR (isDefined("verificationstatus") and len(verificationstatus) GT 0)
-														OR (isDefined("min_depth_in_m") and len(min_depth_in_m) GT 0)
-														OR (isDefined("max_depth_in_m") and len(max_depth_in_m) GT 0)
-														OR (isDefined("min_elev_in_m") and len(min_elev_in_m) GT 0)
-														OR (isDefined("max_elev_in_m") and len(max_elev_in_m) GT 0)
+													<cfif (len(variables.continent_ocean) GT 0)
+														OR (len(variables.country) GT 0)
+														OR (len(variables.state_prov) GT 0)
+														OR (len(variables.county) GT 0)
+														OR (len(variables.ocean_region) GT 0)
+														OR (len(variables.ocean_subregion) GT 0)
+														OR (len(variables.sea) GT 0)
+														OR (len(variables.island_group) GT 0)
+														OR (len(variables.island) GT 0)
+														OR (len(variables.feature) GT 0)
+														OR (len(variables.water_feature) GT 0)
+														OR (len(variables.geo_att_value) GT 0)
+														OR (len(variables.verificationstatus) GT 0)
+														OR (len(variables.min_depth_in_m) GT 0)
+														OR (len(variables.max_depth_in_m) GT 0)
+														OR (len(variables.min_elev_in_m) GT 0)
+														OR (len(variables.max_elev_in_m) GT 0)
 													>
 														<cfset hiddenHaveValue = true>
 													</cfif>
@@ -794,19 +758,16 @@
 													</div>
 													<div class="form-row col-12 col-xxl-11 pt-0 px-1 mx-0 mb-0">
 														<div class="col-12 col-md-4 mb-1">
-															<cfif not isdefined("any_geography")><cfset any_geography=""></cfif>
 															<label for="any_geography">Any Geography (keywords)</label>
-															<input type="text" name="any_geography" id="any_geography" value="#encodeForHtml(any_geography)#">
+															<input type="text" name="any_geography" id="any_geography" value="#encodeForHtml(variables.any_geography)#">
 														</div>
 														<div class="col-12 col-md-4 mb-1">
-															<cfif not isdefined("higher_geog")><cfset higher_geog=""></cfif>
 															<label for="higher_geog">Higher Geography</label>
-															<input type="text" name="higher_geog" id="higher_geog" value="#encodeForHtml(higher_geog)#">
+															<input type="text" name="higher_geog" id="higher_geog" value="#encodeForHtml(variables.higher_geog)#">
 														</div>
 														<div class="col-12 col-md-4 mb-1">
 															<label for="spec_locality">Specific Locality</label>
-															<cfif not isdefined("spec_locality")><cfset spec_locality=""></cfif>
-															<input type="text" id="spec_locality" name="spec_locality" value="#encodeForHtml(spec_locality)#">
+															<input type="text" id="spec_locality" name="spec_locality" value="#encodeForHtml(variables.spec_locality)#">
 															<script>
 																jQuery(document).ready(function() {
 																	makeSpecLocalitySearchAutocomplete('spec_locality',);
@@ -818,9 +779,8 @@
 														<div id="GeogDetail" class="col-9 col-md-10 col-xl-12 my-0 px-0 py-0 float-left" style="#GeogDetailStyle#">
 															<div class="form-row col-12 mb-1 px-0 mx-0">
 																<div class="col-12 col-md-3 mb-1">
-																	<cfif not isdefined("continent_ocean")><cfset continent_ocean=""></cfif>
 																	<label for="continent_ocean">Continent/Ocean</label>
-																	<input type="text" name="continent_ocean" id="continent_ocean" value="#encodeForHtml(continent_ocean)#">
+																	<input type="text" name="continent_ocean" id="continent_ocean" value="#encodeForHtml(variables.continent_ocean)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('continent_ocean','continent_ocean');
@@ -829,8 +789,7 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="country">Country</label>
-																	<cfif not isdefined("country")><cfset country=""></cfif>
-																	<input type="text" id="country" name="country" value="#encodeForHtml(country)#">
+																	<input type="text" id="country" name="country" value="#encodeForHtml(variables.country)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeCountrySearchAutocomplete('country');
@@ -839,8 +798,7 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="state_prov">State/Province</label>
-																	<cfif not isdefined("state_prov")><cfset state_prov=""></cfif>
-																	<input type="text" id="state_prov" name="state_prov" value="#encodeForHtml(state_prov)#">
+																	<input type="text" id="state_prov" name="state_prov" value="#encodeForHtml(variables.state_prov)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('state_prov','state_prov');
@@ -849,8 +807,7 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="county">County/Shire/Parish</label>
-																	<cfif not isdefined("county")><cfset county=""></cfif>
-																	<input type="text" id="county" name="county" value="#encodeForHtml(county)#">
+																	<input type="text" id="county" name="county" value="#encodeForHtml(variables.county)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('county','county');
@@ -860,8 +817,7 @@
 
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="ocean_region">Ocean Region</label>
-																	<cfif not isdefined("ocean_region")><cfset ocean_region=""></cfif>
-																	<input type="text" id="ocean_region" name="ocean_region" value="#encodeForHtml(ocean_region)#">
+																	<input type="text" id="ocean_region" name="ocean_region" value="#encodeForHtml(variables.ocean_region)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('ocean_region','ocean_region');
@@ -870,8 +826,7 @@
 																</div>
 																<div class="col-12 col-md-3 col-xl-2 mb-1">
 																	<label for="ocean_subregion" class="px-md-0">Ocean Sub-Region</label>
-																	<cfif not isdefined("ocean_subregion")><cfset ocean_subregion=""></cfif>
-																	<input type="text" id="ocean_subregion" name="ocean_subregion" value="#encodeForHtml(ocean_subregion)#">
+																	<input type="text" id="ocean_subregion" name="ocean_subregion" value="#encodeForHtml(variables.ocean_subregion)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('ocean_subregion','ocean_subregion');
@@ -883,8 +838,7 @@
 																	<button type="button" class="rules" onclick=" $('##sea').autocomplete('search','%%%'); return false;" aria-label="open pick list">
 																		(&##8595;)
 																	</button>
-																	<cfif not isdefined("sea")><cfset sea=""></cfif>
-																	<input type="text" id="sea" name="sea" value="#encodeForHtml(sea)#">
+																	<input type="text" id="sea" name="sea" value="#encodeForHtml(variables.sea)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('sea','sea');
@@ -893,8 +847,7 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="island_group">Island Group</label>
-																	<cfif not isdefined("island_group")><cfset island_group=""></cfif>
-																	<input type="text" id="island_group" name="island_group" value="#encodeForHtml(island_group)#">
+																	<input type="text" id="island_group" name="island_group" value="#encodeForHtml(variables.island_group)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('island_group','island_group');
@@ -903,8 +856,7 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="island">Island</label>
-																	<cfif not isdefined("island")><cfset island=""></cfif>
-																	<input type="text" id="island" name="island" value="#encodeForHtml(island)#">
+																	<input type="text" id="island" name="island" value="#encodeForHtml(variables.island)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('island','island');
@@ -913,8 +865,7 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="feature">Land Feature</label>
-																	<cfif not isdefined("feature")><cfset feature=""></cfif>
-																	<input type="text" id="feature" name="feature" value="#encodeForHtml(feature)#">
+																	<input type="text" id="feature" name="feature" value="#encodeForHtml(variables.feature)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('feature','feature');
@@ -923,8 +874,7 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="water_feature">Water Feature</label>
-																	<cfif not isdefined("water_feature")><cfset water_feature=""></cfif>
-																	<input type="text" id="water_feature" name="water_feature" value="#encodeForHtml(water_feature)#">
+																	<input type="text" id="water_feature" name="water_feature" value="#encodeForHtml(variables.water_feature)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeogSearchAutocomplete('water_feature','water_feature');
@@ -933,11 +883,10 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="geo_att_value">Geological Attribute</label>
-																	<cfif not isdefined("geo_att_value")><cfset geo_att_value=""></cfif>
 																	<!--- TODO, possibly, implement attribute type, might not be needed --->
 																	<input type="hidden" id="geology_attribute" name="geology_attribute" value="">
 																	<input type="hidden" id="geology_attribute_heirarchy_id" name="geology_attribute_heirarchy_id" value="">
-																	<input type="text" id="geo_att_value" name="geo_att_value" value="#encodeForHtml(geo_att_value)#">
+																	<input type="text" id="geo_att_value" name="geo_att_value" value="#encodeForHtml(variables.geo_att_value)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeGeologyAutocompleteMeta('geology_attribute', 'geo_att_value', 'geology_attribute_heirarchy_id', 'search', null);
@@ -949,8 +898,7 @@
 																	<button type="button" class="rules" onclick="$('##verificationstatus').autocomplete('search','%'); return false;">
 																		(&##8595;)
 																	</button>
-																	<cfif not isdefined("verificationstatus")><cfset verificationstatus=""></cfif>
-																	<input type="text" id="verificationstatus" name="verificationstatus" value="#encodeForHtml(verificationstatus)#">
+																	<input type="text" id="verificationstatus" name="verificationstatus" value="#encodeForHtml(variables.verificationstatus)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeCTFieldSearchAutocomplete('verificationstatus','VERIFICATIONSTATUS');
@@ -959,23 +907,19 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="min_depth_in_m">Miniumum Depth (m)</label>
-																	<cfif not isdefined("min_depth_in_m")><cfset min_depth_in_m=""></cfif>
-																	<input type="text" id="min_depth_in_m" name="min_depth_in_m" value="#encodeForHtml(min_depth_in_m)#">
+																	<input type="text" id="min_depth_in_m" name="min_depth_in_m" value="#encodeForHtml(variables.min_depth_in_m)#">
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="max_depth_in_m">Maximum Depth (m)</label>
-																	<cfif not isdefined("max_depth_in_m")><cfset max_depth_in_m=""></cfif>
-																	<input type="text" id="max_depth_in_m" name="max_depth_in_m" value="#encodeForHtml(max_depth_in_m)#">
+																	<input type="text" id="max_depth_in_m" name="max_depth_in_m" value="#encodeForHtml(variables.max_depth_in_m)#">
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="min_elev_in_m">Miniumum Elevation (m)</label>
-																	<cfif not isdefined("min_elev_in_m")><cfset min_elev_in_m=""></cfif>
-																	<input type="text" id="min_elev_in_m" name="min_elev_in_m" value="#encodeForHtml(min_elev_in_m)#">
+																	<input type="text" id="min_elev_in_m" name="min_elev_in_m" value="#encodeForHtml(variables.min_elev_in_m)#">
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="max_elev_in_m">Maximum Elevation (m)</label>
-																	<cfif not isdefined("max_elev_in_m")><cfset max_elev_in_m=""></cfif>
-																	<input type="text" id="max_elev_in_m" name="max_elev_in_m" value="#encodeForHtml(max_elev_in_m)#">
+																	<input type="text" id="max_elev_in_m" name="max_elev_in_m" value="#encodeForHtml(variables.max_elev_in_m)#">
 																</div>
 															</div>
 														</div>
@@ -986,9 +930,9 @@
 												<!---COLLECTING EVENT SECTION--->
 												<div class="col-12 form-row mx-0 search-form-basic-even px-0 pb-1 pb-xl-0 pl-xl-0 pr-xl-1">
 													<cfset hiddenHaveValue = false>
-													<cfif (isDefined("date_began_date") and len(date_began_date) GT 0)
-														OR (isDefined("date_ended_date") and len(date_ended_date) GT 0)
-														OR (isDefined("verbatim_locality") and len(verbatim_locality) GT 0)>
+													<cfif (len(variables.date_began_date) GT 0)
+														OR (len(variables.date_ended_date) GT 0)
+														OR (len(variables.verbatim_locality) GT 0)>
 														<cfset hiddenHaveValue = true>
 													</cfif>
 													<cfif listFind(searchPrefList,"CollDetail") GT 0 OR hiddenHaveValue>
@@ -1009,21 +953,20 @@
 													<div class="form-row col-12 col-xxl-11 px-1 pt-0 mb-0 mx-0">
 														<div class="col-12 col-md-3 mb-1">
 															<label for="collector">Collector</label>
-															<cfif not isdefined("collector")><cfset collector=""></cfif>
-															<cfif not isdefined("collector_agent_id") OR len(collector_agent_id) EQ 0>
-																<cfif len(collector) EQ 0>
-																	<cfset collector_agent_id ="">
+															<cfif len(variables.collector_agent_id) EQ 0>
+																<cfif len(variables.collector) EQ 0>
+																	<cfset variables.collector_agent_id ="">
 																<cfelse>
-																	<cfset collector_agent_id ="">
+																	<cfset variables.collector_agent_id ="">
 																	<!--- lookup collector's agent_id --->
 																	<cfquery name="collectorLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																		SELECT agent_id 
 																		FROM preferred_agent_name 
-																		WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collector#"> 
+																		WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.collector#">
 																			AND rownum < 2
 																	</cfquery>
 																	<cfloop query="collectorLookup">
-																		<cfset collector_agent_id = collectorLookup.agent_id>
+																		<cfset variables.collector_agent_id = collectorLookup.agent_id>
 																	</cfloop>
 																</cfif>
 															<cfelse>
@@ -1031,17 +974,17 @@
 																<cfquery name="collectorLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																	SELECT agent_name 
 																	FROM preferred_agent_name 
-																	WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collector_agent_id#">
+																	WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collector_agent_id#">
 																		AND rownum < 2
 																</cfquery>
 																<cfif collectorLookup.recordcount GT 0>
 																	<cfloop query="collectorLookup">
-																		<cfset collector = collectorLookup.agent_name>
+																		<cfset variables.collector = collectorLookup.agent_name>
 																	</cfloop>
 																</cfif>
 															</cfif>
-															<input type="text" id="collector" name="collector" value="#encodeForHtml(collector)#">
-															<input type="hidden" id="collector_agent_id" name="collector_agent_id" value="#encodeForHtml(collector_agent_id)#">
+															<input type="text" id="collector" name="collector" value="#encodeForHtml(variables.collector)#">
+															<input type="hidden" id="collector_agent_id" name="collector_agent_id" value="#encodeForHtml(variables.collector_agent_id)#">
 															<script>
 																jQuery(document).ready(function() {
 																	makeConstrainedAgentPicker('collector','collector_agent_id','collector');
@@ -1056,8 +999,7 @@
 																(&##8595;)
 															</button>
 															<span id="collectingSourcePick_help" class="sr-only">open pick list</span>
-															<cfif not isdefined("collecting_source")><cfset collecting_source=""></cfif>
-															<input type="text" name="collecting_source" id="collecting_source" value="#encodeForHtml(collecting_source)#" >
+															<input type="text" name="collecting_source" id="collecting_source" value="#encodeForHtml(variables.collecting_source)#" >
 															<script>
 																jQuery(document).ready(function() {
 																	makeCTFieldSearchAutocomplete("collecting_source","COLLECTING_SOURCE");
@@ -1066,12 +1008,11 @@
 														</div>
 														<div class="col-12 col-md-3 mb-1">
 															<label for="date_collected">Date Collected</label>
-															<cfif not isdefined("date_collected")><cfset date_collected=""></cfif>
 															<input type="text" 
 																name="date_collected" 
 																id="date_collected" 
 																placeholder="yyyy-mm-dd/yyyy-mm-dd" 
-																value="#encodeForHtml(date_collected)#"
+																value="#encodeForHtml(variables.date_collected)#"
 																aria-describedby="dateCollected_help">
 															<small id="dateCollected_help" class="sr-only"> 
 																Example: yyyy-mm-dd/yyyy-mm-dd
@@ -1079,8 +1020,7 @@
 														</div>
 														<div class="col-12 col-md-3 mb-1">
 															<label for="verbatim_date">Verbatim Date</label>
-															<cfif not isdefined("verbatim_date")><cfset verbatim_date=""></cfif>
-															<input type="text" name="verbatim_date" id="verbatim_date" value="#encodeForHtml(verbatim_date)#">
+															<input type="text" name="verbatim_date" id="verbatim_date" value="#encodeForHtml(variables.verbatim_date)#">
 														</div>
 
 														<!---COLLECTING EVENT DETAIL--->
@@ -1091,12 +1031,11 @@
 															<div class="form-row col-12 mb-1 px-0 mx-0">
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="date_began_date">Date Began</label>
-																	<cfif not isdefined("date_began_date")><cfset date_began_date=""></cfif>
 																	<input type="text" 
 																		name="date_began_date" 
 																		id="date_began_date" 
 																		placeholder="yyyy-mm-dd/yyyy-mm-dd" 
-																		value="#encodeForHtml(date_began_date)#" 
+																		value="#encodeForHtml(variables.date_began_date)#"
 																		aria-describedby="dateBegan_help">
 																	<small id="dateBegan_help" class="sr-only"> 
 																		Example: yyyy-mm-dd/yyyy-mm-dd
@@ -1104,11 +1043,10 @@
 																</div>
 																<div class="col-12 col-md-3 mb-1">
 																	<label for="date_ended_date">Date Ended</label>
-																	<cfif not isdefined("date_ended_date")><cfset date_ended_date=""></cfif>
 																	<input type="text" name="date_ended_date" 
 																		id="date_ended_date" 
 																		placeholder="yyyy-mm-dd/yyyy-mm-dd" 
-																		value="#encodeForHtml(date_ended_date)#"
+																		value="#encodeForHtml(variables.date_ended_date)#"
 																		aria-describedby="dateEnded_help">
 																	<small id="dateEnded_help" class="sr-only"> 
 																		Example: yyyy-mm-dd/yyyy-mm-dd
@@ -1116,8 +1054,7 @@
 																</div>
 																<div class="col-12 col-md-6 mb-1">
 																	<label for="verbatim_locality">Verbatim Locality</label>
-																	<cfif not isdefined("verbatim_locality")><cfset verbatim_locality=""></cfif>
-																	<input type="text" id="verbatim_locality" name="verbatim_locality" value="#encodeForHtml(verbatim_locality)#">
+																	<input type="text" id="verbatim_locality" name="verbatim_locality" value="#encodeForHtml(variables.verbatim_locality)#">
 																</div>
 															</div>
 														</div>
@@ -1129,18 +1066,18 @@
 												<!---SPECIMEN SECTION--->  
 												<div class="col-12 form-row mx-0 search-form-basic-odd px-0 pb-1 pb-xl-0 pl-xl-0 pr-xl-1">
 													<cfset hiddenHaveValue = "false">
-													<cfif (isDefined("part_remarks") and len(part_remarks) GT 0)
-														OR (isDefined("coll_object_remarks") and len(coll_object_remarks) GT 0)
-														OR (isDefined("preparator") and len(preparator) GT 0)
-														OR (isDefined("preparator_agent_id") and len(preparator_agent_id) GT 0)
-														OR (isDefined("lot_count") and len(lot_count) GT 0)
-														OR (isDefined("coll_obj_disposition") and len(coll_obj_disposition) GT 0)
-														OR (isDefined("disposition_remarks") and len(disposition_remarks) GT 0)
-														OR (isDefined("condition_remarks") and len(condition_remarks) GT 0)
-														OR (isDefined("condition") and len(condition) GT 0)
-														OR (isDefined("root_container_type") and len(root_container_type) GT 0)
-														OR (isDefined("root_container_barcode") and len(root_container_barcode) GT 0)
-														OR (isDefined("root_container_label") and len(root_container_label) GT 0)
+													<cfif (len(variables.part_remarks) GT 0)
+														OR (len(variables.coll_object_remarks) GT 0)
+														OR (len(variables.preparator) GT 0)
+														OR (len(variables.preparator_agent_id) GT 0)
+														OR (len(variables.lot_count) GT 0)
+														OR (len(variables.coll_obj_disposition) GT 0)
+														OR (len(variables.disposition_remarks) GT 0)
+														OR (len(variables.condition_remarks) GT 0)
+														OR (len(variables.condition) GT 0)
+														OR (len(variables.root_container_type) GT 0)
+														OR (len(variables.root_container_barcode) GT 0)
+														OR (len(variables.root_container_label) GT 0)
 													>
 														<cfset hiddenHaveValue = "true">
 													</cfif>
@@ -1164,9 +1101,8 @@
 
 													<div class="form-row col-12 col-xxl-11 pt-0 mx-0 mb-0">
 														<div class="col-12 mb-1 col-md-3 mb-1">
-															<cfif not isdefined("part_name")><cfset part_name=""></cfif>
 															<label for="part_name">Part Name</label>
-															<input type="text" id="part_name" name="part_name" value="#encodeForHtml(part_name)#">
+															<input type="text" id="part_name" name="part_name" value="#encodeForHtml(variables.part_name)#">
 															<script>
 																jQuery(document).ready(function() {
 																	makePartNameAutocompleteMeta('part_name');
@@ -1174,13 +1110,12 @@
 															</script>
 														</div>
 														<div class="col-12 col-md-3 col-xl-3 mb-1">
-															<cfif not isdefined("preserve_method")><cfset preserve_method=""></cfif>
 															<label for="preserve_method">Preserve Method</label>
 															<button type="button" class="rules" onclick="$('##preserve_method').autocomplete('search','%%%'); return false;" 
 																aria-label="open pick list">
 																(&##8595;)
 															</button>
-															<input type="text" id="preserve_method" name="preserve_method" value="#encodeForHtml(preserve_method)#">
+															<input type="text" id="preserve_method" name="preserve_method" value="#encodeForHtml(variables.preserve_method)#">
 															<script>
 																jQuery(document).ready(function() {
 																	makePreserveMethodAutocompleteMeta('preserve_method');
@@ -1188,7 +1123,6 @@
 															</script>
 														</div>
 														<div class="col-12 col-md-3 col-xl-3 mb-1">
-															<cfif not isdefined("biol_indiv_relationship")><cfset biol_indiv_relationship=""></cfif>
 															<label for="biol_indiv_relationship">Has Relationship</label>
 															<button type="button" class="rules" onclick="$('##biol_indiv_relationship').val('NOT NULL'); return false;" 
 																aria-describedby="relationshipAny_help"
@@ -1198,7 +1132,7 @@
 															<button type="button" class="rules" onclick="$('##biol_indiv_relationship').autocomplete('search','%%%'); return false;" aria-label="open pick list">
 																(&##8595;)
 															</button>
-															<input type="text" id="biol_indiv_relationship" name="biol_indiv_relationship" value="#encodeForHtml(biol_indiv_relationship)#" >
+															<input type="text" id="biol_indiv_relationship" name="biol_indiv_relationship" value="#encodeForHtml(variables.biol_indiv_relationship)#" >
 															<script>
 																jQuery(document).ready(function() {
 																	makeBiolIndivRelationshipAutocompleteMeta('biol_indiv_relationship');
@@ -1206,7 +1140,6 @@
 															</script>
 														</div>
 														<div class="col-12 col-md-3 col-xl-3 mb-1">
-															<cfif not isdefined("media_type")><cfset media_type=""></cfif>
 															<label for="media_type">Media Type</label>
 															<button type="button" class="rules" onclick="$('##media_type').val('NOT NULL'); return false;" 
 																aria-label="Set media type to NOT NULL for any media type">
@@ -1216,7 +1149,7 @@
 																aria-label="open pick list"> 
 																(&##8595;)
 															</button>
-															<input type="text" id="media_type" name="media_type" value="#encodeForHtml(media_type)#" >
+															<input type="text" id="media_type" name="media_type" value="#encodeForHtml(variables.media_type)#" >
 															<script>
 																jQuery(document).ready(function() {
 																	makeCTFieldSearchAutocomplete("media_type","MEDIA_TYPE");
@@ -1233,33 +1166,28 @@
 																	<label for="coll_object_remarks">
 																		Collection Object Remarks
 																	</label>
-																	<cfif not isdefined("coll_object_remarks")><cfset coll_object_remarks=""></cfif>
-																	<input type="text" id="coll_object_remarks" name="coll_object_remarks" value="#encodeForHtml(coll_object_remarks)#">
+																	<input type="text" id="coll_object_remarks" name="coll_object_remarks" value="#encodeForHtml(variables.coll_object_remarks)#">
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<label for="part_remarks">Part Remarks</label>
-																	<cfif not isdefined("part_remarks")><cfset part_remarks=""></cfif>
-																	<input type="text" id="part_remarks" name="part_remarks" value="#encodeForHtml(part_remarks)#">
+																	<input type="text" id="part_remarks" name="part_remarks" value="#encodeForHtml(variables.part_remarks)#">
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<label for="preparator">Preparator</label>
-																	<cfif not isdefined("preparator")>
-																		<cfset preparator="">
-																	</cfif>
-																	<cfif not isdefined("preparator_agent_id") OR len(preparator_agent_id) EQ 0>
-																		<cfif len(preparator) EQ 0>
-																			<cfset preparator_agent_id ="">
+																	<cfif len(variables.preparator_agent_id) EQ 0>
+																		<cfif len(variables.preparator) EQ 0>
+																			<cfset variables.preparator_agent_id ="">
 																		<cfelse>
-																			<cfset preparator_agent_id ="">
+																			<cfset variables.preparator_agent_id ="">
 																			<!--- lookup preparator's agent_id --->
 																			<cfquery name="preparatorLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																				SELECT agent_id 
 																				FROM preferred_agent_name 
-																				WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#preparator#"> 
+																				WHERE agent_name = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.preparator#">
 																					AND rownum < 2
 																			</cfquery>
 																			<cfloop query="preparatorLookup">
-																				<cfset preparator_agent_id = preparatorLookup.agent_id>
+																				<cfset variables.preparator_agent_id = preparatorLookup.agent_id>
 																			</cfloop>
 																		</cfif>
 																	<cfelse>
@@ -1267,17 +1195,17 @@
 																		<cfquery name="preparatorLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																			SELECT agent_name 
 																			FROM preferred_agent_name 
-																			WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#preparator_agent_id#">
+																			WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.preparator_agent_id#">
 																				AND rownum < 2
 																		</cfquery>
 																		<cfif preparatorLookup.recordcount GT 0>
 																			<cfloop query="preparatorLookup">
-																				<cfset preparator = preparatorLookup.agent_name>
+																				<cfset variables.preparator = preparatorLookup.agent_name>
 																			</cfloop>
 																		</cfif>
 																	</cfif>
-																	<input type="text" id="preparator" name="preparator" value="#encodeForHtml(preparator)#">
-																	<input type="hidden" id="preparator_agent_id" name="preparator_agent_id" value="#encodeForHtml(preparator_agent_id)#">
+																	<input type="text" id="preparator" name="preparator" value="#encodeForHtml(variables.preparator)#">
+																	<input type="hidden" id="preparator_agent_id" name="preparator_agent_id" value="#encodeForHtml(variables.preparator_agent_id)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeConstrainedAgentPicker('preparator','preparator_agent_id','preparator');
@@ -1286,8 +1214,7 @@
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<label for="lot_count">Lot Count</label>
-																	<cfif not isdefined("lot_count")><cfset lot_count=""></cfif>
-																	<input type="text" id="lot_count" name="lot_count" value="#encodeForHtml(lot_count)#">
+																	<input type="text" id="lot_count" name="lot_count" value="#encodeForHtml(variables.lot_count)#">
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<label for="coll_obj_disposition">Disposition</label>
@@ -1295,8 +1222,7 @@
 																		aria-label="open pick list">
 																		(&##8595;) 
 																	</button>
-																	<cfif not isdefined("coll_obj_disposition")><cfset coll_obj_disposition=""></cfif>
-																	<input type="text" id="coll_obj_disposition" name="coll_obj_disposition" value="#encodeForHtml(coll_obj_disposition)#">
+																	<input type="text" id="coll_obj_disposition" name="coll_obj_disposition" value="#encodeForHtml(variables.coll_obj_disposition)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeCTFieldSearchAutocomplete("coll_obj_disposition","COLL_OBJ_DISP");
@@ -1305,8 +1231,7 @@
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<label for="disposition_remarks">Disposition Remarks</label>
-																	<cfif not isdefined("disposition_remarks")><cfset disposition_remarks=""></cfif>
-																	<input type="text" id="disposition_remarks" name="disposition_remarks" value="#encodeForHtml(disposition_remarks)#">
+																	<input type="text" id="disposition_remarks" name="disposition_remarks" value="#encodeForHtml(variables.disposition_remarks)#">
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<label for="part_attribute_type">Part Attribute Type</label>
@@ -1314,8 +1239,7 @@
 																	<button type="button" class="rules" onclick="$('##part_attribute_type').autocomplete('search','%%%'); return false;" aria-label="open pick list">
 																		(&##8595;) 
 																	</button>
-																	<cfif not isdefined("part_attribute_type")><cfset part_attribute_type=""></cfif>
-																	<input type="text" id="part_attribute_type" name="part_attribute_type" value="#encodeForHtml(part_attribute_type)#">
+																	<input type="text" id="part_attribute_type" name="part_attribute_type" value="#encodeForHtml(variables.part_attribute_type)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makeCTFieldSearchAutocomplete("part_attribute_type","SPECPART_ATTRIBUTE_TYPE");
@@ -1328,8 +1252,7 @@
 																		aria-label="set part attribute value to NOT NULL for any part attribute value">
 																		(Any)
 																	</button>
-																	<cfif not isdefined("part_attribute_value")><cfset part_attribute_value=""></cfif>
-																	<input type="text" id="part_attribute_value" name="part_attribute_value" value="#encodeForHtml(part_attribute_value)#">
+																	<input type="text" id="part_attribute_value" name="part_attribute_value" value="#encodeForHtml(variables.part_attribute_value)#">
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<label for="part_attribute_units">Part Attribute Units</label>
@@ -1340,8 +1263,7 @@
 																	<button type="button" class="rules" onclick="$('##part_attribute_units').autocomplete('search','%%%'); return false;" aria-value="open pick list"> 
 																		(&##8595;)
 																	</button>
-																	<cfif not isdefined("part_attribute_units")><cfset part_attribute_units=""></cfif>
-																	<input type="text" id="part_attribute_units" name="part_attribute_units" value="#encodeForHtml(part_attribute_units)#">
+																	<input type="text" id="part_attribute_units" name="part_attribute_units" value="#encodeForHtml(variables.part_attribute_units)#">
 																	<script>
 																		jQuery(document).ready(function() {
 																			makePartsAtrributeUnitSearchPicker("part_attribute_units");
@@ -1353,40 +1275,34 @@
 																	<button type="button" class="rules" onclick="$('##part_attribute_remarks').val('NOT NULL'); return false;" aria-label="set part attribute remarks to not null for any part attribute remarks"> 
 																		(Any) 
 																	</button>
-																	<cfif not isdefined("part_attribute_remarks")><cfset part_attribute_remarks=""></cfif>
-																	<input type="text" id="part_attribute_remarks" name="part_attribute_remarks" value="#encodeForHtml(part_attribute_remarks)#">
+																	<input type="text" id="part_attribute_remarks" name="part_attribute_remarks" value="#encodeForHtml(variables.part_attribute_remarks)#">
 																</div>
 																<div class="col-12 col-md-4 col-xl-2 mb-1">
 																	<!--- TODO: Add an autocomplete when controlled --->
 																	<label for="condition">Condition</label>
-																	<cfif not isdefined("condition")><cfset condition=""></cfif>
-																	<input type="text" id="condition" name="condition" value="#encodeForHtml(condition)#">
+																	<input type="text" id="condition" name="condition" value="#encodeForHtml(variables.condition)#">
 																</div>
 																<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"collops")>
 																	<!--- TODO: Add when popluated --->
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
 																		<label for="condition_remarks">Condition Remarks</label>
-																		<cfif not isdefined("condition_remarks_remarks")><cfset condition_remarks=""></cfif>
-																		<input type="text" id="condition_remarks" name="condition_remarks" value="#encodeForHtml(condition_remarks)#">
+																		<input type="text" id="condition_remarks" name="condition_remarks" value="#encodeForHtml(variables.condition_remarks)#">
 																	</div>
 																</cfif>
 																<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
 																		<label for="root_container_label">In Container Labeled</label>
-																		<cfif not isdefined("root_container_label")><cfset root_container_label=""></cfif>
-																		<input type="text" id="root_container_label" name="root_container_label" value="#encodeForHtml(root_container_label)#">
+																		<input type="text" id="root_container_label" name="root_container_label" value="#encodeForHtml(variables.root_container_label)#">
 																	</div>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
 																		<label for="root_container_barcode">In Container Barcoded</label>
-																		<cfif not isdefined("root_container_barcode")><cfset root_container_barcode=""></cfif>
-																		<input type="text" id="root_container_barcode" name="root_container_barcode" value="#encodeForHtml(root_container_barcode)#">
+																		<input type="text" id="root_container_barcode" name="root_container_barcode" value="#encodeForHtml(variables.root_container_barcode)#">
 																	</div>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
 																		<label for="root_container_type">In Container of Type</label>
-																		<cfif not isdefined("root_container_type")><cfset root_container_type=""></cfif>
 																		<select name="root_container_type" id="root_container_type" class="col-sm-12 pl-2">
 																			<option value=""></option>
-																			<cfset nid = root_container_type>
+																			<cfset nid = variables.root_container_type>
 																			<cfloop query="ctcontainer_type">
 																				<cfif nid EQ "=#ctcontainer_type.container_type#"><cfset selected=" selected "><cfelse><cfset selected = ""></cfif>
 																				<option value="=#ctcontainer_type.container_type#" #selected#>#ctcontainer_type.container_type#</option>
@@ -1409,39 +1325,35 @@
 													</div>
 													<div class="form-row col-12 col-xxl-11 mx-0 pt-0 mb-0">
 														<div class="col-12 col-md-3 col-xl-2 mb-1">
-															<cfif not isdefined("keyword")><cfset keyword=""></cfif>
 															<label for="keyword">Keyword Search</label>
-															<input type="text" name="keyword" id="keyword" value="#encodeForHtml(keyword)#">
+															<input type="text" name="keyword" id="keyword" value="#encodeForHtml(variables.keyword)#">
 														</div>
 														<div class="col-12 col-md-3 col-xl-2 mb-1">
-															<cfif not isdefined("coll_object_entered_date")><cfset coll_object_entered_date=""></cfif>
 															<label for="coll_object_entered_date">Date Entered</label>
 															<input type="text" 
 																name="coll_object_entered_date" 
 																id="coll_object_entered_date" 
 																placeholder="yyyy-mm-dd/yyyy-mm-dd" 
-																value="#encodeForHtml(coll_object_entered_date)#"
+																value="#encodeForHtml(variables.coll_object_entered_date)#"
 																aria-describedby="dateEntered_help">
 																<span id="dateEntered_help" class="sr-only">Enter the begin and end date for the collection of the object. Enter one date if they are the same date. Example: yyyy-mm-dd/yyyy-mm-dd.</span>
 														</div>
 														<div class="col-12 col-md-3 col-xl-2 mb-1">
 															<label for="entered_by">Entered By</label>
-															<cfif not isdefined("entered_by")><cfset entered_by=""></cfif>
-															<cfif not isdefined("entered_by_id")><cfset entered_by_id=""></cfif>
 															<!--- lookup agent name --->
-															<cfif len(entered_by) EQ 0 AND len(entered_by_id) GT 0>
+															<cfif len(variables.entered_by) EQ 0 AND len(variables.entered_by_id) GT 0>
 																<cfquery name="lookupEnteredBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupDeterminer_result">
 																	SELECT agent_name
 																	FROM preferred_agent_name
 																	WHERE
-																		agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#entered_by_id#">
+																		agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.entered_by_id#">
 																</cfquery>
 																<cfif lookupEnteredBy.recordcount EQ 1>
-																	<cfset entered_by = "=#lookupDeterminer.agent_name#">
+																	<cfset variables.entered_by = "=#lookupDeterminer.agent_name#">
 																</cfif>
 															</cfif>
-															<input type="hidden" id="entered_by_id" name="entered_by_id" class="data-entry-input" value="#encodeForHtml(entered_by_id)#">
-															<input type="text" id="entered_by" name="entered_by" value="#encodeForHtml(entered_by)#" >
+															<input type="hidden" id="entered_by_id" name="entered_by_id" class="data-entry-input" value="#encodeForHtml(variables.entered_by_id)#">
+															<input type="text" id="entered_by" name="entered_by" value="#encodeForHtml(variables.entered_by)#" >
 															<script>
 																jQuery(document).ready(function() {
 																	// backing doesn't include a join to support substring search, so use picker configured to clear both fields.
@@ -1451,13 +1363,12 @@
 															</script>
 														</div>
 														<div class="col-12 col-md-3 col-xl-2 mb-1">
-															<cfif not isdefined("last_edit_date")><cfset last_edit_date=""></cfif>
 															<label for="last_edit_date">Last Updated on</label>
 															<input type="text" 
 																name="last_edit_date" 
 																id="last_edit_date" 
 																placeholder="yyyy-mm-dd/yyyy-mm-dd" 
-																value="#encodeForHtml(last_edit_date)#"
+																value="#encodeForHtml(variables.last_edit_date)#"
 																aria-describedby="lastEdit_help">
 															<small id="lastEdit_help" class="sr-only">
 																Enter the begin and end date for the last update of the specimen. Enter one date if they are the same date. Example: yyyy-mm-dd/yyyy-mm-dd.
@@ -1465,22 +1376,20 @@
 														</div>
 														<div class="col-12 col-md-3 col-xl-2 mb-1">
 															<label for="last_edited_person">Last Updated By</label>
-															<cfif not isdefined("last_edited_person")><cfset last_edited_person=""></cfif>
-															<cfif not isdefined("last_edited_person_id")><cfset last_edited_person_id=""></cfif>
 															<!--- lookup agent name --->
-															<cfif len(last_edited_person) EQ 0 AND len(last_edited_person_id) GT 0>
+															<cfif len(variables.last_edited_person) EQ 0 AND len(variables.last_edited_person_id) GT 0>
 																<cfquery name="lookupEnteredBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupDeterminer_result">
 																	SELECT agent_name
 																	FROM preferred_agent_name
 																	WHERE
-																		agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#last_edited_person_id#">
+																		agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.last_edited_person_id#">
 																</cfquery>
 																<cfif lookupEnteredBy.recordcount EQ 1>
-																	<cfset last_edited_person = "=#lookupDeterminer.agent_name#">
+																	<cfset variables.last_edited_person = "=#lookupDeterminer.agent_name#">
 																</cfif>
 															</cfif>
-															<input type="hidden" id="last_edited_person_id" name="last_edited_person_id" class="data-entry-input" value="#encodeForHtml(last_edited_person_id)#">
-															<input type="text" id="last_edited_person" name="last_edited_person" value="#encodeForHtml(last_edited_person)#" >
+															<input type="hidden" id="last_edited_person_id" name="last_edited_person_id" class="data-entry-input" value="#encodeForHtml(variables.last_edited_person_id)#">
+															<input type="text" id="last_edited_person" name="last_edited_person" value="#encodeForHtml(variables.last_edited_person)#" >
 															<script>
 																jQuery(document).ready(function() {
 																	// backing doesn't include a join to support substring search, so use picker configured to clear both fields.
@@ -1494,10 +1403,8 @@
 																aria-label="use NOT NULL to find cataloged items in any named group">
 																(Any)
 															</button>
-															<cfif not isdefined("underscore_collection_id")><cfset underscore_collection_id=""></cfif>
-															<cfif not isdefined("underscore_collection")><cfset underscore_collection=""></cfif>
-															<input type="hidden"  id="underscore_collection_id" name="underscore_collection_id" value="#encodeForHtml(underscore_collection_id)#" >
-															<input type="text" id="underscore_collection" name="underscore_collection" value="#encodeForHtml(underscore_collection)#" >
+															<input type="hidden"  id="underscore_collection_id" name="underscore_collection_id" value="#encodeForHtml(variables.underscore_collection_id)#" >
+															<input type="text" id="underscore_collection" name="underscore_collection" value="#encodeForHtml(variables.underscore_collection)#" >
 															<script>
 																jQuery(document).ready(function() {
 																	makeNamedCollectionPicker('underscore_collection','underscore_collection_id',false);
@@ -1511,20 +1418,20 @@
 												<!---TRANSACTION SECTION--->
 												<cfif isdefined("session.roles") and listcontainsnocase(session.roles,"manage_transactions")>
 													<cfset hiddenHaveValue = false>
-													<cfif (isDefined("permit_num") and len(permit_num) GT 0)
-														OR (isDefined("permit_title") and len(permit_title) GT 0)
-														OR (isDefined("issued_by_agent_id") and len(issued_by_agent_id) GT 0)
-														OR (isDefined("IssuedByAgent") and len(IssuedByAgent) GT 0)
-														OR (isDefined("IssuedToAgent") and len(IssuedToAgent) GT 0)
-														OR (isDefined("issued_to_agent_id") and len(issued_to_agent_id) GT 0)
-														OR (isDefined("permit_type") and len(permit_type) GT 0)
-														OR (isDefined("specific_type") and len(specific_type) GT 0)
-														OR (isDefined("accession_agent") and len(accession_agent) GT 0)
-														OR (isDefined("accession_agent_id") and len(accession_agent_id) GT 0)
-														OR (isDefined("loan_agent") and len(loan_agent) GT 0)
-														OR (isDefined("loan_agent_id") and len(loan_agent_id) GT 0)
-														OR (isDefined("deaccession_agent") and len(deaccession_agent) GT 0)
-														OR (isDefined("deaccession_agent_id") and len(deaccession_agent_id) GT 0)
+													<cfif (len(variables.permit_num) GT 0)
+														OR (len(variables.permit_title) GT 0)
+														OR (len(variables.issued_by_agent_id) GT 0)
+														OR (len(variables.IssuedByAgent) GT 0)
+														OR (len(variables.IssuedToAgent) GT 0)
+														OR (len(variables.issued_to_agent_id) GT 0)
+														OR (len(variables.permit_type) GT 0)
+														OR (len(variables.specific_type) GT 0)
+														OR (len(variables.accession_agent) GT 0)
+														OR (len(variables.accession_agent_id) GT 0)
+														OR (len(variables.loan_agent) GT 0)
+														OR (len(variables.loan_agent_id) GT 0)
+														OR (len(variables.deaccession_agent) GT 0)
+														OR (len(variables.deaccession_agent_id) GT 0)
 													>
 														<cfset hiddenHaveValue = true>
 													</cfif>
@@ -1549,41 +1456,38 @@
 														</div>
 														<div class="form-row col-12 col-xxl-11 pt-0 mx-0 mb-0">	
 															<div class="col-12 col-md-2 col-xl-2 mb-1">
-																<cfif not isdefined("accn_number")><cfset accn_number=""></cfif>
-																<cfif isDefined("accn_trans_id") AND len(accn_trans_id) GT 0>
+																<cfif len(variables.accn_trans_id) GT 0>
 																	<!--- lookup accession number (for api call &accn_trans_id=) --->
 																	<cfquery name="lookupAccn" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupAccn_result">
 																		SELECT accn_number as accnum
 																		FROM accn
 																		WHERE
-																			transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#accn_trans_id#">
+																			transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.accn_trans_id#">
 																	</cfquery>
 																	<cfif lookupAccn.recordcount EQ 1>
-																		<cfset accn_number = "=#lookupAccn.accnum#">
+																		<cfset variables.accn_number = "=#lookupAccn.accnum#">
 																	</cfif>
 																</cfif>
 																<label for="accn_number">Accession ##</label>
 																<input type="text" name="accn_number" id="accn_number" 
 																	placeholder="nnnnn" 
-																	value="#encodeForHtml(accn_number)#">
+																	value="#encodeForHtml(variables.accn_number)#">
 															</div>
 															<div class="col-12 col-md-2 col-xl-2 mb-1">
-																<cfif not isdefined("received_date")><cfset received_date=""></cfif>
 																<label for="received_date">Date Received</label>
 																<input type="text" 
 																	name="received_date" 
 																	id="received_date" 
 																	placeholder="yyyy-mm-dd/yyyy-mm-dd" 
-																	value="#encodeForHtml(received_date)#"
+																	value="#encodeForHtml(variables.received_date)#"
 																	aria-describedby="dateReceived_help">
 																<small id="dateReceived_help" class="sr-only">Enter the begin and end date for the date the museum received the specimen. Enter one date if they are the same date. Example: yyyy-mm-dd/yyyy-mm-dd.</small>
 															</div>
 															<div class="col-12 col-md-2 col-xl-2 mb-1">
-																<cfif not isdefined("accn_status")><cfset accn_status=""></cfif>
 																<label for="accn_status">Accn Status</label>
 																<button type="button" class="rules" onclick="$('##accn_status').autocomplete('search','%'); return false;" aria-describedby="accnStatPick_help">(&##8595;)<span id="accnStatPick_help" class="sr-only">open pick list</span>
 																</button>
-																<input type="text" name="accn_status" id="accn_status" value="#encodeForHtml(accn_status)#" >
+																<input type="text" name="accn_status" id="accn_status" value="#encodeForHtml(variables.accn_status)#" >
 																<script>
 																	jQuery(document).ready(function() {
 																		makeCTFieldSearchAutocomplete("accn_status","ACCN_STATUS");
@@ -1591,10 +1495,9 @@
 																</script>
 															</div>
 															<div class="col-12 col-md-2 col-xl-2 mb-1">
-																<cfif not isdefined("accn_type")><cfset accn_type=""></cfif>
 																<label for="accn_type">Accn Type</label>
 																<button type="button" class="rules" onclick="$('##accn_type').autocomplete('search','%'); return false;" aria-describedby="accnTypePick_help">(&##8595;)<span id="accnTypePick_help" class="sr-only">open pick list</span></button>
-																<input type="text" name="accn_type" id="accn_type" value="#encodeForHtml(accn_type)#" >
+																<input type="text" name="accn_type" id="accn_type" value="#encodeForHtml(variables.accn_type)#" >
 																<script>
 																	jQuery(document).ready(function() {
 																		makeCTFieldSearchAutocomplete("accn_type","ACCN_TYPE");
@@ -1602,17 +1505,16 @@
 																</script>
 															</div>
 															<div class="col-12 col-md-2 col-xl-2 mb-1">
-																<cfif not isdefined("loan_number")><cfset loan_number=""></cfif>
-																<cfif isDefined("loan_trans_id") AND len(loan_trans_id) GT 0>
+																<cfif len(variables.loan_trans_id) GT 0>
 																	<!--- lookup loan number (for api call &loan_trans_id=) --->
 																	<cfquery name="lookupLoan" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupLoan_result">
 																		SELECT loan_number as lnum
 																		FROM loan
 																		WHERE
-																			transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan_trans_id#">
+																			transaction_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.loan_trans_id#">
 																	</cfquery>
 																	<cfif lookupLoan.recordcount EQ 1>
-																		<cfset loan_number = "=#lookupLoan.lnum#">
+																		<cfset variables.loan_number = "=#lookupLoan.lnum#">
 																	</cfif>
 																</cfif>
 																<label for="loan_number">Loan ##</label>
@@ -1621,19 +1523,18 @@
 																	name="loan_number" 
 																	id="loan_number" 
 																	placeholder="yyyy-n-Col" 
-																	value="#encodeForHtml(loan_number)#"
+																	value="#encodeForHtml(variables.loan_number)#"
 																	aria-describedby="loanNum_help">
 																<small id="loanNum_help" class="sr-only">Example: yyyy-n-Col</small>
 															</div>
 															<div class="col-12 col-md-2 col-xl-2 mb-1">
-																<cfif not isdefined("deaccession_number")><cfset deaccession_number=""></cfif>
 																<label for="deaccession_number">Deaccession ##</label>
 																<input 
 																	type="text" 
 																	name="deaccession_number" 
 																	id="deaccession_number" 
 																	placeholder="Dyyyy-n-Col" 
-																	value="#encodeForHtml(deaccession_number)#"
+																	value="#encodeForHtml(variables.deaccession_number)#"
 																	aria-describedby="deaccNum_help">
 																<small id="deaccNum_help" class="sr-only">Example: Dyyyy-n-Col</small>
 															</div>
@@ -1644,9 +1545,8 @@
 															<div id="TransactionDetail" class="col-9 col-md-10 col-xl-12 px-0 my-0 py-0 float-left" style="#TransactionDetailStyle#">
 																<div class="form-row col-12 mb-1 px-0 mx-0">
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
-																		<cfif not isdefined("permit_num")><cfset permit_num=""></cfif>
 																		<label for="permit_num">Permit Number</label>
-																		<input type="text" id="permit_num" name="permit_num" value="#encodeForHtml(permit_num)#">
+																		<input type="text" id="permit_num" name="permit_num" value="#encodeForHtml(variables.permit_num)#">
 																		<script>
 																			jQuery(document).ready(function() {
 																				makePermitNumberAutocomplete("permit_num");
@@ -1654,9 +1554,8 @@
 																		</script>
 																	</div>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
-																		<cfif not isdefined("permit_title")><cfset permit_title=""></cfif>
 																		<label for="permit_title">Document Title</label>
-																		<input type="text" id="permit_title" name="permit_title" value="#encodeForHtml(permit_title)#">
+																		<input type="text" id="permit_title" name="permit_title" value="#encodeForHtml(variables.permit_title)#">
 																		<script>
 																			jQuery(document).ready(function() {
 																				makePermitTitleAutocomplete("permit_title");
@@ -1664,18 +1563,14 @@
 																		</script>
 																	</div>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
-																		<cfif not isdefined("IssuedByAgent")><cfset IssuedByAgent=""></cfif>
-																		<cfif not isdefined("issued_by_agent_id")><cfset issued_by_agent_id=""></cfif>
 																		<label for="IssuedByAgent">Issued By</label>
-																		<input type="text" id="IssuedByAgent" name="IssuedByAgent" value="#encodeForHtml(IssuedByAgent)#">
-																		<input type="hidden" id="issued_by_agent_id" name="issued_by_agent_id" value="#encodeForHtml(issued_by_agent_id)#">
+																		<input type="text" id="IssuedByAgent" name="IssuedByAgent" value="#encodeForHtml(variables.IssuedByAgent)#">
+																		<input type="hidden" id="issued_by_agent_id" name="issued_by_agent_id" value="#encodeForHtml(variables.issued_by_agent_id)#">
 																	</div>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
-																		<cfif not isdefined("IssuedToAgent")><cfset IssuedToAgent=""></cfif>
-																		<cfif not isdefined("issued_to_agent_id")><cfset issued_to_agent_id=""></cfif>
 																		<label for="IssuedToAgent">Issued To</label>
-																		<input type="text" id="IssuedToAgent" name="IssuedToAgent" value="#encodeForHtml(IssuedToAgent)#">
-																		<input type="hidden" id="issued_to_agent_id" name="issued_to_agent_id" value="#encodeForHtml(issued_to_agent_id)#">
+																		<input type="text" id="IssuedToAgent" name="IssuedToAgent" value="#encodeForHtml(variables.IssuedToAgent)#">
+																		<input type="hidden" id="issued_to_agent_id" name="issued_to_agent_id" value="#encodeForHtml(variables.issued_to_agent_id)#">
 																	</div>
 																	<script>
 																		jQuery(document).ready(function() {
@@ -1684,11 +1579,10 @@
 																		});
 																	</script>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
-																		<cfif not isdefined("permit_type")><cfset permit_type=""></cfif>
 																		<label for="permit_type">Document Category</label>
 																		<button type="button" class="rules" onclick="$('##permit_type').autocomplete('search','%%%'); return false;" aria-label="open pick list">(&##8595;)</button>
 																		<button type="button" class="rules" onclick="$('##permit_type').val('NOT NULL'); return false;" aria-label="set document category to not null for any document category" aria-describedby="docCatAny_help">(Any)</button>
-																		<input type="text" id="permit_type" name="permit_type" value="#encodeForHtml(permit_type)#">
+																		<input type="text" id="permit_type" name="permit_type" value="#encodeForHtml(variables.permit_type)#">
 																		<script>
 																			jQuery(document).ready(function() {
 																				makeCTFieldSearchAutocomplete('permit_type','PERMIT_TYPE');
@@ -1696,11 +1590,10 @@
 																		</script>
 																	</div>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
-																		<cfif not isdefined("specific_type")><cfset specific_type=""></cfif>
 																		<label for="specific_type">Specific Type</label>
 																		<button type="button" class="rules" onclick="$('##specific_type').autocomplete('search','%%%'); return false;" aria-label="open pick list">(&##8595;)</button>
 																		<button type="button" class="rules" onclick="$('##specific_type').val('NOT NULL'); return false;" aria-label="open pick list">(Any)</button>
-																		<input type="text" id="specific_type" name="specific_type" value="#encodeForHtml(specific_type)#">
+																		<input type="text" id="specific_type" name="specific_type" value="#encodeForHtml(variables.specific_type)#">
 																		<script>
 																			jQuery(document).ready(function() {
 																				makeCTFieldSearchAutocomplete('specific_type','SPECIFIC_TYPE');
@@ -1708,13 +1601,11 @@
 																		</script>
 																	</div>
 																	<div class="col-12 col-md-3 col-xl-2 mb-1">
-																		<cfif not isdefined("accession_agent")><cfset accession_agent=""></cfif>
-																		<cfif not isdefined("accession_agent_id")><cfset accession_agent_id=""></cfif>
-																		<cfif len(accession_agent_id) EQ 0>
-																			<cfif len(accession_agent) EQ 0>
-																				<cfset accession_agent_id ="">
+																		<cfif len(variables.accession_agent_id) EQ 0>
+																			<cfif len(variables.accession_agent) EQ 0>
+																				<cfset variables.accession_agent_id ="">
 																			<cfelse>
-																				<cfset accession_agent_id ="">
+																				<cfset variables.accession_agent_id ="">
 																				<!--- lookup accession agent_id --->
 																				<cfquery name="accessionAgentLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																					SELECT agent_id 
@@ -1723,7 +1614,7 @@
 																						AND rownum < 2
 																				</cfquery>
 																				<cfloop query="accessionAgentLookup">
-																					<cfset accession_agent_id = accessionAgentLookup.agent_id>
+																					<cfset variables.accession_agent_id = accessionAgentLookup.agent_id>
 																				</cfloop>
 																			</cfif>
 																		<cfelse>
@@ -1731,27 +1622,25 @@
 																			<cfquery name="accessionAgentNameLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																				SELECT agent_name 
 																				FROM preferred_agent_name 
-																				WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#accession_agent_id#">
+																				WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.accession_agent_id#">
 																					AND rownum < 2
 																			</cfquery>
 																			<cfif accessionAgentNameLookup.recordcount GT 0>
 																				<cfloop query="accessionAgentNameLookup">
-																					<cfset accession_agent = accessionAgentNameLookup.agent_name>
+																					<cfset variables.accession_agent = accessionAgentNameLookup.agent_name>
 																				</cfloop>
 																			</cfif>
 																		</cfif>
-																		<input type="hidden" id="accession_agent_id" name="accession_agent_id" value="#encodeForHtml(accession_agent_id)#">
+																		<input type="hidden" id="accession_agent_id" name="accession_agent_id" value="#encodeForHtml(variables.accession_agent_id)#">
 																		<label for="accession_agent">Accession Agent</label>
-																		<input type="text" name="accession_agent" id="accession_agent" value="#encodeForHtml(accession_agent)#">
+																		<input type="text" name="accession_agent" id="accession_agent" value="#encodeForHtml(variables.accession_agent)#">
 																	</div>
 																	<div class="col-12 col-md-3 col-xl-2 mb-1">
-																		<cfif not isdefined("loan_agent")><cfset loan_agent=""></cfif>
-																		<cfif not isdefined("loan_agent_id")><cfset loan_agent_id=""></cfif>
-																		<cfif len(loan_agent_id) EQ 0>
-																			<cfif len(loan_agent) EQ 0>
-																				<cfset loan_agent_id ="">
+																		<cfif len(variables.loan_agent_id) EQ 0>
+																			<cfif len(variables.loan_agent) EQ 0>
+																				<cfset variables.loan_agent_id ="">
 																			<cfelse>
-																				<cfset loan_agent_id ="">
+																				<cfset variables.loan_agent_id ="">
 																				<!--- lookup loan agent_id --->
 																				<cfquery name="loanAgentLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																					SELECT agent_id 
@@ -1760,7 +1649,7 @@
 																						AND rownum < 2
 																				</cfquery>
 																				<cfloop query="loanAgentLookup">
-																					<cfset loan_agent_id = loanAgentLookup.agent_id>
+																					<cfset variables.loan_agent_id = loanAgentLookup.agent_id>
 																				</cfloop>
 																			</cfif>
 																		<cfelse>
@@ -1768,27 +1657,25 @@
 																			<cfquery name="loanAgentNameLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																				SELECT agent_name 
 																				FROM preferred_agent_name 
-																				WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan_agent_id#">
+																				WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.loan_agent_id#">
 																					AND rownum < 2
 																			</cfquery>
 																			<cfif loanAgentNameLookup.recordcount GT 0>
 																				<cfloop query="loanAgentNameLookup">
-																					<cfset loan_agent = loanAgentNameLookup.agent_name>
+																					<cfset variables.loan_agent = loanAgentNameLookup.agent_name>
 																				</cfloop>
 																			</cfif>
 																		</cfif>
-																		<input type="hidden" id="loan_agent_id" name="loan_agent_id" value="#encodeForHtml(loan_agent_id)#">
+																		<input type="hidden" id="loan_agent_id" name="loan_agent_id" value="#encodeForHtml(variables.loan_agent_id)#">
 																		<label for="loan_agent">Loan Agent</label>
-																		<input type="text" name="loan_agent" id="loan_agent" value="#encodeForHtml(loan_agent)#">
+																		<input type="text" name="loan_agent" id="loan_agent" value="#encodeForHtml(variables.loan_agent)#">
 																	</div>
 																	<div class="col-12 col-md-3 col-xl-2 mb-1">
-																		<cfif not isdefined("deaccession_agent")><cfset deaccession_agent=""></cfif>
-																		<cfif not isdefined("deaccession_agent_id")><cfset deaccession_agent_id=""></cfif>
-																		<cfif len(deaccession_agent_id) EQ 0>
-																			<cfif len(deaccession_agent) EQ 0>
-																				<cfset deaccession_agent_id ="">
+																		<cfif len(variables.deaccession_agent_id) EQ 0>
+																			<cfif len(variables.deaccession_agent) EQ 0>
+																				<cfset variables.deaccession_agent_id ="">
 																			<cfelse>
-																				<cfset deaccession_agent_id ="">
+																				<cfset variables.deaccession_agent_id ="">
 																				<!--- lookup deaccession agent_id --->
 																				<cfquery name="deaccessionAgentLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																					SELECT agent_id 
@@ -1797,7 +1684,7 @@
 																						AND rownum < 2
 																				</cfquery>
 																				<cfloop query="deaccessionAgentLookup">
-																					<cfset deaccession_agent_id = deaccessionAgentLookup.agent_id>
+																					<cfset variables.deaccession_agent_id = deaccessionAgentLookup.agent_id>
 																				</cfloop>
 																			</cfif>
 																		<cfelse>
@@ -1805,18 +1692,18 @@
 																			<cfquery name="deaccessionAgentNameLookup" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 																				SELECT agent_name 
 																				FROM preferred_agent_name 
-																				WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#deaccession_agent_id#">
+																				WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.deaccession_agent_id#">
 																					AND rownum < 2
 																			</cfquery>
 																			<cfif deaccessionAgentNameLookup.recordcount GT 0>
 																				<cfloop query="deaccessionAgentNameLookup">
-																					<cfset deaccession_agent = deaccessionAgentNameLookup.agent_name>
+																					<cfset variables.deaccession_agent = deaccessionAgentNameLookup.agent_name>
 																				</cfloop>
 																			</cfif>
 																		</cfif>
-																		<input type="hidden" id="deaccession_agent_id" name="deaccession_agent_id" value="#encodeForHtml(deaccession_agent_id)#">
+																		<input type="hidden" id="deaccession_agent_id" name="deaccession_agent_id" value="#encodeForHtml(variables.deaccession_agent_id)#">
 																		<label for="deaccession_agent">Deaccession Agent</label>
-																		<input type="text" name="deaccession_agent" id="deaccession_agent" value="#encodeForHtml(deaccession_agent)#">
+																		<input type="text" name="deaccession_agent" id="deaccession_agent" value="#encodeForHtml(variables.deaccession_agent)#">
 																	</div>
 																	<script>
 																		jQuery(document).ready(function() {
@@ -1881,7 +1768,7 @@
 														<div id="fixedcolumnPickDialogButton"></div>
 														<div id="fixedresultDownloadButtonContainer"></div>
 														<span id="fixedmanageButton" class=""></span>
-														<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+														<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 															<div id="fixedmanageButtonExtra"></div>
 														</cfif>
 														<span id="fixedremoveButtonDiv" class=""></span>
@@ -2102,8 +1989,7 @@
 													<div class="input-group-btn col-12 col-sm-5 col-md-5 col-xl-3 mb-1 mb-sm-0 pr-sm-0 pr-md-3">
 														<label for="keywordCollection">Limit to Collection(s)</label>
 														<div name="collection_cde" id="keywordCollection" class="" style="height: 22px !important;"></div>
-														<cfif not isdefined("collection_cde")><cfset collection_cde=""></cfif>
-														<cfset collection_array = ListToArray(collection_cde)>
+														<cfset collection_array = ListToArray(variables.collection_cde)>
 														<script>
 															function setKeywordCollectionValues() {
 																$('##keywordCollection').jqxComboBox('clearSelection');
@@ -2134,14 +2020,14 @@
 													</cfif>
 													<div class="col-12 #searchCollClasses# pl-md-0 mt-1 mt-sm-0">
 														<label for="searchText">Keyword(s)</label>
-														<input id="searchText" type="text" name="searchText" placeholder="Search term" value="#encodeForHtml(searchText)#">
+														<input id="searchText" type="text" name="searchText" placeholder="Search term" value="#encodeForHtml(variables.searchText)#">
 													</div>
 													<cfif findNoCase('test',gitBranch) GT 0 OR (isdefined("session.roles") and listfindnocase(session.roles,"global_admin") ) >
 														<div class="col-12 col-sm-2 col-md-2 col-xl-2 px-md-0 mt-1 mt-sm-0">
 															<label for="debug2">Debug</label>
 															<select name="debug" id="debug2" style="height: 22px !important;">>
 																<option value=""></option>
-																<cfif isdefined("debug") AND len(debug) GT 0><cfset selected=" selected "><cfelse><cfset selected=""></cfif>
+																<cfif len(variables.debug) GT 0><cfset selected=" selected "><cfelse><cfset selected=""></cfif>
 																<option value="true" #selected#>Debug JSON</option>
 															</select>
 														</div>
@@ -2193,7 +2079,7 @@
 														<div id="keywordcolumnPickDialogButton"></div>
 														<div id="keywordresultDownloadButtonContainer"></div>
 														<span id="keywordmanageButton" class=""></span>
-														<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+														<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 															<div id="keywordmanageButtonExtra"></div>
 														</cfif>
 														<span id="keywordremoveButtonDiv" class=""></span>
@@ -2338,10 +2224,10 @@
 													}
 												}
 											</script>
-											<cfif not isDefined("builderMaxRows") or len(builderMaxRows) eq 0>
-												<cfset builderMaxRows = 1>
+											<cfif NOT isValid("integer", variables.builderMaxRows) OR variables.builderMaxRows LT 1>
+												<cfset variables.builderMaxRows = 1>
 											</cfif>
-											<input type="hidden" id="builderMaxRows" name="builderMaxRows" value="#builderMaxRows#">
+											<input type="hidden" id="builderMaxRows" name="builderMaxRows" value="#encodeForHtml(variables.builderMaxRows)#">
 											<input id="result_id_builderSearch" type="hidden" name="result_id" value="" class="excludeFromLink">
 											<input type="hidden" name="method" value="executeBuilderSearch" class="keeponclear excludeFromLink">
 											<input type="hidden" name="action" value="builderSearch" class="keeponclear">
@@ -2356,19 +2242,19 @@
 														</div>
 														<div class="col-6 col-md-1">
 															<label for="openParens1">&nbsp;(&nbsp;</label>
-															<cfif not isDefined("openParens1") OR len(trim(openParens1)) EQ 0><cfset openParens1="0"></cfif>
+															<cfif len(trim(variables.openParens1)) EQ 0><cfset variables.openParens1="0"></cfif>
 															<select id="openParens1" name="openParens1">
-																<cfif openParens1 EQ "0"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.openParens1 EQ "0"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="0" #selected#></option>
-																<cfif openParens1 EQ "1"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.openParens1 EQ "1"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="1" #selected#>(</option>
-																<cfif openParens1 EQ "2"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.openParens1 EQ "2"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="2" #selected#>((</option>
-																<cfif openParens1 EQ "3"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.openParens1 EQ "3"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="3" #selected#>(((</option>
-																<cfif openParens1 EQ "4"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.openParens1 EQ "4"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="4" #selected#>((((</option>
-																<cfif openParens1 EQ "5"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.openParens1 EQ "5"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="5" #selected#>(((((</option>
 															</select>
 														</div>
@@ -2402,9 +2288,8 @@
 																var columnMetadata = JSON.parse('#columnMetadata#');
 															</script>
 															<label for="field1">Search Field</label>
-															<cfif not isDefined("field1")><cfset field1=""></cfif>
 															<select name="field1" id="field1" style="height: 22px !important;" required>
-																<cfif len(field1) EQ 0>
+																<cfif len(variables.field1) EQ 0>
 																	<optgroup label="Select a field to search...."><option value="" selected></option></optgroup>
 																</cfif>
 																<cfset category = "">
@@ -2419,7 +2304,7 @@
 																		<cfset optgroupOpen = true>
 																		<cfset category = fields.search_category>
 																	</cfif>
-																	<cfif field1 EQ "#fields.table_name#:#fields.column_alias#"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																	<cfif variables.field1 EQ "#fields.table_name#:#fields.column_alias#"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																	<option value="#fields.table_name#:#fields.column_alias#" #selected#>#fields.label# (#fields.search_category#:#fields.table_name#) #fields.comments#</option>
 																</cfloop>
 																<cfif optgroupOpen>
@@ -2452,28 +2337,26 @@
 															</script>
 														</div>
 														<div class="col-12 col-md-3">
-															<cfif not isDefined("searchText1")><cfset searchText1=""></cfif>
-															<cfif not isDefined("searchId1")><cfset searchId1=""></cfif>
 															<label for="searchText1">Search For</label>
-															<input type="text" class="d-flex" name="searchText1" id="searchText1" value="#encodeForHtml(searchText1)#" required>
-															<input type="hidden" name="searchId1" id="searchId1" value="#encodeForHtml(searchId1)#">
+															<input type="text" class="d-flex" name="searchText1" id="searchText1" value="#encodeForHtml(variables.searchText1)#" required>
+															<input type="hidden" name="searchId1" id="searchId1" value="#encodeForHtml(variables.searchId1)#">
 															<input type="hidden" name="joinOperator1" id="joinOperator1" value="">
 														</div>
 														<div class="col-6 col-md-1">
 															<label for="closeParens1">&nbsp;)&nbsp;</label>
-															<cfif not isDefined("closeParens1") OR len(trim(closeParens1)) EQ 0><cfset closeParens1="0"></cfif>
+															<cfif len(trim(variables.closeParens1)) EQ 0><cfset variables.closeParens1="0"></cfif>
 															<select name="closeParens1" id="closeParens1">
-																<cfif closeParens1 EQ "0"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.closeParens1 EQ "0"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="0" #selected#></option>
-																<cfif closeParens1 EQ "1"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.closeParens1 EQ "1"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="1" #selected#>)</option>
-																<cfif closeParens1 EQ "2"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.closeParens1 EQ "2"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="2" #selected#>))</option>
-																<cfif closeParens1 EQ "3"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.closeParens1 EQ "3"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="3" #selected#>)))</option>
-																<cfif closeParens1 EQ "4"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.closeParens1 EQ "4"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="4" ##>))))</option>
-																<cfif closeParens1 EQ "5"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																<cfif variables.closeParens1 EQ "5"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																<option value="5" ##>)))))</option>
 															</select>
 														</div>
@@ -2488,23 +2371,23 @@
 																<label for="debug3">Debug</label>
 																<select name="debug" id="debug3">
 																	<option value=""></option>
-																	<cfif isdefined("debug") AND len(debug) GT 0><cfset selected=" selected "><cfelse><cfset selected=""></cfif>
+																	<cfif len(variables.debug) GT 0><cfset selected=" selected "><cfelse><cfset selected=""></cfif>
 																	<option value="true" #selected#>Debug JSON</option>
 																</select>
 															</cfif>
 														</div>
 													</div>
-													<cfif builderMaxRows GT 1>
+													<cfif variables.builderMaxRows GT 1>
 														<cfset parenOpen = 0>
-														<cfloop index="row" from="2" to="#builderMaxRows#">
-															<cfif isDefined("field#row#")>
+														<cfloop index="row" from="2" to="#variables.builderMaxRows#">
+															<cfif structKeyExists(url, "field#row#")>
 																<div class="form-row mb-2" id="builderRow#row#">
 																	<div class="col-12 col-md-1">
 																		&nbsp;(&nbsp;
 																	</div>
 																	<div class="col-8 col-md-1">
 																		<select title="Join Operator" name="JoinOperator#row#" id="joinOperator#row#" class="mx-0 d-flex">
-																			<cfif isDefined("joinOperator#row#") AND Evaluate("joinOperator#row#") EQ "or">
+																			<cfif structKeyExists(url, "joinOperator#row#") AND url["joinOperator#row#"] EQ "or">
 																				<cfset orSel = "selected">
 																				<cfset andSel = "">
 																			<cfelse>
@@ -2516,8 +2399,8 @@
 																		</select>
 																	</div>
 																	<div class="col-6 col-md-1">
-																		<cfif isDefined("openParens#row#")>
-																			<cfset openParens = Evaluate("openParens#row#")>
+																		<cfif structKeyExists(url, "openParens#row#")>
+																			<cfset openParens = url["openParens#row#"]>
 																		<cfelse>
 																			<cfset openParens = 0>
 																		</cfif>
@@ -2551,7 +2434,7 @@
 																					<cfset optgroupOpen = true>
 																					<cfset category = fields.search_category>
 																				</cfif>
-																				<cfif Evaluate("field#row#") EQ "#fields.table_name#:#fields.column_alias#"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
+																				<cfif url["field#row#"] EQ "#fields.table_name#:#fields.column_alias#"><cfset selected="selected"><cfelse><cfset selected=""></cfif>
 																				<option value="#fields.table_name#:#fields.column_alias#" #selected#>#fields.label# (#fields.search_category#:#fields.table_name#)</option>
 																			</cfloop>
 																			<cfif optgroupOpen>
@@ -2579,14 +2462,14 @@
 																		</script>
 																	</div>
 																	<div class="col-12 col-md-3">
-																		<cfif isDefined("searchText#row#")><cfset sval = Evaluate("searchText#row#")><cfelse><cfset sval=""></cfif>
-																		<cfif isDefined("searchId#row#")><cfset sival = Evaluate("searchId#row#")><cfelse><cfset sival=""></cfif>
+																		<cfif structKeyExists(url, "searchText#row#")><cfset sval = url["searchText#row#"]><cfelse><cfset sval=""></cfif>
+																		<cfif structKeyExists(url, "searchId#row#")><cfset sival = url["searchId#row#"]><cfelse><cfset sival=""></cfif>
 																		<input type="text" name="searchText#row#" id="searchText#row#" placeholder="Enter Value" value="#encodeForHtml(sval)#">
 																		<input type="hidden" name="searchId#row#" id="searchId#row#" value="#encodeForHtml(sival)#" >
 																	</div>
 																	<div class="col-6 col-md-1">
-																		<cfif isDefined("closeParens#row#")>
-																			<cfset closeParens = Evaluate("closeParens#row#")>
+																		<cfif structKeyExists(url, "closeParens#row#")>
+																			<cfset closeParens = url["closeParens#row#"]>
 																		<cfelse>
 																			<cfset closeParens = 0>
 																		</cfif>
@@ -2809,7 +2692,7 @@
 														<div id="buildercolumnPickDialogButton"></div>
 														<div id="builderresultDownloadButtonContainer"></div>
 														<span id="buildermanageButton" class=""></span>
-														<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+														<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 															<div id="buildermanageButtonExtra"></div>
 														</cfif>
 														<span id="builderremoveButtonDiv" class=""></span>
@@ -3486,7 +3369,7 @@
 					$('##fixedresultLink').html('');
 					$("##fixedshowhide").html("");
 					$('##fixedmanageButton').html('');
-					<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+					<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 						$('##fixedmanageButtonExtra').html('');
 					</cfif>
 					$('##fixedremoveButtonDiv').html('');
@@ -3739,21 +3622,21 @@
 						}
 						<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_specimens")>
 							<cfset addedIDs = "">
-							<cfif isDefined("target_loan_id") and len(target_loan_id) GT 0>
-								<cfset addedIDs = "&target_loan_id=#encodeForUrl(target_loan_id)#">
+							<cfif len(variables.target_loan_id) GT 0>
+								<cfset addedIDs = "&target_loan_id=#encodeForUrl(variables.target_loan_id)#">
 							</cfif>
-							<cfif isDefined("target_deacc_id") and len(target_deacc_id) GT 0>
-								<cfset addedIDs = "#addedIDs#&target_deacc_id=#encodeForUrl(target_deacc_id)#">
+							<cfif len(variables.target_deacc_id) GT 0>
+								<cfset addedIDs = "#addedIDs#&target_deacc_id=#encodeForUrl(variables.target_deacc_id)#">
 							</cfif>
 							$('##fixedmanageButton').html('<a href="specimens/manageSpecimens.cfm?result_id='+$('##result_id_fixedSearch').val()+'#addedIDs#" target="_blank" class="btn btn-xs btn-secondary px-2 my-2 mx-1" style="padding-top: 1px !important; padding-bottom: 1px !important;">Manage</a>');
-							<cfif isDefined("target_loan_id") and len(target_loan_id) GT 0>
-								$('##fixedmanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="fixedDirectAddPartButton" href="/specimens/changeQueryAddPartsLoan.cfm?result_id='+$('##result_id_fixedSearch').val()+'&transaction_id=#encodeForUrl(target_loan_id)#" target="_blank">Add to Loan #getLoan.loan_number#</a>');
-							<cfelseif isDefined("target_deacc_id") and len(target_deacc_id) GT 0>
-								$('##fixedmanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="fixedDirectDeaccPartButton" href="/specimens/changeQueryDeaccession.cfm?result_id='+$('##result_id_fixedSearch').val()+'&transaction_id=#encodeForUrl(target_deacc_id)#" target="_blank">Deaccession into #getDeaccession.deacc_number#</a>');
+							<cfif len(variables.target_loan_id) GT 0>
+								$('##fixedmanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="fixedDirectAddPartButton" href="/specimens/changeQueryAddPartsLoan.cfm?result_id='+$('##result_id_fixedSearch').val()+'&transaction_id=#encodeForUrl(variables.target_loan_id)#" target="_blank">Add to Loan #getLoan.loan_number#</a>');
+							<cfelseif len(variables.target_deacc_id) GT 0>
+								$('##fixedmanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="fixedDirectDeaccPartButton" href="/specimens/changeQueryDeaccession.cfm?result_id='+$('##result_id_fixedSearch').val()+'&transaction_id=#encodeForUrl(variables.target_deacc_id)#" target="_blank">Deaccession into #getDeaccession.deacc_number#</a>');
 							</cfif>
 						<cfelse>
 							$('##fixedmanageButton').html('');
-							<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+							<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 								$('##fixedmanageButtonExtra').html('');
 							</cfif>
 						</cfif>
@@ -3819,7 +3702,7 @@
 					$("##keywordresultLink").html("");
 					$("##keywordshowhide").html("");
 					$('##keywordmanageButton').html('');
-					<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+					<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 						$('##keywordmanageButtonExtra').html('');
 					</cfif>
 					$('##keywordremoveButtonDiv').html('');
@@ -3993,21 +3876,21 @@
 						}
 						<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_specimens")>
 							<cfset addedIDs = "">
-							<cfif isDefined("target_loan_id") and len(target_loan_id) GT 0>
-								<cfset addedIDs = "&target_loan_id=#encodeForUrl(target_loan_id)#">
+							<cfif len(variables.target_loan_id) GT 0>
+								<cfset addedIDs = "&target_loan_id=#encodeForUrl(variables.target_loan_id)#">
 							</cfif>
-							<cfif isDefined("target_deacc_id") and len(target_deacc_id) GT 0>
-								<cfset addedIDs = "#addedIDs#&target_deacc_id=#encodeForUrl(target_deacc_id)#">
+							<cfif len(variables.target_deacc_id) GT 0>
+								<cfset addedIDs = "#addedIDs#&target_deacc_id=#encodeForUrl(variables.target_deacc_id)#">
 							</cfif>
 							$('##keywordmanageButton').html('<a href="specimens/manageSpecimens.cfm?result_id='+$('##result_id_keywordSearch').val()+'#addedIDs#" target="_blank" class="btn btn-xs btn-secondary my-2 mx-1 px-2" >Manage</a>');
-							<cfif isDefined("target_loan_id") and len(target_loan_id) GT 0>
-								$('##keywordmanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="keywordDirectAddPartButton" href="/specimens/changeQueryAddPartsLoan.cfm?result_id='+$('##result_id_keywordSearch').val()+'&transaction_id=#encodeForUrl(target_loan_id)#" target="_blank">Add to Loan #getLoan.loan_number#</a>');
-							<cfelseif isDefined("target_deacc_id") and len(target_deacc_id) GT 0>
-								$('##keywordmanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="keywordDirectDeaccPartButton" href="/specimens/changeQueryDeaccession.cfm?result_id='+$('##result_id_keywordSearch').val()+'&transaction_id=#encodeForUrl(target_deacc_id)#" target="_blank">Deaccession into #getDeaccession.deacc_number#</a>');
+							<cfif len(variables.target_loan_id) GT 0>
+								$('##keywordmanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="keywordDirectAddPartButton" href="/specimens/changeQueryAddPartsLoan.cfm?result_id='+$('##result_id_keywordSearch').val()+'&transaction_id=#encodeForUrl(variables.target_loan_id)#" target="_blank">Add to Loan #getLoan.loan_number#</a>');
+							<cfelseif len(variables.target_deacc_id) GT 0>
+								$('##keywordmanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="keywordDirectDeaccPartButton" href="/specimens/changeQueryDeaccession.cfm?result_id='+$('##result_id_keywordSearch').val()+'&transaction_id=#encodeForUrl(variables.target_deacc_id)#" target="_blank">Deaccession into #getDeaccession.deacc_number#</a>');
 							</cfif>
 						<cfelse>
 							$('##keywordmanageButton').html('');
-							<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+							<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 								$('##keywordmanageButtonExtra').html('');
 							</cfif>
 						</cfif>
@@ -4072,7 +3955,7 @@
 					$("##builderresultLink").html("");
 					$("##buildershowhide").html("");
 					$('##buildermanageButton').html('');
-					<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+					<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 						$('##buildermanageButtonExtra').html('');
 					</cfif>
 					$('##builderremoveButtonDiv').html('');
@@ -4244,21 +4127,21 @@
 						}
 						<cfif isdefined("session.roles") and listfindnocase(session.roles,"manage_specimens")>
 							<cfset addedIDs = "">
-							<cfif isDefined("target_loan_id") and len(target_loan_id) GT 0>
-								<cfset addedIDs = "&target_loan_id=#encodeForUrl(target_loan_id)#">
+							<cfif len(variables.target_loan_id) GT 0>
+								<cfset addedIDs = "&target_loan_id=#encodeForUrl(variables.target_loan_id)#">
 							</cfif>
-							<cfif isDefined("target_deacc_id") and len(target_deacc_id) GT 0>
-								<cfset addedIDs = "#addedIDs#&target_deacc_id=#encodeForUrl(target_deacc_id)#">
+							<cfif len(variables.target_deacc_id) GT 0>
+								<cfset addedIDs = "#addedIDs#&target_deacc_id=#encodeForUrl(variables.target_deacc_id)#">
 							</cfif>
 							$('##buildermanageButton').html('<a href="specimens/manageSpecimens.cfm?result_id='+$('##result_id_builderSearch').val()+'#addedIDs#" target="_blank" class="btn btn-xs btn-secondary px-2 my-2 mx-1" >Manage</a>');
-							<cfif isDefined("target_loan_id") and len(target_loan_id) GT 0>
-								$('##buildermanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="builderDirectAddPartButton" href="/specimens/changeQueryAddPartsLoan.cfm?result_id='+$('##result_id_builderSearch').val()+'&transaction_id=#encodeForUrl(target_loan_id)#" target="_blank">Add to Loan #getLoan.loan_number#</a>');
-							<cfelseif isDefined("target_deacc_id") and len(target_deacc_id) GT 0>
-								$('##buildermanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="builderDirectDeaccPartButton" href="/specimens/changeQueryDeaccession.cfm?result_id='+$('##result_id_builderSearch').val()+'&transaction_id=#encodeForUrl(target_deacc_id)#" target="_blank">Deaccession into #getDeaccession.deacc_number#</a>');
+							<cfif len(variables.target_loan_id) GT 0>
+								$('##buildermanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="builderDirectAddPartButton" href="/specimens/changeQueryAddPartsLoan.cfm?result_id='+$('##result_id_builderSearch').val()+'&transaction_id=#encodeForUrl(variables.target_loan_id)#" target="_blank">Add to Loan #getLoan.loan_number#</a>');
+							<cfelseif len(variables.target_deacc_id) GT 0>
+								$('##buildermanageButtonExtra').html('<a class="btn btn-xs btn-secondary px-2 my-2 mx-1" id="builderDirectDeaccPartButton" href="/specimens/changeQueryDeaccession.cfm?result_id='+$('##result_id_builderSearch').val()+'&transaction_id=#encodeForUrl(variables.target_deacc_id)#" target="_blank">Deaccession into #getDeaccession.deacc_number#</a>');
 							</cfif>
 						<cfelse>
 							$('##buildermanageButton').html('');
-							<cfif (isDefined("target_loan_id") and len(target_loan_id) GT 0) OR ( isdefined("target_deacc_id") and len(target_deacc_id) GT 0)>
+							<cfif (len(variables.target_loan_id) GT 0) OR ( len(variables.target_deacc_id) GT 0)>
 								$('##buildermanageButtonExtra').html('');
 							</cfif>
 						</cfif>
@@ -4303,8 +4186,8 @@
 
 
 				// If requested in uri, execute search immediately.
-				<cfif isdefined("execute")>
-					<cfswitch expression="#execute#">
+				<cfif len(variables.execute) GT 0>
+					<cfswitch expression="#variables.execute#">
 						<cfcase value="fixed">
 							$('##fixedSearchForm').submit();
 						</cfcase>
@@ -4482,7 +4365,7 @@
 			function gridLoaded(gridId, searchType, whichGrid) {
 				console.log('gridLoaded:' + gridId);
 				var maxZIndex = getMaxZIndex();
-				<cfif isDefined("execute")>
+				<cfif len(variables.execute) GT 0>
 					// race condtions between grid creation and lookup of column visibities may have caused grid to be created with default columns.
 					setColumnVisibilities(window.columnHiddenSettings,gridId);
 				</cfif>
@@ -4732,7 +4615,7 @@
 </cfoutput>
 
 <script src="/shared/js/wikiDrawer.js"></script>
-<cfset action = "search">
+<cfset variables.action = "search">
 <cfoutput>
 	#renderWikiDrawer(action="search", targetWikiPage=thisTargetWikiPage)#
 </cfoutput>
