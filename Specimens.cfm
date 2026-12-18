@@ -39,6 +39,10 @@
 		<cfset variables[parameterName] = url[parameterName]>
 		<cfif len(variables[parameterName]) EQ 0><cfset variables[parameterName] = form[parameterName]></cfif>
 	</cfloop>
+	<!--- Only execute=true runs a search; execute=false or any other value leaves the form unsubmitted. --->
+	<cfif variables.execute NEQ "true">
+		<cfset variables.execute = "">
+	</cfif>
 	<cfset variables.target_loan_number = "">
 	<cfset variables.target_deacc_number = "">
 
