@@ -1,4 +1,10 @@
 <cfinclude template="/includes/_header.cfm">
+<!--- Fields the search form can be prefilled with from url parameters. --->
+<cfset variables.PREFILL_PARAMETERS = "action,collection_id,OIDType">
+<cfloop list="#variables.PREFILL_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
 <cfset title="Specimen Search">
 <cfset metaDesc="Search for museum specimens and observations by taxonomy, identifications, specimen attributes, and usage history.">
 <cfoutput>
@@ -54,24 +60,11 @@
 					<option value=""></option>
 					<option value="/users/Searches.cfm">[ Manage ]</option>
 					<cfloop query="hasCanned">
-						<option value="#url#">#SEARCH_NAME#</option><br />
+						<option value="#encodeForHtml(hasCanned.url)#">#encodeForHtml(hasCanned.search_name)#</option><br />
 					</cfloop>
 				</select>
 			</td>
 		</cfif>
-		<td class="horiz_padding">
-			<span style="color:red;">
-				<cfif #action# is "encumber">
-					<p>You are searching for items to encumber.</p>
-				<cfelseif #action# is "collEvent">
-					<p>You are searching for items to change collecting event.</p>
-				<cfelseif #action# is "identification">
-					<p>You are searching for items to reidentify.</p>
-				<cfelseif #action# is "addAccn">
-					<p>You are searching for items to reaccession.</p>
-				</cfif>
-			</span>
-		</td>
 	</tr>
 </table>
 <form method="post" action="SpecimenResults.cfm" name="SpecData" id="SpecData">
@@ -175,7 +168,7 @@
                         <span class="infolink" id="c_save_showhide">Save current more/fewer options</span>&nbsp;<span id="c_save_showhide_response"></span>
                         </cfif>
 </div>
-<input type="hidden" name="Action" value="#Action#">
+<input type="hidden" name="Action" value="#encodeForHtml(variables.action)#">
 <div class="secDiv" style="border-top: 1px dotted ##ccc;">
 	<cfquery name="ctInst" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" timeout="#Application.short_timeout#">
 		SELECT institution_acronym, collection, collection_id FROM collection
@@ -192,10 +185,10 @@
 		</cfif>
 	</cfquery>
 
-	<cfif isdefined("collection_id") and len(#collection_id#) gt 0>
-		<cfset thisCollId = #collection_id#>
+	<cfif len(variables.collection_id) GT 0>
+		<cfset variables.thisCollId = variables.collection_id>
 	<cfelse>
-		<cfset thisCollId = "">
+		<cfset variables.thisCollId = "">
 	</cfif>
 	<table class="ssrch">
 		<tr>
@@ -215,7 +208,7 @@
 						<option value="">All</option>
 					</cfif>
 					<cfloop query="ctInst">
-						<option <cfif #thisCollId# is #ctInst.collection_id#>
+						<option <cfif variables.thisCollId is ctInst.collection_id>
 					 		selected </cfif>
 							value="#ctInst.collection_id#">
 							#ctInst.collection#</option>
@@ -310,13 +303,13 @@
     		</td>
     		<td class="srch">
     			<select name="OIDType" id="OIDType" size="1"
-    				<cfif isdefined("OIDType") and len(#OIDType#) gt 0>
+					<cfif len(variables.OIDType) GT 0>
     					class="reqdClr" </cfif>>
     				<option value=""></option>
     				<cfloop query="OtherIdType">
     					<option
-    						<cfif isdefined("OIDType") and len(#OIDType#) gt 0>
-    							<cfif #OIDType# is #OtherIdType.other_id_type#>
+							<cfif len(variables.OIDType) GT 0>
+								<cfif variables.OIDType is OtherIdType.other_id_type>
     								selected
     							</cfif>
     						</cfif>
