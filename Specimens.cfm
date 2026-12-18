@@ -1567,11 +1567,35 @@
 																		</script>
 																	</div>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
+																		<cfif len(variables.IssuedByAgent) EQ 0 AND isNumeric(variables.issued_by_agent_id)>
+																			<!--- fill in the agent name when only the agent_id was given --->
+																			<cfquery name="issuedByAgentNameLookup" result="issuedByAgentNameLookup_result" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
+																				SELECT agent_name
+																				FROM preferred_agent_name
+																				WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.issued_by_agent_id#">
+																					AND rownum < 2
+																			</cfquery>
+																			<cfif issuedByAgentNameLookup.recordcount GT 0>
+																				<cfset variables.IssuedByAgent = issuedByAgentNameLookup.agent_name>
+																			</cfif>
+																		</cfif>
 																		<label for="IssuedByAgent">Issued By</label>
 																		<input type="text" id="IssuedByAgent" name="IssuedByAgent" value="#encodeForHtml(variables.IssuedByAgent)#">
 																		<input type="hidden" id="issued_by_agent_id" name="issued_by_agent_id" value="#encodeForHtml(variables.issued_by_agent_id)#">
 																	</div>
 																	<div class="col-12 col-md-4 col-xl-2 mb-1">
+																		<cfif len(variables.IssuedToAgent) EQ 0 AND isNumeric(variables.issued_to_agent_id)>
+																			<!--- fill in the agent name when only the agent_id was given --->
+																			<cfquery name="issuedToAgentNameLookup" result="issuedToAgentNameLookup_result" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
+																				SELECT agent_name
+																				FROM preferred_agent_name
+																				WHERE agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.issued_to_agent_id#">
+																					AND rownum < 2
+																			</cfquery>
+																			<cfif issuedToAgentNameLookup.recordcount GT 0>
+																				<cfset variables.IssuedToAgent = issuedToAgentNameLookup.agent_name>
+																			</cfif>
+																		</cfif>
 																		<label for="IssuedToAgent">Issued To</label>
 																		<input type="text" id="IssuedToAgent" name="IssuedToAgent" value="#encodeForHtml(variables.IssuedToAgent)#">
 																		<input type="hidden" id="issued_to_agent_id" name="issued_to_agent_id" value="#encodeForHtml(variables.issued_to_agent_id)#">
