@@ -1342,14 +1342,14 @@
 															<label for="entered_by">Entered By</label>
 															<!--- lookup agent name --->
 															<cfif len(variables.entered_by) EQ 0 AND len(variables.entered_by_id) GT 0>
-																<cfquery name="lookupEnteredBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupDeterminer_result">
+																<cfquery name="lookupEnteredBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupEnteredBy_result">
 																	SELECT agent_name
 																	FROM preferred_agent_name
 																	WHERE
 																		agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.entered_by_id#">
 																</cfquery>
 																<cfif lookupEnteredBy.recordcount EQ 1>
-																	<cfset variables.entered_by = "=#lookupDeterminer.agent_name#">
+																	<cfset variables.entered_by = "=#lookupEnteredBy.agent_name#">
 																</cfif>
 															</cfif>
 															<input type="hidden" id="entered_by_id" name="entered_by_id" class="data-entry-input" value="#encodeForHtml(variables.entered_by_id)#">
@@ -1378,14 +1378,14 @@
 															<label for="last_edited_person">Last Updated By</label>
 															<!--- lookup agent name --->
 															<cfif len(variables.last_edited_person) EQ 0 AND len(variables.last_edited_person_id) GT 0>
-																<cfquery name="lookupEnteredBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupDeterminer_result">
+																<cfquery name="lookupLastEditedBy" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="lookupLastEditedBy_result">
 																	SELECT agent_name
 																	FROM preferred_agent_name
 																	WHERE
 																		agent_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.last_edited_person_id#">
 																</cfquery>
-																<cfif lookupEnteredBy.recordcount EQ 1>
-																	<cfset variables.last_edited_person = "=#lookupDeterminer.agent_name#">
+																<cfif lookupLastEditedBy.recordcount EQ 1>
+																	<cfset variables.last_edited_person = "=#lookupLastEditedBy.agent_name#">
 																</cfif>
 															</cfif>
 															<input type="hidden" id="last_edited_person_id" name="last_edited_person_id" class="data-entry-input" value="#encodeForHtml(variables.last_edited_person_id)#">
