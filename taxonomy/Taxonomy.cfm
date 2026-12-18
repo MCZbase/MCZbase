@@ -300,12 +300,6 @@ limitations under the License.
 				<div id="scientificNameAndAuthor" class="d-inline"></div>
 				<i class="fas fa-info-circle mr-2" onClick="getMCZDocs('Edit_Taxonomy')" aria-label="help link"></i>
 			</h1>
-			<!---  Check to see if this record currently has a GUID assigned, record so change on edit can be warned --->
-			<cfif len(getTaxa.taxonid) GT 0>
-				<cfset hasTaxonID = true>
-			<cfelse>
-				<cfset hasTaxonID = false>
-			</cfif>
 			<div>
 				<a class="btn btn-info btn-xs" href="/name/#encodeForURL(getTaxa.scientific_name)#" target="_blank">View Details</a>
 				<span tabindex="0"><em> Placed in:</em> <span id="full_taxon_name_span">#encodeForHTML(ListDeleteAt(getTaxa.full_taxon_name,ListLen(getTaxa.full_taxon_name," ")," "))#</span></span>
@@ -649,13 +643,12 @@ limitations under the License.
 							countCharsLeft('taxon_remarks', 4000, 'length_taxon_remarks');
 						});
 						function saveEdits(confirmClicked=false){ 
-							<cfif hasTaxonId>
-								if (!confirmClicked && $("##taxonid").val()==$("##taxonid_link").attr("data-saved-guid")) {
-								 	// GUID value has not changed from the initial value, but record changes are being saved, provide warning dialog.
+								var savedTaxonId = $("##taxonid_link").attr("data-saved-guid") || "";
+								if (!confirmClicked && savedTaxonId.length > 0 && $("##taxonid").val()==savedTaxonId) {
+									// The taxon has a saved taxonID that is not being changed, but record changes are being saved, provide warning dialog.
 									confirmDialog("This taxon record is linked to an authority with a taxonID value.  Changes to the taxon name (but not the higher taxonomy) should only be made to conform the name with authority.", "Confirm Edits to taxon with GUID", function(){ saveEdits(true); } )
 								} else { 
-							</cfif>
-									// no taxonid on page load, or confirm edit clicked.
+									// no saved taxonid, the taxonid is being changed, or confirm edit clicked.
 									var sourcetext = $('##source_authority').val();
 									var taxonid = $('##taxon_name_id').val();
 									var subgenus = $('##subgenus').val();
@@ -709,9 +702,7 @@ limitations under the License.
 											}
 										});
 									}
-							<cfif hasTaxonId>
 								}
-							</cfif>
 						};
 						$( document ).ready(function(){
 							loadTaxonName(#taxon_name_id#,'scientificNameAndAuthor');
