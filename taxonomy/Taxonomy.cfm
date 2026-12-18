@@ -56,6 +56,7 @@ limitations under the License.
 <!-------------------------------------------------------------------------------------------------->
 <cfinclude template = "/shared/_header.cfm">
 <cfinclude template="/taxonomy/component/functions.cfc" runOnce="true">
+<cfinclude template="/shared/component/vocab_control.cfc" runOnce="true"><!--- For getGuidControlHtml --->
 <cfquery name="ctInfRank" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 	select infraspecific_rank from ctinfraspecific_rank order by infraspecific_rank
 </cfquery>
@@ -299,12 +300,6 @@ limitations under the License.
 				<div id="scientificNameAndAuthor" class="d-inline"></div>
 				<i class="fas fa-info-circle mr-2" onClick="getMCZDocs('Edit_Taxonomy')" aria-label="help link"></i>
 			</h1>
-			<!---  Check to see if this record currently has a GUID assigned, record so change on edit can be warned --->
-			<cfif len(getTaxa.taxonid) GT 0>
-				<cfset hasTaxonID = true>
-			<cfelse>
-				<cfset hasTaxonID = false>
-			</cfif>
 			<div>
 				<a class="btn btn-info btn-xs" href="/name/#encodeForURL(getTaxa.scientific_name)#" target="_blank">View Details</a>
 				<span tabindex="0"><em> Placed in:</em> <span id="full_taxon_name_span">#encodeForHTML(ListDeleteAt(getTaxa.full_taxon_name,ListLen(getTaxa.full_taxon_name," ")," "))#</span></span>
@@ -377,177 +372,21 @@ limitations under the License.
 						</div>
 					</div>
 					<div class="row mx-0 mt-0 mb-3">
-						<div class="col-12 col-md-5 px-0 pb-2 pt-1 mt-1">
-							<label for="taxonid" class="data-entry-label pt-1">GUID for Taxon (dwc:taxonID)</label>
-							<cfset pattern = "">
-							<cfset placeholder = "">
-							<cfset regex = "">
-							<cfset replacement = "">
-							<cfset searchlink = "" >
-							<cfset searchtext = "" >
-							<cfset searchclass = "" >
-							<cfloop query="ctguid_type_taxon">
-								<cfif gettaxa.taxonid_guid_type is ctguid_type_taxon.guid_type OR ctguid_type_taxon.recordcount EQ 1 >
-									<cfset searchlink = ctguid_type_taxon.search_uri & getTaxa.scientific_name >
-									<cfif len(gettaxa.taxonid) GT 0>
-										<cfset searchtext = "&nbsp; Edit GUID &nbsp;" >
-										<cfset searchclass = 'class="small btn btn-xs btn-secondary editGuidButton"' >
-									<cfelse>
-										<cfset searchtext = "Find GUID" >
-										<cfset searchclass = 'class="small btn btn-xs pl-2 pr-3 btn-secondary findGuidButton external"' >
-									</cfif>
-								</cfif>
-							</cfloop>
-							<div class="col-6 col-xl-3 px-0 float-left">
-								<select name="taxonid_guid_type" id="taxonid_guid_type" class="data-entry-select">
-									<cfif searchtext EQ "">
-										<option value=""></option>
-									</cfif>
-									<cfloop query="ctguid_type_taxon">
-										<cfset sel="">
-										<cfif gettaxa.taxonid_guid_type is ctguid_type_taxon.guid_type OR ctguid_type_taxon.recordcount EQ 1 >
-											<cfset sel="selected='selected'">
-											<cfset placeholder = "#ctguid_type_taxon.placeholder#">
-											<cfset pattern = "#ctguid_type_taxon.pattern_regex#">
-											<cfset regex = "#ctguid_type_taxon.resolver_regex#">
-											<cfset replacement = "#ctguid_type_taxon.resolver_replacement#">
-										</cfif>
-										<option #sel# value="#ctguid_type_taxon.guid_type#">#ctguid_type_taxon.guid_type#</option>
-									</cfloop>
-								</select>
-							</div>
-							<div class="col-auto px-0 float-left"> 
-								<a href="#searchlink#" id="taxonid_search" target="_blank" #searchclass# >#searchtext# </a> 
-							</div>
-							<div class="col-12 col-md-11 col-xl-6 pl-0 pr-1 float-left">
-								<input type="text" name="taxonid" id="taxonid" value="#gettaxa.taxonid#" 
-									placeholder="#placeholder#" pattern="#pattern#" title="Enter a guid in the form #placeholder#" class="data-entry-input">
-								<cfif len(regex) GT 0 >
-									<cfset link = REReplace(gettaxa.taxonid,regex,replacement)>
-								<cfelse>
-									<cfset link = gettaxa.taxonid>
-								</cfif>
-								<a id="taxonid_link" href="#link#" target="_blank" class="px-2 wrapurl py-0 d-block small90 line-height-sm mt-1">#gettaxa.taxonid#</a> 
-								<script>
-									$(document).ready(function () { 
-										if ($('##taxonid').val().length > 0) {
-											$('##taxonid').hide();
-											$('##taxonid_link').show();
-										} else { 
-											$('##taxonid').show();
-											$('##taxonid_link').hide();
-										}
-										$('##taxonid_search').click(function (evt) { 
-											switchGuidEditToFind('taxonid','taxonid_search','taxonid_link',evt);
-										});
-										$('##taxonid_guid_type').change(function () { 
-											// On selecting a guid_type, remove an existing guid value.
-											$('##taxonid').val("");
-											$('##taxonid').show();
-											// On selecting a guid_type, change the pattern.
-											getGuidTypeInfo($('##taxonid_guid_type').val(), 'taxonid', 'taxonid_link','taxonid_search',getLowestTaxon());
-										});
-										$('##taxonid').blur( function () { 
-											// On loss of focus for input, validate against the regex, update link
-											getGuidTypeInfo($('##taxonid_guid_type').val(), 'taxonid', 'taxonid_link','taxonid_search',getLowestTaxon());
-										});
-										$('##species').change(function () { 
-											// On changing species name, update search.
-											getGuidTypeInfo($('##taxonid_guid_type').val(), 'taxonid', 'taxonid_link','taxonid_search',getLowestTaxon());
-										});
-										$('##genus').change(function () { 
-											// On changing species name, update search.
-											getGuidTypeInfo($('##taxonid_guid_type').val(), 'taxonid', 'taxonid_link','taxonid_search',getLowestTaxon());
-										});
-									});
-								</script> 
-							</div>
+						<div class="col-12 col-md-5 px-0 pb-2 pt-1 mt-1 pr-md-2">
+							#getGuidControlHtml(fieldName="taxonid", appliesTo="taxonomy.taxonid", legend="GUID for Taxon (dwc:taxonID)", guid=gettaxa.taxonid, guidType=gettaxa.taxonid_guid_type, searchName=gettaxa.scientific_name)#
+							<script>
+								$(document).ready(function () {
+									initGuidControl('taxonid', getLowestTaxon, '##genus, ##species');
+								});
+							</script>
 						</div>
 						<div class="col-12 col-md-7 px-0 mt-1 mb-0 pt-1 pb-2">
-							<label for="scientificnameid" class="data-entry-label pt-1">GUID for Nomenclatural Act (dwc:scientificNameID)</label>
-							<cfset pattern = "">
-							<cfset placeholder = "">
-							<cfset regex = "">
-							<cfset replacement = "">
-							<cfset searchlink = "" >
-							<cfset searchtext = "" >
-							<cfset searchclass = "" >
-							<cfloop query="ctguid_type_scientificname">
-								<cfif gettaxa.scientificnameid_guid_type is ctguid_type_scientificname.guid_type OR ctguid_type_scientificname.recordcount EQ 1 >
-									<cfset searchlink = ctguid_type_scientificname.search_uri & gettaxa.scientific_name >
-									<cfif len(gettaxa.scientificnameid) GT 0>
-										<cfset searchtext = "&nbsp; Edit GUID &nbsp;" >
-										<cfset searchclass = 'class="btn btn-xs small btn-secondary editGuidButton"' >
-									<cfelse>
-										<cfset searchtext = "Find GUID" >
-										<cfset searchclass = 'class="btn btn-xs small btn-secondary findGuidButton external"' >
-									</cfif>
-								</cfif>
-							</cfloop>
-							<div class="col-6 col-xl-2 px-0 float-left">
-								<select name="scientificnameid_guid_type" id="scientificnameid_guid_type" class="data-entry-select" >
-									<cfif searchtext EQ "">
-										<option value=""></option>
-									</cfif>
-									<cfloop query="ctguid_type_scientificname">
-										<cfset sel="">
-										<cfif gettaxa.scientificnameid_guid_type is ctguid_type_scientificname.guid_type OR ctguid_type_scientificname.recordcount EQ 1 >
-											<cfset sel="selected='selected'">
-											<cfset placeholder = "#ctguid_type_scientificname.placeholder#">
-											<cfset pattern = "#ctguid_type_scientificname.pattern_regex#">
-											<cfset regex = "#ctguid_type_scientificname.resolver_regex#">
-											<cfset replacement = "#ctguid_type_scientificname.resolver_replacement#">
-										</cfif>
-										<option #sel# value="#ctguid_type_scientificname.guid_type#">#ctguid_type_scientificname.guid_type#</option>
-									</cfloop>
-								</select>
-							</div>
-							<div class="col-auto px-0 float-left">
-								<a href="#searchlink#" id="scientificnameid_search" target="_blank" #searchclass#>#searchtext# </a>
-							</div>
-							<div class="col-12 col-xl-8 pl-0 pr-1 float-left">
-								<input type="text" name="scientificnameid" class="data-entry-input" id="scientificnameid" value="#gettaxa.scientificnameid#" 
-									placeholder="#placeholder#" 
-									pattern="#pattern#" title="Enter a guid in the form #placeholder#">
-								<cfif len(regex) GT 0 >
-									<cfset link = REReplace(gettaxa.scientificnameid,regex,replacement)>
-								<cfelse>
-									<cfset link = gettaxa.scientificnameid>
-								</cfif>
-								<a id="scientificnameid_link" href="#link#" target="_blank" class="px-2 py-0 d-block wrapurl small90 line-height-sm mt-1">#gettaxa.scientificnameid#</a> 
-								<script>
-									$(document).ready(function () { 
-										if ($('##scientificnameid').val().length > 0) {
-											$('##scientificnameid').hide();
-											$('##scientificnameid_link').show();
-										} else { 
-											$('##scientificnameid').show();
-											$('##scientificnameid_link').hide();
-										}
-										$('##scientificnameid_search').click(function (evt) { 
-											switchGuidEditToFind('scientificnameid','scientificnameid_search','scientificnameid_link',evt);
-										});
-										$('##scientificnameid_guid_type').change( function () { 
-											// On selecting a guid_type, remove an existing guid value.
-											$('##scientificnameid').val("");
-											// On selecting a guid_type, change the pattern.
-											getGuidTypeInfo($('##scientificnameid_guid_type').val(), 'scientificnameid', 'scientificnameid_link','scientificnameid_search',getLowestTaxon());
-										});
-										$('##scientificnameid').blur( function () { 
-											// On loss of focus for input, validate against the regex, update link
-											getGuidTypeInfo($('##scientificnameid_guid_type').val(), 'scientificnameid', 'scientificnameid_link','scientificnameid_search',getLowestTaxon());
-										});
-										$('##species').change( function () { 
-											// On changing species name, update the search link.
-											getGuidTypeInfo($('##scientificnameid_guid_type').val(), 'scientificnameid', 'scientificnameid_link','scientificnameid_search',getLowestTaxon());
-										});
-										$('##genus').change( function () { 
-											// On changing species name, update the search link.
-											getGuidTypeInfo($('##scientificnameid_guid_type').val(), 'scientificnameid', 'scientificnameid_link','scientificnameid_search',getLowestTaxon());
-										});
-									});
-								</script> 
-							</div>
+							#getGuidControlHtml(fieldName="scientificnameid", appliesTo="taxonomy.scientificnameid", legend="GUID for Nomenclatural Act (dwc:scientificNameID)", guid=gettaxa.scientificnameid, guidType=gettaxa.scientificnameid_guid_type, searchName=gettaxa.scientific_name)#
+							<script>
+								$(document).ready(function () {
+									initGuidControl('scientificnameid', getLowestTaxon, '##genus, ##species');
+								});
+							</script>
 						</div>
 					</div>
 					<div class="form-row"><!--- organize layout so that phylum, class, order, family stack in same column --->
@@ -781,7 +620,6 @@ limitations under the License.
 								onkeyup="countCharsLeft('taxon_remarks', 4000, 'length_taxon_remarks');"
 								rows="3" class="data-entry-textarea col-12 autogrow">#encodeForHTML(gettaxa.taxon_remarks)#</textarea>
 						</div>
-					</div>
 					<script>
 						// Make all textareas currently defined autogrow as text is entered.
 						$("textarea").keyup(autogrow);
@@ -791,6 +629,14 @@ limitations under the License.
 						});
 					</script>
 					<script>
+						/** Return the values of the taxon form other than the taxonID and its type, to detect
+						 * whether anything else has changed since the page loaded or was last saved.
+						 * @return the serialized form values.
+						 */
+						function taxonFormValuesOtherThanTaxonId() {
+							return $('##taxon_form').find(':input').not('##taxonid, ##taxonid_guid_type').serialize();
+						};
+						var savedTaxonFormValues = "";
 						function changed(){
 							$('##saveResultDiv').html('Unsaved changes.');
 							$('##saveResultDiv').addClass('text-danger');
@@ -803,15 +649,16 @@ limitations under the License.
 							$('##taxon_form select').on("change",changed);
 							$('##taxon_remarks').on("change",changed);
 							countCharsLeft('taxon_remarks', 4000, 'length_taxon_remarks');
+							savedTaxonFormValues = taxonFormValuesOtherThanTaxonId();
 						});
 						function saveEdits(confirmClicked=false){ 
-							<cfif hasTaxonId>
-								if (!confirmClicked && $("##taxonid").val()=="#gettaxa.taxonid#") { 
-								 	// GUID value has not changed from the initial value, but record changes are being saved, provide warning dialog.
+								var savedTaxonId = $("##taxonid_link").attr("data-saved-guid") || "";
+								var otherValuesChanged = taxonFormValuesOtherThanTaxonId() != savedTaxonFormValues;
+								if (!confirmClicked && savedTaxonId.length > 0 && $("##taxonid").val()==savedTaxonId && otherValuesChanged) {
+									// The taxon has a saved taxonID that is not being changed, but other values are, so the taxonID may no longer apply: provide warning dialog.
 									confirmDialog("This taxon record is linked to an authority with a taxonID value.  Changes to the taxon name (but not the higher taxonomy) should only be made to conform the name with authority.", "Confirm Edits to taxon with GUID", function(){ saveEdits(true); } )
 								} else { 
-							</cfif>
-									// no taxonid on page load, or confirm edit clicked.
+									// no saved taxonid, the taxonid is being changed, or confirm edit clicked.
 									var sourcetext = $('##source_authority').val();
 									var taxonid = $('##taxon_name_id').val();
 									var subgenus = $('##subgenus').val();
@@ -845,6 +692,9 @@ limitations under the License.
 												$('##saveResultDiv').removeClass('text-warning');
 												loadTaxonName(#getTaxa.taxon_name_id#,'scientificNameAndAuthor');
 												updateHigher();
+												guidSaved('taxonid');
+												savedTaxonFormValues = taxonFormValuesOtherThanTaxonId();
+												guidSaved('scientificnameid');
 											},
 											error: function(jqXHR,textStatus,error){
 												$('##saveResultDiv').html('Error.');
@@ -863,9 +713,7 @@ limitations under the License.
 											}
 										});
 									}
-							<cfif hasTaxonId>
 								}
-							</cfif>
 						};
 						$( document ).ready(function(){
 							loadTaxonName(#taxon_name_id#,'scientificNameAndAuthor');
@@ -1552,148 +1400,21 @@ limitations under the License.
 						</div>
 					</div>
 					<div class="row mx-0 mx-md-1 mt-2 mb-3">
-						<div class="col-12 col-md-5 px-0 mb-0 pb-2 pt-1 mt-2">
-							<label for="taxonid" class="data-entry-label">GUID for Taxon (dwc:taxonID)</label>
-							<cfset pattern = "">
-							<cfset placeholder = "">
-							<cfset regex = "">
-							<cfset replacement = "">
-							<cfset searchlink = "" >
-							<cfset searchtext = "" >
-							<cfset searchclass = "" >
-							<cfloop query="ctguid_type_taxon">
-								<cfif getClonedFromTaxon.taxonid_guid_type is ctguid_type_taxon.guid_type OR ctguid_type_taxon.recordcount EQ 1 >
-									<cfset searchlink = ctguid_type_taxon.search_uri & getClonedFromTaxon.scientific_name >
-									<cfset searchtext = "Find GUID" >
-									<cfset searchclass = 'class="btn btn-xs small btn-secondary findGuidButton external"' >
-								</cfif>
-							</cfloop>
-							<div class="col-6 col-xl-3 px-0 float-left">
-								<select name="taxonid_guid_type" id="taxonid_guid_type" class="data-entry-select">
-									<cfif searchtext EQ "">
-										<option value=""></option>
-									</cfif>
-									<cfloop query="ctguid_type_taxon">
-										<cfset sel="">
-										<cfif getClonedFromTaxon.taxonid_guid_type is ctguid_type_taxon.guid_type OR ctguid_type_taxon.recordcount EQ 1 >
-											<cfset sel="selected='selected'">
-											<cfset placeholder = "#ctguid_type_taxon.placeholder#">
-											<cfset pattern = "#ctguid_type_taxon.pattern_regex#">
-											<cfset regex = "#ctguid_type_taxon.resolver_regex#">
-											<cfset replacement = "#ctguid_type_taxon.resolver_replacement#">
-										</cfif>
-										<option #sel# value="#ctguid_type_taxon.guid_type#">#ctguid_type_taxon.guid_type#</option>
-									</cfloop>
-								</select>
-							</div>
-							<div class="col-auto px-0 float-left"> 
-								<a href="#searchlink#" id="taxonid_search" target="_blank" #searchclass# >#searchtext# </a> 
-							</div>
-							<div class="col-12 col-xl-6 pl-0 float-left">
-								<input type="text" name="taxonid" id="taxonid" value="" 
-									placeholder="#placeholder#" pattern="#pattern#" title="Enter a guid in the form #placeholder#" 
-									class="data-entry-input small">
-								<a id="taxonid_link" href="" target="_blank" class="px-2 small py-0 d-block line-height-sm mt-1"></a> 
-								<script>
-									$(document).ready(function(){ 
-										$('##taxonid').show();
-										$('##taxonid_link').hide();
-										$('##taxonid_search').click(function (evt) { 
-											switchGuidEditToFind('taxonid','taxonid_search','taxonid_link',evt);
-										});
-										$('##taxonid_guid_type').change(function () { 
-											// On selecting a guid_type, remove an existing guid value.
-											$('##taxonid').val("");
-											$('##taxonid').show();
-											// On selecting a guid_type, change the pattern.
-											getGuidTypeInfo($('##taxonid_guid_type').val(), 'taxonid', 'taxonid_link','taxonid_search',getLowestTaxon());
-										});
-										$('##taxonid').blur( function () { 
-											// On loss of focus for input, validate against the regex, update link
-											getGuidTypeInfo($('##taxonid_guid_type').val(), 'taxonid', 'taxonid_link','taxonid_search',getLowestTaxon());
-										});
-										$('##species').change(function () { 
-											// On changing species name, update search.
-											getGuidTypeInfo($('##taxonid_guid_type').val(), 'taxonid', 'taxonid_link','taxonid_search',getLowestTaxon());
-										});
-										$('##genus').change(function () { 
-											// On changing species name, update search.
-											getGuidTypeInfo($('##taxonid_guid_type').val(), 'taxonid', 'taxonid_link','taxonid_search',getLowestTaxon());
-										});
-									});
-								</script> 
-							</div>
+						<div class="col-12 col-md-5 px-0 mb-0 pb-2 pt-1 mt-2 pr-md-2">
+							#getGuidControlHtml(fieldName="taxonid", appliesTo="taxonomy.taxonid", legend="GUID for Taxon (dwc:taxonID)", guidType=getClonedFromTaxon.taxonid_guid_type, searchName=getClonedFromTaxon.scientific_name)#
+							<script>
+								$(document).ready(function () {
+									initGuidControl('taxonid', getLowestTaxon, '##genus, ##species');
+								});
+							</script>
 						</div>
 						<div class="col-12 col-md-7 mb-0 px-0 pb-2 pt-1 mt-2">
-							<label for="scientificnameid" class="data-entry-label">GUID for Nomenclatural Act (dwc:scientificNameID)</label>
-							<cfset pattern = "">
-							<cfset placeholder = "">
-							<cfset regex = "">
-							<cfset replacement = "">
-							<cfset searchlink = "" >
-							<cfset searchtext = "" >
-							<cfset searchclass = "" >
-							<cfloop query="ctguid_type_scientificname">
-								<cfif getClonedFromTaxon.scientificnameid_guid_type is ctguid_type_scientificname.guid_type OR ctguid_type_scientificname.recordcount EQ 1 >
-									<cfset searchlink = ctguid_type_scientificname.search_uri & getClonedFromTaxon.scientific_name >
-									<cfset searchtext = "Find GUID" >
-									<cfset searchclass = 'class="btn btn-xs btn-secondary small findGuidButton external"' >
-								</cfif>
-							</cfloop>
-							<div class="col-6 col-xl-3 px-0 float-left">
-								<select name="scientificnameid_guid_type" id="scientificnameid_guid_type" class="data-entry-select" >
-									<cfif searchtext EQ "">
-										<option value=""></option>
-									</cfif>
-									<cfloop query="ctguid_type_scientificname">
-										<cfset sel="">
-										<cfif getClonedFromTaxon.scientificnameid_guid_type is ctguid_type_scientificname.guid_type OR ctguid_type_scientificname.recordcount EQ 1 >
-											<cfset sel="selected='selected'">
-											<cfset placeholder = "#ctguid_type_scientificname.placeholder#">
-											<cfset pattern = "#ctguid_type_scientificname.pattern_regex#">
-											<cfset regex = "#ctguid_type_scientificname.resolver_regex#">
-											<cfset replacement = "#ctguid_type_scientificname.resolver_replacement#">
-										</cfif>
-										<option #sel# value="#ctguid_type_scientificname.guid_type#">#ctguid_type_scientificname.guid_type#</option>
-									</cfloop>
-								</select>
-							</div>
-							<div class="col-auto px-0 float-left">
-								<a href="#searchlink#" id="scientificnameid_search" target="_blank" #searchclass#>#searchtext# </a>
-							</div>
-							<div class="col-12 col-xl-7 pl-0 float-left">
-								<input type="text" name="scientificnameid" class="data-entry-input small" id="scientificnameid" value="" 
-									placeholder="#placeholder#" 
-									pattern="#pattern#" title="Enter a guid in the form #placeholder#">
-								<a id="scientificnameid_link" href="" target="_blank" class="px-2 py-0 d-block small line-height-sm mt-1"></a> 
-								<script>
-									$(document).ready(function () { 
-										$('##scientificnameid').show();
-										$('##scientificnameid_link').hide();
-										$('##scientificnameid_search').click(function (evt) { 
-											switchGuidEditToFind('scientificnameid','scientificnameid_search','scientificnameid_link',evt);
-										});
-										$('##scientificnameid_guid_type').change( function () { 
-											// On selecting a guid_type, remove an existing guid value.
-											$('##scientificnameid').val("");
-											// On selecting a guid_type, change the pattern.
-											getGuidTypeInfo($('##scientificnameid_guid_type').val(), 'scientificnameid', 'scientificnameid_link','scientificnameid_search',getLowestTaxon());
-										});
-										$('##scientificnameid').blur( function () { 
-											// On loss of focus for input, validate against the regex, update link
-											getGuidTypeInfo($('##scientificnameid_guid_type').val(), 'scientificnameid', 'scientificnameid_link','scientificnameid_search',getLowestTaxon());
-										});
-										$('##species').change( function () { 
-											// On changing species name, update the search link.
-											getGuidTypeInfo($('##scientificnameid_guid_type').val(), 'scientificnameid', 'scientificnameid_link','scientificnameid_search',getLowestTaxon());
-										});
-										$('##genus').change( function () { 
-											// On changing species name, update the search link.
-											getGuidTypeInfo($('##scientificnameid_guid_type').val(), 'scientificnameid', 'scientificnameid_link','scientificnameid_search',getLowestTaxon());
-										});
-									});
-								</script> 
-							</div>
+							#getGuidControlHtml(fieldName="scientificnameid", appliesTo="taxonomy.scientificnameid", legend="GUID for Nomenclatural Act (dwc:scientificNameID)", guidType=getClonedFromTaxon.scientificnameid_guid_type, searchName=getClonedFromTaxon.scientific_name)#
+							<script>
+								$(document).ready(function () {
+									initGuidControl('scientificnameid', getLowestTaxon, '##genus, ##species');
+								});
+							</script>
 						</div>
 					</div>
 					<div class="form-row"><!--- organize layout so that phylum, class, order, family stack in same column --->

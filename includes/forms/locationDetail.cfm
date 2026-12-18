@@ -1,3 +1,9 @@
+<!--- Loaded into a popup by expand() on showLocality.cfm, with one of these ids. --->
+<cfset variables.ID_PARAMETERS = "geog_auth_rec_id,locality_id,collecting_event_id">
+<cfloop list="#variables.ID_PARAMETERS#" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
 <cfinclude template="/includes/_frameHeader.cfm">
 </div><!--- close the header div --->
 <style>
@@ -129,12 +135,14 @@ content: ": ";
 			locality.locality_id=geology_attributes.locality_id(+) and
 			geology_attributes.GEO_ATT_DETERMINER_ID=gdet.agent_id(+) and
 			locality.locality_id=collecting_event.locality_id(+) and
-			<cfif isdefined("geog_auth_rec_id") and len(geog_auth_rec_id) gt 0>
-				geog_auth_rec.geog_auth_rec_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#geog_auth_rec_id#">
-			<cfelseif isdefined("locality_id") and len(locality_id) gt 0>
-				locality.locality_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#locality_ID#">
-			<cfelseif isdefined("collecting_event_id") and len(collecting_event_id) gt 0>
-				collecting_event.collecting_event_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collecting_event_id#">
+			<cfif len(variables.geog_auth_rec_id) gt 0>
+				geog_auth_rec.geog_auth_rec_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.geog_auth_rec_id#">
+			<cfelseif len(variables.locality_id) gt 0>
+				locality.locality_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.locality_id#">
+			<cfelseif len(variables.collecting_event_id) gt 0>
+				collecting_event.collecting_event_id= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collecting_event_id#">
+			<cfelse>
+				1 = 0
 			</cfif>
 	</cfquery>
 	<cfquery name="geog" dbtype="query">
@@ -241,7 +249,7 @@ content: ": ";
 				</cfif>
 			</cfloop>
 		</div>
-		<cfif isdefined("locality_id") or isdefined("collecting_event_id")>
+		<cfif len(variables.locality_id) gt 0 or len(variables.collecting_event_id) gt 0>
 			<cfquery name="locality" dbtype="query">
 				select
                                         LOCALITY_ID,
@@ -607,7 +615,7 @@ content: ": ";
 				</div>
 			</cfif>
 		</cfif>
-		<cfif isdefined("collecting_event_id")>
+		<cfif len(variables.collecting_event_id) gt 0>
 			<cfquery name="event" dbtype="query">
 				select
 					BEGAN_DATE,
