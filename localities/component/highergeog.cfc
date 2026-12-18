@@ -20,6 +20,7 @@ Functions supporting editing higher geographies.
 --->
 <cfcomponent>
 <cfinclude template="/shared/component/functions.cfc" runOnce="true"><!--- For getCommentForField, reportError --->
+<cfinclude template="/shared/component/vocab_control.cfc" runOnce="true"><!--- For getGuidControlHtml --->
 <cf_rolecheck>
 
 <cffunction name="getGeographyUsesHtml" returntype="string" access="remote" returnformat="plain">
@@ -180,11 +181,6 @@ Functions supporting editing higher geographies.
 	<cfthread name="editCreateGeogFormThread#tn#">
 		<cfoutput>
 			<cftry>
-				<cfquery name="ctguid_type_highergeography" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-					SELECT guid_type, placeholder, pattern_regex, resolver_regex, resolver_replacement, search_uri
-				   FROM ctguid_type
-				   WHERE applies_to like '%geog_auth_rec.highergeographyid%'
-				</cfquery>
 				<cfif isdefined('clone_from_geog_auth_rec_id') AND len(clone_from_geog_auth_rec_id) GT 0>
 					<cfquery name="lookupHigherGeog" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						SELECT 
@@ -506,82 +502,19 @@ Functions supporting editing higher geographies.
 					</div>
 				</div>
 				<div class="form-row mx-1 px-1 border rounded pt-1 my-2">
-					<div class="col-9 col-md-8 col-xl-4 my-2" >
-						<label for="highergeographyid" class="data-entry-label mb1px">Authority for Higher Geography GUID</label>
-						<cfset pattern = "">
-						<cfset placeholder = "">
-						<cfset regex = "">
-						<cfset replacement = "">
-						<cfset searchlink = "" >
-						<cfset searchtext = "" >
-						<cfset searchclass = "" >
-						<cfloop query="ctguid_type_highergeography">
-							<cfif (isDefined("lookupHigherGeog") AND lookupHigherGeog.highergeographyid_guid_type is ctguid_type_highergeography.guid_type) OR ctguid_type_highergeography.recordcount EQ 1 >
-								<cfset searchlink = ctguid_type_highergeography.search_uri & lookupHigherGeog.higher_geog >
-								<cfif len(lookupHigherGeog.highergeographyid) GT 0>
-									<cfset searchtext = "Edit" >
-									<cfset searchclass = 'class="btn btn-xs btn-secondary editGuidButton"' >
-								<cfelse>
-									<cfset searchtext = "Find GUID" >
-									<cfset searchclass = 'class="btn btn-xs btn-secondary findGuidButton external"' >
-								</cfif>
-							</cfif>
-						</cfloop>
-						<select name="highergeographyid_guid_type" id="highergeographyid_guid_type" class="data-entry-select">
-							<cfif searchtext EQ "">
-								<option value=""></option>
-							</cfif>
-							<cfloop query="ctguid_type_highergeography">
-								<cfset sel="">
-			 						<cfif (isDefined("lookupHigherGeog") AND lookupHigherGeog.highergeographyid_guid_type is ctguid_type_highergeography.guid_type) OR ctguid_type_highergeography.recordcount EQ 1 >
-										<cfset sel="selected='selected'">
-										<cfset placeholder = "#ctguid_type_highergeography.placeholder#">
-										<cfset pattern = "#ctguid_type_highergeography.pattern_regex#">
-										<cfset regex = "#ctguid_type_highergeography.resolver_regex#">
-										<cfset replacement = "#ctguid_type_highergeography.resolver_replacement#">
-									</cfif>
-								<option #sel# value="#ctguid_type_highergeography.guid_type#">#ctguid_type_highergeography.guid_type#</option>
-							</cfloop>
-						</select>
-					</div>
-					<div class="col-2 col-md-auto mb-2 my-md-2">
-						<label for="highergeographyid" class="data-entry-label">Action</label>
-						<a href="#searchlink#" id="highergeographyid_search" target="_blank" #searchclass# >#searchtext#</a>
-					</div>
-					<div class="col-12 col-md-10 my-2 col-xl-6">
-						<label class="data-entry-label mb1px">dwc:highergeographyID</label>
-						<cfif isDefined("lookupHigherGeog")><cfset hgeogid = lookupHigherGeog.highergeographyid><cfelse><cfset hgeogid=""></cfif>
-						<cfif NOT isDefined("regex")><cfset regex=""></cfif>
-						<input name="highergeographyid" id="highergeographyid" value="#hgeogid#" placeholder="#placeholder#" pattern="#pattern#" title="Enter a guid in the form #placeholder#" class="data-entry-input">
-						<cfif len(regex) GT 0 >
-							<cfset link = REReplace(hgeogid,regex,replacement)>
-						<cfelse>
-							<cfset link = hgeogid>
+					<div class="col-12 my-2">
+						<cfset guidValue = "">
+						<cfset guidTypeValue = "">
+						<cfset guidSearchName = "">
+						<cfif isDefined("lookupHigherGeog")>
+							<cfset guidValue = lookupHigherGeog.highergeographyid>
+							<cfset guidTypeValue = lookupHigherGeog.highergeographyid_guid_type>
+							<cfset guidSearchName = lookupHigherGeog.higher_geog>
 						</cfif>
-						<a id="highergeographyid_link" href="#link#" target="_blank" class="pl-1 mt3px pr-5 pb-1 hints small95">#hgeogid#</a>
+						#getGuidControlHtml(fieldName="highergeographyid", appliesTo="geog_auth_rec.highergeographyid", legend="GUID for Higher Geography (dwc:highergeographyID)", guid=guidValue, guidType=guidTypeValue, searchName=guidSearchName)#
 						<script>
 							$(document).ready(function () {
-								if ($('##highergeographyid').val().length > 0) {
-									$('##highergeographyid').hide();
-								}
-								$('##highergeographyid_search').click(function (evt) {
-									switchGuidEditToFind('highergeographyid','highergeographyid_search','highergeographyid_link',evt);
-								});
-								$('##highergeographyid_guid_type').change(function () {
-									// On selecting a guid_type, remove an existing guid value.
-									$('##highergeographyid').val("");
-									$('##highergeographyid').show();
-									// On selecting a guid_type, change the pattern.
-									getGuidTypeInfo($('##highergeographyid_guid_type').val(), 'highergeographyid', 'highergeographyid_link','highergeographyid_search',getLowestGeography());
-								});
-								$('##highergeographyid').blur( function () {
-									// On loss of focus for input, validate against the regex, update link
-									getGuidTypeInfo($('##highergeographyid_guid_type').val(), 'highergeographyid', 'highergeographyid_link','highergeographyid_search',getLowestGeography());
-								});
-								$('.geoginput').change(function () {
-									// On changing any geography input field name, update search.
-									getGuidTypeInfo($('##highergeographyid_guid_type').val(), 'highergeographyid', 'highergeographyid_link','highergeographyid_search',getLowestGeography());
-								});
+								initGuidControl('highergeographyid', getLowestGeography, '.geoginput');
 							});
 						</script>
 					</div>
@@ -722,7 +655,7 @@ Functions supporting editing higher geographies.
 				<cfif len(#wkt_polygon#) GT 0>
 					wkt_polygon = <cfqueryparam cfsqltype="CF_SQL_CLOB" value="#wkt_polygon#">,
 				</cfif>
-				<cfif len(#highergeographyid_guid_type#) GT 0>
+				<cfif len(#highergeographyid_guid_type#) GT 0 AND len(#highergeographyid#) GT 0>
 					highergeographyid_guid_type = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#highergeographyid_guid_type#">,
 				<cfelse>
 					highergeographyid_guid_type = null,

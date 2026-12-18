@@ -2404,7 +2404,7 @@ limitations under the License.
 						<cfelse>
 							, agent_remarks = null
 						</cfif>
-						<cfif len(#agentguid_guid_type#) gt 0>
+						<cfif len(#agentguid_guid_type#) gt 0 AND len(#agentguid#) gt 0>
 							, agentguid_guid_type = <cfqueryparam cfsqltype='CF_SQL_VARCHAR' value='#agentguid_guid_type#'>
 						<cfelse>
 							, agentguid_guid_type = null

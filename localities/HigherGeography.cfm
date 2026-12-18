@@ -134,6 +134,7 @@ limitations under the License.
 								<script>
 									function reloadHigherGeographyBlocks() { 
 										updateHigherGeographySummary('#geog_auth_rec_id#','summary');	
+										guidSaved('highergeographyid');
 									}
 									function reloadMap()  {
 										loadHigherGeographyMapHTML('#geog_auth_rec_id#','mapDiv');
@@ -307,7 +308,7 @@ limitations under the License.
 					<cfelse>
 						NULL,
 					</cfif>
-					<cfif len(#highergeographyid_guid_type#) gt 0>
+					<cfif len(#highergeographyid_guid_type#) gt 0 AND len(#highergeographyid#) gt 0>
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#highergeographyid_guid_type#">,
 					<cfelse>
 						NULL,
