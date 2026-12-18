@@ -1,5 +1,14 @@
 <cfheader name="Cache-Control" value="no-cache, must-revalidate">
 <cfset usealternatehead="DataEntry">
+<!--- Request parameters: each arrives by GET (links, the address DEAjax.js records) or by POST (the
+	start page's form).  CFGRIDKEY is the bulkloader grid's name for collection_object_id. --->
+<cfloop list="action,collection_object_id,CFGRIDKEY,pMode" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0><cfset variables[parameterName] = form[parameterName]></cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0><cfset variables.action = "nothing"></cfif>
 <cfinclude template="/includes/_header.cfm">
 <div id="msg"></div>
 <!--- Set MAXTEMPLATE to the largest value of a collection_id that is used as bulkloader.collection_object_id as a template --->
@@ -64,25 +73,25 @@ Some Totally Random String Data .....
 <cfif variables.mayEditOthers AND isDefined("adminForUsers") AND len(adminForUsers) GT 0>
 	<cfset variables.permittedUsers = adminForUsers>
 </cfif>
-<cfif isdefined("CFGRIDKEY") and not isdefined("collection_object_id")>
-	<cfset collection_object_id = CFGRIDKEY>
+<cfif len(variables.collection_object_id) EQ 0 AND len(variables.CFGRIDKEY) GT 0>
+	<cfset variables.collection_object_id = variables.CFGRIDKEY>
 </cfif>
 <cfset collid = 1>
-<cfif not isdefined("pMode") or len(pMode) is 0>
+<cfif len(variables.pMode) EQ 0>
 	<!--- pModes are "enter" for new records, and "edit" for existing records --->
 	<!--- There are three expected states affecting actions that can be taken on a record:
 	      pMode=enter, unfixedRequiredElement=false
 	      pMode=edit, unfixedRequiredElement=false (validation tests passed)
 	      pMode=enter, unfixedRequiredElement=true (validation tests failed)
 	--->
-	<cfset pMode = "enter">
-	<cfset unfixedRequiredElement = "false"><!--- Flag indicating a problem with a required element of this record. --->
+	<cfset variables.pMode = "enter">
+	<cfset variables.unfixedRequiredElement = "false"><!--- Flag indicating a problem with a required element of this record. --->
 </cfif>
 <!--- TODO:  Refactor all of the dateformat statements to use a single configuration constant specific to the installation rather than a hardcoded date format "yyyy-mm-dd" for Arctos and  "dd mm yyyy" for MCZbase.  --->
 <!--cfset thisDate = #dateformat(now(),"dd mmm yyyy")#-->
 <cfset thisDate = #dateformat(now(),"yyyy-mm-dd")#>
 <!--------------------------------   default page    ---------------------------------------------------->
-<cfif action is "nothing">
+<cfif variables.action EQ "nothing">
 
     <div class="welcome">
 	<cfoutput>
@@ -100,11 +109,11 @@ Some Totally Random String Data .....
 		</cfif>
 		<!--- If a collection isn't showing up, check collection for a row, bulkloader for a template row, and set MAXTEMPLATE above. --->
 		<cfquery name="c" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-			select * from collection where collection_id <= #MAXTEMPLATE#  ORDER BY COLLECTION
+			select * from collection where collection_id <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#MAXTEMPLATE#"> ORDER BY COLLECTION
 		</cfquery>
 		<cfloop query="c">
 			<cfquery  name="isBL" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-				select * from bulkloader where collection_object_id = #collection_id#
+				select * from bulkloader where collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#c.collection_id#">
 			</cfquery>
 			<cfif isBl.recordcount is 0>
                 <!--- use this to set up DEFAULTS and "prime" the bulkloader ---->
@@ -114,7 +123,7 @@ Some Totally Random String Data .....
 						institution_acronym,
 						collection_cde,
 						loaded) VALUES (
-						#collection_id#,
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#c.collection_id#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#institution_acronym#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection_cde#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(institution_acronym)# #ucase(collection_cde)# TEMPLATE">)
@@ -124,7 +133,7 @@ Some Totally Random String Data .....
 			    <!--- move the barged-in record and create template --->
 				<cfquery name="move" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					update bulkloader set collection_object_id = bulkloader_PKEY.nextval
-					where collection_object_id = #collection_id#
+					where collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#c.collection_id#">
 				</cfquery>
 				<cfquery name="prime" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					insert into bulkloader (
@@ -132,7 +141,7 @@ Some Totally Random String Data .....
 						institution_acronym,
 						collection_cde,
 						loaded) VALUES (
-						#collection_id#,
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#c.collection_id#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#institution_acronym#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection_cde#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(institution_acronym)# #ucase(collection_cde)# TEMPLATE">)
@@ -197,28 +206,23 @@ Some Totally Random String Data .....
 	</cfoutput>
     </div>
 </cfif>
-<cfif action is "saveCust">
-	<cfdump var=#form#>
-</cfif>
 <!------------ editEnterData --------------------------------------------------------------------------------------------->
-<cfif action is "editEnterData">
+<cfif variables.action EQ "editEnterData">
     <cf_showMenuOnly>
 	<cfoutput>
 		<!---#collection_object_id#--->
-		<cfif not isdefined("collection_object_id") or len(collection_object_id) is 0>
+		<cfif len(variables.collection_object_id) EQ 0>
 			you don't have an ID. <cfabort>
 		</cfif>
-		<!--- Checked here because the key is compared against MAXTEMPLATE below and reaches
-			bulk_check_one's argument list, where a bind gives this driver no column to type
-			against. --->
-		<cfif NOT isNumeric(collection_object_id)>
+		<!--- Checked here because the key is compared numerically against MAXTEMPLATE below. --->
+		<cfif NOT isNumeric(variables.collection_object_id)>
 			<cfthrow type="InvalidParameter" message="collection_object_id must be numeric.">
 		</cfif>
 		<cfquery name="data" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT * 
 			FROM bulkloader 
-			WHERE collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-			<cfif collection_object_id GT MAXTEMPLATE>
+			WHERE collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+			<cfif variables.collection_object_id GT MAXTEMPLATE>
 				<!--- A caller who manages no collection may open only their own staged records.  The
 					key arrives in the request, so without this any staged record could be loaded by
 					id whatever the browse page offered.  Templates, whose key is at or below
@@ -237,9 +241,9 @@ Some Totally Random String Data .....
 			<cfthrow type="InvalidParameter" message="No staged record with that id that you may work on.">
 		</cfif>
 		<!---  Was hard coded magic number, value of 50 in v3.9 then 30 in v2.5.1  --->
-		<cfif collection_object_id GT #MAXTEMPLATE#>
+		<cfif variables.collection_object_id GT MAXTEMPLATE>
 			<cfquery name="chk" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-				select bulk_check_one(#collection_object_id#) rslt from dual
+				select bulk_check_one(<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">) rslt from dual
 			</cfquery>
 			<cfset loadedMsg=chk.rslt>
 		<cfelse>
@@ -509,7 +513,7 @@ Some Totally Random String Data .....
                         <!--- cat item IDs --->
 						<tr>
                             <td valign="top" <cfif collection_cde is "Mala">style="background-color: ##5698e2;padding-bottom: 4px;"</cfif><cfif collection_cde is "IZ">style="background-color: ##cd991c;padding-bottom: 4px;"</cfif><cfif collection_cde is "Mamm">style="background-color: ##eff2a4;padding-bottom: 4px;"</cfif><cfif collection_cde is "Ich">style="background-color: ##98c9eb;padding-bottom: 4px;"</cfif><cfif collection_cde is "Orn">style="background-color: ##e68250;padding-bottom: 4px;"</cfif><cfif collection_cde is "IP">style="background-color: ##b8a4bc"</cfif><cfif collection_cde is "VP">style="background-color: ##b9b69e;padding-bottom: 4px;"</cfif><cfif collection_cde is "Herp">style="background-color: ##92a462;padding-bottom: 4px;"</cfif><cfif collection_cde is "Cryo">style="background-color: ##cbd9ee;padding-bottom: 4px;"</cfif><cfif collection_cde is "Ent">style="background-color: ##eedecb;padding-bottom: 4px;"</cfif><cfif collection_cde is "MCZ">style="background-color: ##a5acbf"</cfif><cfif collection_cde is "SC">style="background-color: ##c8bee8;padding-bottom: 4px;"</cfif>>
-								<div id="modeDisplayDiv"><cfif len(#loadedMsg#)gt 0>FIX<cfelse>#ucase(pMode)#</cfif></div>
+								<div id="modeDisplayDiv"><cfif len(#loadedMsg#)gt 0>FIX<cfelse>#encodeForHtml(ucase(variables.pMode))#</cfif></div>
                                     &nbsp;&nbsp;<b>#institution_acronym#:#collection_cde#</b>
 
 								<!---
@@ -1983,7 +1987,7 @@ Some Totally Random String Data .....
 <!--- TODO: Evaluate if the logic in v2.5.1 line 3417 to 3536 has been refactored out to supporting functions or if it needs to be incorporated --->
 
 <cfif len(loadedMsg) gt 0>
-	<cfset pMode = 'edit'>
+	<cfset variables.pMode = 'edit'>
 </cfif>
 
 <cfset loadedMsg = replace(loadedMsg,"'","`","all")>
@@ -1991,11 +1995,11 @@ Some Totally Random String Data .....
 	var MAXTEMPLATE = #MAXTEMPLATE#;
 	switchActive('#orig_lat_long_units#');
 	highlightErrors('#encodeForJavaScript(trim(loadedMsg))#');
-	changeMode('#encodeForJavaScript(pMode)#', '#encodeForJavaScript(trim(loadedMsg))#');
+	changeMode('#encodeForJavaScript(variables.pMode)#', '#encodeForJavaScript(trim(loadedMsg))#');
 	pickedLocality();
 	setAttributeControls();
 </script>
-<cfif isdefined("session.rememberLastOtherId") and session.rememberLastOtherId is 1 and pMode is "enter">
+<cfif isdefined("session.rememberLastOtherId") and session.rememberLastOtherId is 1 and variables.pMode EQ "enter">
 	<cftry>
 		<cfset cVal="">
 		<cfif isnumeric(other_id_num_5)>
@@ -2005,11 +2009,11 @@ Some Totally Random String Data .....
 			<cfset cVal = left(other_id_num_5,1) & temp>
 		</cfif>
 		<script language="javascript" type="text/javascript">
-			var cid = document.getElementById('other_id_num_5').value='#cVal#';
+			var cid = document.getElementById('other_id_num_5').value='#encodeForJavaScript(cVal)#';
 		</script>
 	<cfcatch>
-		<cfmail to="bhaley@oeb.harvard.edu" subject="data entry catch" from="wtf@#Application.fromEmail#" type="html">
-			other_id_num_5: #other_id_num_5#
+		<cfmail to="#Application.PageProblemEmail#" subject="data entry catch" from="wtf@#Application.fromEmail#" type="html">
+			other_id_num_5: #encodeForHtml(other_id_num_5)#
 			<cfdump var=#cfcatch#>
 		</cfmail>
 	</cfcatch>
