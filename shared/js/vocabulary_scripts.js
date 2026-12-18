@@ -59,7 +59,7 @@ function initGuidControl(fieldName, searchTextFunction, nameSelector) {
 };
 
 /** After a successful save, record the guid in the input as the saved guid, and show it as the
- * link beneath the input if the input is still shown.
+ * link (hidden if the guid was removed).
  *
  * @param fieldName the name of the guid field, as passed to initGuidControl().
  */
@@ -71,9 +71,7 @@ function guidSaved(fieldName) {
 		href = link.attr("href");
 	}
 	link.attr("data-saved-guid", guid).attr("data-saved-href", href);
-	if ($('#'+fieldName).is(':visible')) {
-		showSavedGuidLink(fieldName+'_link');
-	}
+	showSavedGuidLink(fieldName+'_link');
 };
 
 /** Show the saved guid as a link, or hide the link if there is no saved guid.
@@ -180,9 +178,10 @@ function switchGuidEditToFind(inputControl, searchControl, linkControl, evt) {
 	}
 };
 
-/** Handle a change of guid type: remove the existing guid, which belongs to the old type, show
- * the guid input if a type is selected (hide it if not), keep the saved guid in view as the
- * link, and look up the pattern, placeholder and search for the new type.
+/** Handle a change of guid type: remove the existing guid, which belongs to the old type, and
+ * look up the pattern, placeholder and search for the new type.  With a type selected, the input
+ * is shown with the saved guid as the link beneath it; with no type, both are hidden, as the
+ * guid will be removed on save and the saved guid shown alone would look as if it were kept.
  *
  * @param typeControl the id for the select of guid types, without # id selector.
  * @param inputControl the id for the guid text input, without # id selector.
@@ -195,11 +194,12 @@ function changeGuidType(typeControl, inputControl, linkControl, searchControl, s
 	var guidType = $('#'+typeControl).val() || "";
 	$('#'+inputControl).val("");
 	$('#'+inputControl).toggle(guidType.length > 0);
-	showSavedGuidLink(linkControl);
 	setGuidSearchMode(searchControl, 'find');
 	if (guidType.length > 0) {
+		showSavedGuidLink(linkControl);
 		getGuidTypeInfo(guidType, inputControl, linkControl, searchControl, searchText);
 	} else {
+		$('#'+linkControl).hide();
 		$('#'+inputControl).removeAttr("pattern").attr("placeholder", "").attr("title", "Enter a guid");
 		$('#'+searchControl).attr("href", "").attr("data-search-uri", "").hide();
 	}
