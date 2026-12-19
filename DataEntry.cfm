@@ -1,5 +1,14 @@
 <cfheader name="Cache-Control" value="no-cache, must-revalidate">
 <cfset usealternatehead="DataEntry">
+<!--- Request parameters: each arrives by GET (links, the address DEAjax.js records) or by POST (the
+	start page's form).  CFGRIDKEY is the bulkloader grid's name for collection_object_id. --->
+<cfloop list="action,collection_object_id,CFGRIDKEY,pMode" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0><cfset variables[parameterName] = form[parameterName]></cfif>
+</cfloop>
+<cfif len(variables.action) EQ 0><cfset variables.action = "nothing"></cfif>
 <cfinclude template="/includes/_header.cfm">
 <div id="msg"></div>
 <!--- Set MAXTEMPLATE to the largest value of a collection_id that is used as bulkloader.collection_object_id as a template --->
@@ -64,25 +73,25 @@ Some Totally Random String Data .....
 <cfif variables.mayEditOthers AND isDefined("adminForUsers") AND len(adminForUsers) GT 0>
 	<cfset variables.permittedUsers = adminForUsers>
 </cfif>
-<cfif isdefined("CFGRIDKEY") and not isdefined("collection_object_id")>
-	<cfset collection_object_id = CFGRIDKEY>
+<cfif len(variables.collection_object_id) EQ 0 AND len(variables.CFGRIDKEY) GT 0>
+	<cfset variables.collection_object_id = variables.CFGRIDKEY>
 </cfif>
 <cfset collid = 1>
-<cfif not isdefined("pMode") or len(pMode) is 0>
+<cfif len(variables.pMode) EQ 0>
 	<!--- pModes are "enter" for new records, and "edit" for existing records --->
 	<!--- There are three expected states affecting actions that can be taken on a record:
 	      pMode=enter, unfixedRequiredElement=false
 	      pMode=edit, unfixedRequiredElement=false (validation tests passed)
 	      pMode=enter, unfixedRequiredElement=true (validation tests failed)
 	--->
-	<cfset pMode = "enter">
-	<cfset unfixedRequiredElement = "false"><!--- Flag indicating a problem with a required element of this record. --->
+	<cfset variables.pMode = "enter">
+	<cfset variables.unfixedRequiredElement = "false"><!--- Flag indicating a problem with a required element of this record. --->
 </cfif>
 <!--- TODO:  Refactor all of the dateformat statements to use a single configuration constant specific to the installation rather than a hardcoded date format "yyyy-mm-dd" for Arctos and  "dd mm yyyy" for MCZbase.  --->
 <!--cfset thisDate = #dateformat(now(),"dd mmm yyyy")#-->
 <cfset thisDate = #dateformat(now(),"yyyy-mm-dd")#>
 <!--------------------------------   default page    ---------------------------------------------------->
-<cfif action is "nothing">
+<cfif variables.action EQ "nothing">
 
     <div class="welcome">
 	<cfoutput>
@@ -100,11 +109,11 @@ Some Totally Random String Data .....
 		</cfif>
 		<!--- If a collection isn't showing up, check collection for a row, bulkloader for a template row, and set MAXTEMPLATE above. --->
 		<cfquery name="c" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-			select * from collection where collection_id <= #MAXTEMPLATE#  ORDER BY COLLECTION
+			select * from collection where collection_id <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#MAXTEMPLATE#"> ORDER BY COLLECTION
 		</cfquery>
 		<cfloop query="c">
 			<cfquery  name="isBL" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-				select * from bulkloader where collection_object_id = #collection_id#
+				select * from bulkloader where collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#c.collection_id#">
 			</cfquery>
 			<cfif isBl.recordcount is 0>
                 <!--- use this to set up DEFAULTS and "prime" the bulkloader ---->
@@ -114,7 +123,7 @@ Some Totally Random String Data .....
 						institution_acronym,
 						collection_cde,
 						loaded) VALUES (
-						#collection_id#,
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#c.collection_id#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#institution_acronym#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection_cde#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(institution_acronym)# #ucase(collection_cde)# TEMPLATE">)
@@ -124,7 +133,7 @@ Some Totally Random String Data .....
 			    <!--- move the barged-in record and create template --->
 				<cfquery name="move" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					update bulkloader set collection_object_id = bulkloader_PKEY.nextval
-					where collection_object_id = #collection_id#
+					where collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#c.collection_id#">
 				</cfquery>
 				<cfquery name="prime" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					insert into bulkloader (
@@ -132,7 +141,7 @@ Some Totally Random String Data .....
 						institution_acronym,
 						collection_cde,
 						loaded) VALUES (
-						#collection_id#,
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#c.collection_id#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#institution_acronym#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection_cde#">,
 						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(institution_acronym)# #ucase(collection_cde)# TEMPLATE">)
@@ -182,11 +191,11 @@ Some Totally Random String Data .....
 						<cfquery name="temp" dbtype="query">
 							select collection from c where institution_acronym=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#instAc#"> and collection_cde=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collnCde#">
 						</cfquery>
-						<option value="#theId#">Your Last #temp.collection#</option>
+						<option value="#encodeForHtml(theId)#">Your Last #encodeForHtml(temp.collection)#</option>
 					</cfloop>
 				</cfif>
 				<cfloop query="c">
-					<option value="#collection_id#">Enter a new  #institution_acronym# #collection# Record</option>
+					<option value="#encodeForHtml(collection_id)#">Enter a new  #encodeForHtml(institution_acronym)# #encodeForHtml(collection)# Record</option>
 				</cfloop>
 			</select>
 			<input class="lnkBtn" type="submit" onmouseover="this.className='lnkBtn btnhov'"
@@ -197,28 +206,23 @@ Some Totally Random String Data .....
 	</cfoutput>
     </div>
 </cfif>
-<cfif action is "saveCust">
-	<cfdump var=#form#>
-</cfif>
 <!------------ editEnterData --------------------------------------------------------------------------------------------->
-<cfif action is "editEnterData">
+<cfif variables.action EQ "editEnterData">
     <cf_showMenuOnly>
 	<cfoutput>
 		<!---#collection_object_id#--->
-		<cfif not isdefined("collection_object_id") or len(collection_object_id) is 0>
+		<cfif len(variables.collection_object_id) EQ 0>
 			you don't have an ID. <cfabort>
 		</cfif>
-		<!--- Checked here because the key is compared against MAXTEMPLATE below and reaches
-			bulk_check_one's argument list, where a bind gives this driver no column to type
-			against. --->
-		<cfif NOT isNumeric(collection_object_id)>
+		<!--- Checked here because the key is compared numerically against MAXTEMPLATE below. --->
+		<cfif NOT isNumeric(variables.collection_object_id)>
 			<cfthrow type="InvalidParameter" message="collection_object_id must be numeric.">
 		</cfif>
 		<cfquery name="data" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			SELECT * 
 			FROM bulkloader 
-			WHERE collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
-			<cfif collection_object_id GT MAXTEMPLATE>
+			WHERE collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+			<cfif variables.collection_object_id GT MAXTEMPLATE>
 				<!--- A caller who manages no collection may open only their own staged records.  The
 					key arrives in the request, so without this any staged record could be loaded by
 					id whatever the browse page offered.  Templates, whose key is at or below
@@ -237,9 +241,9 @@ Some Totally Random String Data .....
 			<cfthrow type="InvalidParameter" message="No staged record with that id that you may work on.">
 		</cfif>
 		<!---  Was hard coded magic number, value of 50 in v3.9 then 30 in v2.5.1  --->
-		<cfif collection_object_id GT #MAXTEMPLATE#>
+		<cfif variables.collection_object_id GT MAXTEMPLATE>
 			<cfquery name="chk" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-				select bulk_check_one(#collection_object_id#) rslt from dual
+				select bulk_check_one(<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">) rslt from dual
 			</cfquery>
 			<cfset loadedMsg=chk.rslt>
 		<cfelse>
@@ -486,22 +490,22 @@ Some Totally Random String Data .....
 			<!--- The literal rather than the boolean: ColdFusion renders a boolean as YES, and the
 				reads above test for "true", so the round trip would rest on YES and true comparing
 				equal.  Which record set to navigate; revalidated against roles on each request. --->
-			<input type="hidden" name="showAllUsers" value="#variables.showAllUsersField#" id="showAllUsers">
+			<input type="hidden" name="showAllUsers" value="#encodeForHtml(variables.showAllUsersField)#" id="showAllUsers">
 			<!--- The filters that narrow that set, posted back so it survives a save whole.  They are
 				re-read and re-validated on arrival like any other request value, and they carry the
 				quote stripped form, which stripping again leaves alone. --->
 			<input type="hidden" name="accn2" value="#encodeForHtml(variables.accn2)#" id="accn2">
 			<input type="hidden" name="colln2" value="#encodeForHtml(variables.colln2)#" id="colln2">
 			<input type="hidden" name="enteredby2" value="#encodeForHtml(variables.enteredby2)#" id="enteredby2">
-			<input type="hidden" name="collection_cde" value="#collection_cde#" id="collection_cde">
-			<input type="hidden" name="institution_acronym" value="#institution_acronym#" id="institution_acronym">
-			<input type="hidden" name="collection_object_id" value="#collection_object_id#"  id="collection_object_id"/>
+			<input type="hidden" name="collection_cde" value="#encodeForHtml(collection_cde)#" id="collection_cde">
+			<input type="hidden" name="institution_acronym" value="#encodeForHtml(institution_acronym)#" id="institution_acronym">
+			<input type="hidden" name="collection_object_id" value="#encodeForHtml(collection_object_id)#"  id="collection_object_id"/>
 			<input type="hidden" name="loaded" value="waiting approval"  id="loaded"/>
             <table width="100%" id="theTable" style="display:show;height: auto; ">
                 <!--- whole page table --->
 				<tr>
 					<td colspan="2" style="border-bottom: 1px solid black; " align="center">
-						<div id="loadedMsgDiv">#loadedMsg#</div>
+						<div id="loadedMsgDiv">#encodeForHtml(loadedMsg)#</div>
 					</td>
 				</tr>
 				<tr><td width="50%" valign="top"><!--- left top of page --->
@@ -509,8 +513,8 @@ Some Totally Random String Data .....
                         <!--- cat item IDs --->
 						<tr>
                             <td valign="top" <cfif collection_cde is "Mala">style="background-color: ##5698e2;padding-bottom: 4px;"</cfif><cfif collection_cde is "IZ">style="background-color: ##cd991c;padding-bottom: 4px;"</cfif><cfif collection_cde is "Mamm">style="background-color: ##eff2a4;padding-bottom: 4px;"</cfif><cfif collection_cde is "Ich">style="background-color: ##98c9eb;padding-bottom: 4px;"</cfif><cfif collection_cde is "Orn">style="background-color: ##e68250;padding-bottom: 4px;"</cfif><cfif collection_cde is "IP">style="background-color: ##b8a4bc"</cfif><cfif collection_cde is "VP">style="background-color: ##b9b69e;padding-bottom: 4px;"</cfif><cfif collection_cde is "Herp">style="background-color: ##92a462;padding-bottom: 4px;"</cfif><cfif collection_cde is "Cryo">style="background-color: ##cbd9ee;padding-bottom: 4px;"</cfif><cfif collection_cde is "Ent">style="background-color: ##eedecb;padding-bottom: 4px;"</cfif><cfif collection_cde is "MCZ">style="background-color: ##a5acbf"</cfif><cfif collection_cde is "SC">style="background-color: ##c8bee8;padding-bottom: 4px;"</cfif>>
-								<div id="modeDisplayDiv"><cfif len(#loadedMsg#)gt 0>FIX<cfelse>#ucase(pMode)#</cfif></div>
-                                    &nbsp;&nbsp;<b>#institution_acronym#:#collection_cde#</b>
+								<div id="modeDisplayDiv"><cfif len(#loadedMsg#)gt 0>FIX<cfelse>#encodeForHtml(ucase(variables.pMode))#</cfif></div>
+                                    &nbsp;&nbsp;<b>#encodeForHtml(institution_acronym)#:#encodeForHtml(collection_cde)#</b>
 
 								<!---
 								<span class="f11a">Coll:</span>
@@ -522,12 +526,12 @@ Some Totally Random String Data .....
 								</select>
 								--->
 								<span id="catNumLbl" class="f11a">Cat##</span>
-								<input type="text" name="cat_num" value="#cat_num#" title="CAT_NUM" size="11" id="cat_num">
+								<input type="text" name="cat_num" value="#encodeForHtml(cat_num)#" title="CAT_NUM" size="11" id="cat_num">
 								<cfif isdefined("session.CustomOtherIdentifier") and len(#session.CustomOtherIdentifier#) gt 0>
 									<span id="d_other_id_num_type_5">
-										<span class="f11a">#session.CustomOtherIdentifier#</span>
-										<input type="hidden" name="other_id_num_type_5" value="#session.CustomOtherIdentifier#" id="other_id_num_type_5" />
-										<input type="text" name="other_id_num_5" value="#other_id_num_5#" size="8" id="other_id_num_5">
+										<span class="f11a">#encodeForHtml(session.CustomOtherIdentifier)#</span>
+										<input type="hidden" name="other_id_num_type_5" value="#encodeForHtml(session.CustomOtherIdentifier)#" id="other_id_num_type_5" />
+										<input type="text" name="other_id_num_5" value="#encodeForHtml(other_id_num_5)#" size="8" id="other_id_num_5">
 									<!---	<span id="rememberLastId">
 											<cfif isdefined("session.rememberLastOtherId") and session.rememberLastOtherId is 1>
 												<span class="infoLink" onclick="rememberLastOtherId(0)">Nevermind</span>
@@ -538,7 +542,7 @@ Some Totally Random String Data .....
 									</span>
 								</cfif>
 								<span class="f11a">Accn</span>
-								<input type="text" name="accn" title="ACCN" value="#accn#" size="9" class="reqdClr" id="accn" onchange="isGoodAccn();">
+								<input type="text" name="accn" title="ACCN" value="#encodeForHtml(accn)#" size="9" class="reqdClr" id="accn" onchange="isGoodAccn();">
 								<!--- TODO: link /dataentry/customizeDataEntry.cfm here, with id customizeForm, which changeMode
 									shows only in entry mode, once that page is opened to data_entry. --->
                             <cfif isdefined("session.CustomOtherIdentifier") and len(#session.CustomOtherIdentifier#) gt 0><br></cfif> &nbsp;<input type="hidden" name="mask_record" value="0" />
@@ -567,7 +571,7 @@ Some Totally Random String Data .....
 								</td>
 								<td  id="d_collector_agent_#i#" nowrap="nowrap">
 									<span class="f11a">#i#</span>
-									<input title="COLLECTOR_AGENT_#i#" type="text" name="collector_agent_#i#" value="#evaluate("data.collector_agent_" & i)#"
+									<input title="COLLECTOR_AGENT_#i#" type="text" name="collector_agent_#i#" value="#encodeForHtml(evaluate("data.collector_agent_" & i))#"
 										<cfif i is 1>class="reqdClr"</cfif> id="collector_agent_#i#"
 										onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 										onkeypress="return noenter(event);">
@@ -594,10 +598,10 @@ Some Totally Random String Data .....
 										<option value=""></option>
 										<cfloop query="ctOtherIdType">
 											<option <cfif evaluate("data.other_id_num_type_" & i) is ctOtherIdType.other_id_type> selected="selected" </cfif>
-												value="#other_id_type#">#other_id_type#</option>
+												value="#encodeForHtml(other_id_type)#">#encodeForHtml(other_id_type)#</option>
 										</cfloop>
 									</select>
-									<input type="text" name="other_id_num_#i#" title="OTHER_ID_NUM_#i#" value="#evaluate("data.other_id_num_" & i)#" id="other_id_num_#i#">
+									<input type="text" name="other_id_num_#i#" title="OTHER_ID_NUM_#i#" value="#encodeForHtml(evaluate("data.other_id_num_" & i))#" id="other_id_num_#i#">
 								</td>
 							</tr>
 						</cfloop>
@@ -613,7 +617,7 @@ Some Totally Random String Data .....
 								<span class="f11a">Scientific&nbsp;Name</span>
 							</td>
 							<td width="100%">
-								<input type="text" title="TAXON_NAME" name="taxon_name" value="#taxon_name#" class="reqdClr" size="40"
+								<input type="text" title="TAXON_NAME" name="taxon_name" value="#encodeForHtml(taxon_name)#" class="reqdClr" size="40"
 									id="taxon_name"
 									onchange="taxaPickOptional('nothing',this.id,'dataEntry',this.value)">
 							</td>
@@ -621,7 +625,7 @@ Some Totally Random String Data .....
 						<tr>
 							<td align="right"><span class="f11a">ID By</span></td>
 							<td>
-								<input type="text" name="id_made_by_agent" value="#id_made_by_agent#" class="reqdClr" size="40"
+								<input type="text" name="id_made_by_agent" value="#encodeForHtml(id_made_by_agent)#" class="reqdClr" size="40"
 									id="id_made_by_agent" title="ID_MADE_BY_AGENT"
 									onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 									onkeypress="return noenter(event);">
@@ -634,7 +638,7 @@ Some Totally Random String Data .....
 								<select name="nature_of_id" class="reqdClr" id="NATURE_OF_ID" title="NATURE_OF_ID">
 									<cfloop query="ctnature">
 										<option <cfif data.nature_of_id is ctnature.nature_of_id> selected="selected" </cfif>
-											value="#ctnature.nature_of_id#">#ctnature.nature_of_id#</option>
+											value="#encodeForHtml(ctnature.nature_of_id)#">#encodeForHtml(ctnature.nature_of_id)#</option>
 									</cfloop>
 								</select>
 							</td>
@@ -642,7 +646,7 @@ Some Totally Random String Data .....
 						<tr>
 							<td align="right"><span class="f11a">Date</span></td>
 							<td>
-								<input type="text" name="made_date" value="#made_date#" id="made_date" title="MADE_DATE" style="width: 154px;">
+								<input type="text" name="made_date" value="#encodeForHtml(made_date)#" id="made_date" title="MADE_DATE" style="width: 154px;">
 								<span class="infoLink" onclick="copyAllDates('made_date');">Copy2All</span>
 							</td>
 						</tr>
@@ -660,7 +664,7 @@ Some Totally Random String Data .....
 							</td>
 							<td align="right"><span class="f11a">Higher Geog</span></td>
 							<td>
-								<input type="text" name="higher_geog" title="HIGHER_GEOG" class="reqdClr" id="higher_geog" value="#higher_geog#" size="75"
+								<input type="text" name="higher_geog" title="HIGHER_GEOG" class="reqdClr" id="higher_geog" value="#encodeForHtml(higher_geog)#" size="75"
 									onchange="getGeog('nothing',this.id,'dataEntry',this.value)">
 							</td>
 						</tr>
@@ -668,7 +672,7 @@ Some Totally Random String Data .....
 							<td align="right"><span class="f11a">Spec&nbsp;Locality&nbsp;</span></td>
 							<td nowrap="nowrap">
 								<input type="text" name="spec_locality" title="SPEC_LOCALITY" class="reqdClr"
-									id="spec_locality"	value="#stripQuotes(spec_locality)#" size="75">
+									id="spec_locality"	value="#encodeForHtml(spec_locality)#" size="75">
 							</td>
 						</tr>
 
@@ -707,16 +711,16 @@ Some Totally Random String Data .....
 								<span class="infoLink"
 									onClick="copyVerbatim($('##verbatim_date').val());"> >> </span>
 								<span class="f11a">Begin</span>
-								<input type="text" name="began_date" class="reqdClr" title="BEGAN_DATE" value="#began_date#" id="began_date" size="10">
+								<input type="text" name="began_date" class="reqdClr" title="BEGAN_DATE" value="#encodeForHtml(began_date)#" id="began_date" size="10">
 								<span class="infoLink" onclick="copyAllDates('began_date');">Copy2All</span>
 								<span class="f11a">End</span>
-								<input type="text" name="ended_date" title="ENDED_DATE" class="reqdClr" value="#ended_date#" id="ended_date" size="10">
+								<input type="text" name="ended_date" title="ENDED_DATE" class="reqdClr" value="#encodeForHtml(ended_date)#" id="ended_date" size="10">
 								<span class="infoLink" onclick="copyAllDates('ended_date');">Copy2All</span>
 							</td>
 						</tr>
                          <tr>
                             <td align="right"><span class="f11a">Collecting Time</span></td>
-                            <td><input type="text" name="collecting_time" title="COLLECTING_TIME" value="#collecting_time#" id="collecting_time" size="14"></td>
+                            <td><input type="text" name="collecting_time" title="COLLECTING_TIME" value="#encodeForHtml(collecting_time)#" id="collecting_time" size="14"></td>
 						</tr>
 						<tr>
 						<tr>
@@ -728,7 +732,7 @@ Some Totally Random String Data .....
 								<table>
 									<tr>
 										<td>
-											<input type="text" name="collecting_method" value="#collecting_method#" title="COLLECTING_METHOD" id="collecting_method">
+											<input type="text" name="collecting_method" value="#encodeForHtml(collecting_method)#" title="COLLECTING_METHOD" id="collecting_method">
 										</td>
 										<td align="right"><span class="f11a">Collecting Source</span></td>
 										<td>
@@ -749,7 +753,7 @@ Some Totally Random String Data .....
 												<cfloop query="ctcollecting_source">
 													<option
 														<cfif collecting_source is thisCollSrc> selected </cfif>
-														value="#collecting_source#">#collecting_source#</option>
+														value="#encodeForHtml(collecting_source)#">#encodeForHtml(collecting_source)#</option>
 												</cfloop>
 											</select>
 										</td>
@@ -760,19 +764,19 @@ Some Totally Random String Data .....
 						<tr id="d_habitat_desc">
 							<td align="right"><span class="f11a">Habitat</span></td>
 							<td>
-								<input type="text" name="habitat_desc" title="HABITAT_DESC" size="50" id="habitat_desc" value="#habitat_desc#">
+								<input type="text" name="habitat_desc" title="HABITAT_DESC" size="50" id="habitat_desc" value="#encodeForHtml(habitat_desc)#">
 							</td>
 						</tr>
 						<tr id="d_associated_species">
 							<td align="right"><span class="f11a">Associated&nbsp;Species</span></td>
 							<td>
-								<input type="text" title="ASSOCIATED_SPECIES" name="associated_species" size="75" id="associated_species" value="#associated_species#">
+								<input type="text" title="ASSOCIATED_SPECIES" name="associated_species" size="75" id="associated_species" value="#encodeForHtml(associated_species)#">
 							</td>
 						</tr>
 						<tr id="d_coll_object_habitat">
 							<td align="right"><span class="f11a">Microhabitat</span></td>
 							<td>
-								<input type="text" title="COLL_OBJECT_HABITAT" name="coll_object_habitat" size="75" id="coll_object_habitat" value="#coll_object_habitat#">
+								<input type="text" title="COLL_OBJECT_HABITAT" name="coll_object_habitat" size="75" id="coll_object_habitat" value="#encodeForHtml(coll_object_habitat)#">
 							</td>
 						</tr>
                           <tr>
@@ -785,25 +789,25 @@ Some Totally Random String Data .....
                        <input type="text" title="verbatimlongitude" name="verbatimlongitude" size="14" id="verbatimlongitude" value="#encodeForHTML(verbatimlongitude)#"></td></tr>
 
                       <tr><td align="right"><span class="f11a">Verbatim Coordinate System</span></td>
-                       <td><input type="text" title="verbatimcoordinatesystem" name="verbatimcoordinatesystem" size="24" id="verbatimcoordinatesystem" value="#verbatimcoordinatesystem#"><span class="f11a">(e.g., decimal degrees, degrees minutes seconds, etc.)</span></td></tr>
+                       <td><input type="text" title="verbatimcoordinatesystem" name="verbatimcoordinatesystem" size="24" id="verbatimcoordinatesystem" value="#encodeForHtml(verbatimcoordinatesystem)#"><span class="f11a">(e.g., decimal degrees, degrees minutes seconds, etc.)</span></td></tr>
                         <td align="right"><span class="f11a">Verbatim SRS or Datum</span></td>
-                        <td><input type="text" title="verbatimsrs" name="verbatimsrs" size="24" id="verbatimsrs" value="#verbatimsrs#"><span class="f11a">(e.g., WGS84, Clark 1866, etc.)</span></td>
+                        <td><input type="text" title="verbatimsrs" name="verbatimsrs" size="24" id="verbatimsrs" value="#encodeForHtml(verbatimsrs)#"><span class="f11a">(e.g., WGS84, Clark 1866, etc.)</span></td>
                         </tr>
 						<tr>
 						<tr id="d_orig_elev_units">
 							<td align="right">
 
                                 <span class="f11a">Elevation between</span></td>
-								<td><input type="text" title="MINIMUM_ELEVATION" name="minimum_elevation" size="4" value="#minimum_elevation#" id="minimum_elevation">
+								<td><input type="text" title="MINIMUM_ELEVATION" name="minimum_elevation" size="4" value="#encodeForHtml(minimum_elevation)#" id="minimum_elevation">
 								<span class="infoLink"
 									onclick="document.getElementById('maximum_elevation').value=document.getElementById('minimum_elevation').value";>&nbsp;>>&nbsp;</span>
-								<input type="text" title="MAXIMUM_ELEVATION" name="maximum_elevation" size="4" value="#maximum_elevation#" id="maximum_elevation">
+								<input type="text" title="MAXIMUM_ELEVATION" name="maximum_elevation" size="4" value="#encodeForHtml(maximum_elevation)#" id="maximum_elevation">
 								<select name="orig_elev_units" size="1" title="ORIG_ELEV_UNITS" id="orig_elev_units" style="width: 47px;">
 									<option value=""></option>
 									<cfloop query="ctOrigElevUnits">
 										<option
 											<cfif data.orig_elev_units is ctOrigElevUnits.orig_elev_units> selected="selected" </cfif>
-											value="#orig_elev_units#">#orig_elev_units#</option>
+											value="#encodeForHtml(orig_elev_units)#">#encodeForHtml(orig_elev_units)#</option>
 									</cfloop>
 								</select>
                         <span class="f11a">(minimum-maximum)</span>
@@ -815,17 +819,17 @@ Some Totally Random String Data .....
 							<td align="right">
 
                                 <span class="f11a">Depth between</span></td>
-								<td><input type="text" name="min_depth" size="4" title="MIN_DEPTH" value="#min_depth#" id="min_depth">
+								<td><input type="text" name="min_depth" size="4" title="MIN_DEPTH" value="#encodeForHtml(min_depth)#" id="min_depth">
 								<span class="infoLink"	onclick="document.getElementById('max_depth').value=document.getElementById('min_depth').value";>&nbsp;>>&nbsp;</span>
 
-								<input type="text" name="max_depth" size="4" title="MAX_DEPTH" value="#max_depth#" id="max_depth">
+								<input type="text" name="max_depth" size="4" title="MAX_DEPTH" value="#encodeForHtml(max_depth)#" id="max_depth">
 
 								<select name="depth_units" title="DEPTH_UNITS" size="1"  style="width: 47px;" id="depth_units">
 									<option value=""></option>
 									<cfloop query="ctDepthUnits">
 										<option
 											<cfif data.depth_units is ctDepthUnits.depth_units> selected="selected" </cfif>
-											value="#depth_units#">#depth_units#</option>
+											value="#encodeForHtml(depth_units)#">#encodeForHtml(depth_units)#</option>
 									</cfloop>
 								</select>
 
@@ -853,7 +857,7 @@ Some Totally Random String Data .....
                                         <td id="d_locality_id" class="extLoc">
 											<label style="float: left;padding-left: 1em;" for="fetched_locid">Existing Locality ID</label>
 											<input type="hidden" id="fetched_locid">
-											<input type="text" name="locality_id" title="LOCALITY_ID" id="locality_id" value="#locality_id#" readonly class="readClr" size="8">
+											<input type="text" name="locality_id" title="LOCALITY_ID" id="locality_id" value="#encodeForHtml(locality_id)#" readonly class="readClr" size="8">
 											<span class="infoLink" id="localityPicker"
 												onclick="LocalityPick('locality_id','spec_locality','dataEntry','turnSaveOn'); return false;">
 												Pick&nbsp;Locality&nbsp;&nbsp;
@@ -867,7 +871,7 @@ Some Totally Random String Data .....
 										</td>
 										<td id="d_collecting_event_id" class="extLoc">
 											<label style="text-align: right;padding-left:3px;" for="collecting_event_id">Existing Event ID</label>
-											<input title="EXISTING_EVENT_ID" type="text" name="collecting_event_id" id="collecting_event_id" value="#collecting_event_id#" readonly class="readClr" size="8"
+											<input title="EXISTING_EVENT_ID" type="text" name="collecting_event_id" id="collecting_event_id" value="#encodeForHtml(collecting_event_id)#" readonly class="readClr" size="8"
                                                 style="margin-right: 3px;">
 											<input type="hidden" id="fetched_eventid">
 											<span class="infoLink" id="eventPicker" onclick="findCollEvent('collecting_event_id','dataEntry','verbatim_locality'); return false;">
@@ -903,7 +907,7 @@ Some Totally Random String Data .....
 											<option value=""></option>
 											<cfloop query="ctunits">
 											  <option <cfif data.orig_lat_long_units is ctunits.orig_lat_long_units> selected="selected" </cfif>
-											  	value="#ctunits.ORIG_LAT_LONG_UNITS#">#ctunits.ORIG_LAT_LONG_UNITS#</option>
+												value="#encodeForHtml(ctunits.ORIG_LAT_LONG_UNITS)#">#encodeForHtml(ctunits.ORIG_LAT_LONG_UNITS)#</option>
 											</cfloop>
 										</select>
 									</td>
@@ -924,25 +928,25 @@ Some Totally Random String Data .....
 									<tr>
 										<td align="right"><span class="f11a">Max Error</span></td>
 										<td>
-											<input type="text" title="MAX_ERROR_DISTANCE" name="max_error_distance" id="max_error_distance" value="#max_error_distance#" size="10">
+											<input type="text" title="MAX_ERROR_DISTANCE" name="max_error_distance" id="max_error_distance" value="#encodeForHtml(max_error_distance)#" size="10">
 											<select name="max_error_units" title="MAX_ERROR_UNITS" size="1" id="max_error_units">
 												<option value=""></option>
 												<cfloop query="cterror">
 												  <option
 												  <cfif cterror.LAT_LONG_ERROR_UNITS is data.max_error_units> selected="selected" </cfif>
-												  	value="#cterror.LAT_LONG_ERROR_UNITS#">#cterror.LAT_LONG_ERROR_UNITS#</option>
+													value="#encodeForHtml(cterror.LAT_LONG_ERROR_UNITS)#">#encodeForHtml(cterror.LAT_LONG_ERROR_UNITS)#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td align="right"><span class="f11a">Extent</span></td>
 										<td>
-											<input type="text" title="EXTENT" name="extent" id="extent" value="#extent#" size="10">
+											<input type="text" title="EXTENT" name="extent" id="extent" value="#encodeForHtml(extent)#" size="10">
 										</td>
 									</tr>
 									<tr>
 										<td align="right"><span class="f11a">GPS Accuracy</span></td>
 										<td>
-											<input type="text" title="GPSACCURACY" name="gpsaccuracy" id="gpsaccuracy" value="#gpsaccuracy#" size="10">
+											<input type="text" title="GPSACCURACY" name="gpsaccuracy" id="gpsaccuracy" value="#encodeForHtml(gpsaccuracy)#" size="10">
 										</td>
 										<td align="right"><span class="f11a">Datum</span></td>
 										<td>
@@ -950,7 +954,7 @@ Some Totally Random String Data .....
 												<option value=""></option>
 												<cfloop query="ctdatum">
 													<option <cfif data.datum is ctdatum.datum> selected="selected" </cfif>
-												 		value="#datum#">#datum#</option>
+														value="#encodeForHtml(datum)#">#encodeForHtml(datum)#</option>
 												</cfloop>
 											</select>
 										</td>
@@ -960,14 +964,14 @@ Some Totally Random String Data .....
 											<span class="f11a">Determiner</span>
 										</td>
 										<td>
-											<input type="text" name="determined_by_agent" value="#determined_by_agent#" class="reqdClr"
+											<input type="text" name="determined_by_agent" value="#encodeForHtml(determined_by_agent)#" class="reqdClr"
 												id="determined_by_agent"
 												onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 												onkeypress="return noenter(event);">
 										</td>
 										<td align="right"><span class="f11a"> Date</span></td>
 										<td>
-											<input type="text" title="DETERMINED_DATE" name="determined_date" class="reqdClr" value="#determined_date#" id="determined_date">
+											<input type="text" title="DETERMINED_DATE" name="determined_date" class="reqdClr" value="#encodeForHtml(determined_date)#" id="determined_date">
 											<span class="infoLink" onclick="copyAllDates('determined_date');">Copy2All</span>
 										</td>
 									</tr>
@@ -975,7 +979,7 @@ Some Totally Random String Data .....
 										<td align="right"><span class="f11a">Reference</span></td>
 										<td colspan="3" nowrap="nowrap">
 											<input type="text" title="LAT_LONG_REF_SOURCE" name="lat_long_ref_source" id="lat_long_ref_source"  class="reqdClr"
-												size="60" value="#lat_long_ref_source#">
+												size="60" value="#encodeForHtml(lat_long_ref_source)#">
 										        <script>
 										            $(function() {
       											         $("##lat_long_ref_source").autocomplete({source:"component//functions.cfc?method=getLatLonRefSourceFilter",minLength:2 });
@@ -989,7 +993,7 @@ Some Totally Random String Data .....
 											<select name="georefmethod" size="1" title="GEOREFMETHOD" class="reqdClr" style="width:130px" id="georefmethod">
 												<cfloop query="ctgeorefmethod">
 													<option <cfif data.georefmethod is ctgeorefmethod.georefmethod> selected="selected" </cfif>
-														value="#ctgeorefmethod.georefmethod#">#ctgeorefmethod.georefmethod#</option>
+														value="#encodeForHtml(ctgeorefmethod.georefmethod)#">#encodeForHtml(ctgeorefmethod.georefmethod)#</option>
 												</cfloop>
 											</select>
 										</td>
@@ -999,7 +1003,7 @@ Some Totally Random String Data .....
 											<select title="VERIFICATIONSTATUS" name="verificationstatus" size="1" class="reqdClr" id="verificationstatus">
 												<cfloop query="ctverificationstatus">
 													<option <cfif data.verificationstatus is ctverificationstatus.verificationstatus> selected="selected" </cfif>
-												  		value="#ctverificationstatus.verificationstatus#">#ctverificationstatus.verificationstatus#</option>
+														value="#encodeForHtml(ctverificationstatus.verificationstatus)#">#encodeForHtml(ctverificationstatus.verificationstatus)#</option>
 												</cfloop>
 											</select>
 										</td>
@@ -1017,7 +1021,7 @@ Some Totally Random String Data .....
 									<tr>
 										<td align="right"><span class="f11a">Lat Deg</span></td>
 										<td>
-											<input type="text" title="LATDEG" name="latdeg" size="4" id="latdeg" class="reqdClr" value="#latdeg#">
+											<input type="text" title="LATDEG" name="latdeg" size="4" id="latdeg" class="reqdClr" value="#encodeForHtml(latdeg)#">
 										</td>
 										<td align="right"><span class="f11a">Min</span></td>
 										<td>
@@ -1026,7 +1030,7 @@ Some Totally Random String Data .....
 												size="4"
 												id="latmin"
 												class="reqdClr"
-												value="#LATMIN#"
+												value="#encodeForHtml(LATMIN)#"
                                                 title="LATMIN">
 										</td>
 										<td align="right"><span class="f11a">Sec</span></td>
@@ -1036,7 +1040,7 @@ Some Totally Random String Data .....
 												size="6"
 												id="latsec"
 												class="reqdClr"
-												value="#latsec#"
+												value="#encodeForHtml(latsec)#"
                                                 title="LATSEC">
 											</td>
 										<td align="right"><span class="f11a">Dir</span></td>
@@ -1056,7 +1060,7 @@ Some Totally Random String Data .....
 												size="4"
 												id="longdeg"
 												class="reqdClr"
-												value="#longdeg#"
+												value="#encodeForHtml(longdeg)#"
                                                 title="LONGDEG">
 										</td>
 										<td align="right"><span class="f11a">Min</span></td>
@@ -1066,7 +1070,7 @@ Some Totally Random String Data .....
 												size="4"
 												id="longmin"
 												class="reqdClr"
-												value="#longmin#"
+												value="#encodeForHtml(longmin)#"
                                                 title="LONGMIN">
 										</td>
 										<td align="right"><span class="f11a">Sec</span></td>
@@ -1076,7 +1080,7 @@ Some Totally Random String Data .....
 												size="6"
 												id="longsec"
 												class="reqdClr"
-												value="#longsec#"
+												value="#encodeForHtml(longsec)#"
                                                 title="LONGSEC">
 										</td>
 										<td align="right"><span class="f11a">Dir</span></td>
@@ -1100,7 +1104,7 @@ Some Totally Random String Data .....
 												size="4"
 												id="decLAT_DEG"
 												class="reqdClr"
-												value="#latdeg#"
+												value="#encodeForHtml(latdeg)#"
                                                 title="DEC_LAT_DEG"
 												onchange="dataEntry.latdeg.value=this.value;">
 										</td>
@@ -1112,7 +1116,7 @@ Some Totally Random String Data .....
 												id="dec_lat_min"
                                                 title="DEC_LAT_MIN"
 												class="reqdClr"
-												value="#dec_lat_min#">
+												value="#encodeForHtml(dec_lat_min)#">
 										</td>
 										<td align="right"><span class="f11a">Dir</span></td>
 										<td>
@@ -1137,7 +1141,7 @@ Some Totally Random String Data .....
 												id="decLONGDEG"
                                                 title="LONGDEG"
 												class="reqdClr"
-												value="#longdeg#"
+												value="#encodeForHtml(longdeg)#"
 												onchange="dataEntry.longdeg.value=this.value;">
 										</td>
 										<td align="right"><span class="f11a">Dec Min</span></td>
@@ -1147,7 +1151,7 @@ Some Totally Random String Data .....
 												size="8"
 												id="dec_long_min"
 												class="reqdClr"
-												value="#DEC_LONG_MIN#">
+												value="#encodeForHtml(DEC_LONG_MIN)#">
 										</td>
 										<td align="right"><span class="f11a">Dir</span></td>
 										<td>
@@ -1173,7 +1177,7 @@ Some Totally Random String Data .....
 									id="dec_lat"
                                     title="DEC_LAT"
 									class="reqdClr"
-									value="#dec_lat#">
+									value="#encodeForHtml(dec_lat)#">
 								<span class="f11a">Dec Long</span>
 									<input type="text"
 										 name="dec_long"
@@ -1181,7 +1185,7 @@ Some Totally Random String Data .....
                                         title="DEC_LONG"
 										id="dec_long"
 										class="reqdClr"
-										value="#dec_long#">
+										value="#encodeForHtml(dec_long)#">
 							</div>
 							<div id="utm" class="noShow">
 								<span class="f11a">UTM Zone</span>
@@ -1191,7 +1195,7 @@ Some Totally Random String Data .....
 									id="utm_zone"
                                     title="UTM_ZONE"
 									class="reqdClr"
-									value="#utm_zone#">
+									value="#encodeForHtml(utm_zone)#">
 								<span class="f11a">UTM E/W</span>
 								<input type="text"
 									 name="utm_ew"
@@ -1199,7 +1203,7 @@ Some Totally Random String Data .....
 									size="8"
 									id="utm_ew"
 									class="reqdClr"
-									value="#utm_ew#">
+									value="#encodeForHtml(utm_ew)#">
 								<span class="f11a">UTM N/S</span>
 								<input type="text"
 									 name="utm_ns"
@@ -1207,7 +1211,7 @@ Some Totally Random String Data .....
 									id="utm_ns"
                                     title="UTM_NS"
 									class="reqdClr"
-									value="#utm_ns#">
+									value="#encodeForHtml(utm_ns)#">
 							</div>
 						</td>
 					</tr>
@@ -1244,20 +1248,20 @@ Some Totally Random String Data .....
 														<cfloop query="ctgeology_attribute">
 															<option
 																<cfif thisAttribute is geology_attribute> selected="selected" </cfif>
-																	value="#geology_attribute#">#geology_attribute#</option>
+																	value="#encodeForHtml(geology_attribute)#">#encodeForHtml(geology_attribute)#</option>
 														</cfloop>
 													</select>
 												</td>
 												<td>
 													<select title="GEO_ATT_VALUE_#i#" name="geo_att_value_#i#" id="geo_att_value_#i#">
-														<option value="#thisVal#">#thisVal#</option>
+														<option value="#encodeForHtml(thisVal)#">#encodeForHtml(thisVal)#</option>
 													</select>
 												</td>
 												<td>
 													<input type="text"
 														name="geo_att_determiner_#i#"
 														id="geo_att_determiner_#i#"
-														value="#thisDeterminer#"
+														value="#encodeForHtml(thisDeterminer)#"
                                                         title="GEO_ATT_DETERMINER_#i#"
 														onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 														onkeypress="return noenter(event);">
@@ -1267,7 +1271,7 @@ Some Totally Random String Data .....
                                                     title="GEO_ATT_DETERMINED_DATE_#i#"
 														name="geo_att_determined_date_#i#"
 														id="geo_att_determined_date_#i#"
-														value="#thisDate#"
+														value="#encodeForHtml(thisDate)#"
 														size="10">
 												</td>
 												<td>
@@ -1275,7 +1279,7 @@ Some Totally Random String Data .....
 														name="geo_att_determined_method_#i#"
                                                         title="GEO_ATT_DETERMINED_METHOD_#i#"
 														id="geo_att_determined_method_#i#"
-														value="#thisMeth#"
+														value="#encodeForHtml(thisMeth)#"
 														size="15">
 												</td>
 												<td>
@@ -1283,7 +1287,7 @@ Some Totally Random String Data .....
                                                     title="GEO_ATT_REMARK_#i#"
 														name="geo_att_remark_#i#"
 														id="geo_att_remark_#i#"
-														value="#thisRemark#"
+														value="#encodeForHtml(thisRemark)#"
 														size="15">
 												</td>
 											</tr>
@@ -1319,11 +1323,11 @@ Some Totally Random String Data .....
 												<option value=""></option>
 												<cfloop query="ctSex_Cde">
 													<option
-														<cfif data.attribute_value_1 is #Sex_Cde#> selected </cfif>value="#Sex_Cde#">#Sex_Cde#</option>
+														<cfif data.attribute_value_1 is #Sex_Cde#> selected </cfif>value="#encodeForHtml(Sex_Cde)#">#encodeForHtml(Sex_Cde)#</option>
 												</cfloop>
 											 </select>
 											<span class="f11a">Date</span>
-											<input type="text" title="ATTRIBUTE_DATE_1" name="attribute_date_1" value="#attribute_date_1#" id="attribute_date_1" size="10"
+											<input type="text" title="ATTRIBUTE_DATE_1" name="attribute_date_1" value="#encodeForHtml(attribute_date_1)#" id="attribute_date_1" size="10"
 											<cfif #collection_cde# NEQ "IP" and #collection_cde# NEQ "VP" And #collection_cde# NEQ "IZ" And #collection_cde# NEQ "Mala" And #collection_cde# NEQ "Orn" And #collection_cde# NEQ "Herp" And #collection_cde# NEQ "HerpOBS" And #collection_cde# NEQ "Ich" And #collection_cde# NEQ "SC" And #collection_cde# NEQ "Cryo" And #collection_cde# NEQ "Ent">
 														class="reqdClr"
 											</cfif>
@@ -1333,7 +1337,7 @@ Some Totally Random String Data .....
 											<input type="text"
                                             title="ATTRIBUTE_DETERMINER_1"
 												name="attribute_determiner_1"
-												value="#attribute_determiner_1#"
+												value="#encodeForHtml(attribute_determiner_1)#"
 												<cfif #collection_cde# NEQ "IP" and #collection_cde# NEQ "VP" And #collection_cde# NEQ "IZ" And #collection_cde# NEQ "Mala" And #collection_cde# NEQ "Orn" And #collection_cde# NEQ "Herp" And #collection_cde# NEQ "HerpOBS" And #collection_cde# NEQ "Ich" And #collection_cde# NEQ "SC" And #collection_cde# NEQ "Cryo" And #collection_cde# NEQ "Ent">
 													class="reqdClr"
 												</cfif>
@@ -1346,7 +1350,7 @@ Some Totally Random String Data .....
 											<input
                                             size="15"
                                             title="ATTRIBUTE_DET_METH_1" type="text" name="attribute_det_meth_1"
-												value="#attribute_det_meth_1#"
+												value="#encodeForHtml(attribute_det_meth_1)#"
 												id="attribute_det_meth_1">
 										</td>
 									</tr>
@@ -1355,75 +1359,75 @@ Some Totally Random String Data .....
 											<td nowrap="nowrap">
 												<input type="hidden" name="attribute_2" value="weight" />
 												<span class="f11a">Weight&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-												<input type="text" name="attribute_value_2" value="#attribute_value_2#" size="4" id="attribute_value_2">
+												<input type="text" name="attribute_value_2" value="#encodeForHtml(attribute_value_2)#" size="4" id="attribute_value_2">
 												<select name="attribute_units_2" size="1" id="attribute_units_2" style="width: 40px;">
 													<option value=""></option>
 													<cfloop query="ctWeight_Units">
-														<option <cfif #data.attribute_units_2# is #Weight_Units#> selected </cfif>value="#Weight_Units#">#Weight_Units#</option>
+														<option <cfif #data.attribute_units_2# is #Weight_Units#> selected </cfif>value="#encodeForHtml(Weight_Units)#">#encodeForHtml(Weight_Units)#</option>
 													</cfloop>
 												</select>
 												<span class="f11a">Date</span>
-												<input type="text" title="ATTRIBUTE_DATE_2" name="attribute_date_2" value="#attribute_date_2#" id="attribute_date_2" size="10" >
+												<input type="text" title="ATTRIBUTE_DATE_2" name="attribute_date_2" value="#encodeForHtml(attribute_date_2)#" id="attribute_date_2" size="10" >
 												<span class="f11a">Detr</span>
-												<input type="text" title="ATTRIBUTE_DETERMINER_2" name="attribute_determiner_2" value="#attribute_determiner_2#" size="12"
+												<input type="text" title="ATTRIBUTE_DETERMINER_2" name="attribute_determiner_2" value="#encodeForHtml(attribute_determiner_2)#" size="12"
 													onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 													onkeypress="return noenter(event);"
 													onblur="doAttributeDefaults();"
 													id="attribute_determiner_2" />
 												<span class="f11a">Meth</span>
-												<input size="12" title="ATTRIBUTE_DET_METH_2" type="text" name="attribute_det_meth_2" value="#attribute_det_meth_2#" id="attribute_det_meth_2">
+												<input size="12" title="ATTRIBUTE_DET_METH_2" type="text" name="attribute_det_meth_2" value="#encodeForHtml(attribute_det_meth_2)#" id="attribute_det_meth_2">
 												<span class="f11a">Rem</span>
-												<input type="text" title="ATTRIBUTE_REMARKS_2" name="attribute_remarks_2" id="attribute_remarks_2" value="#attribute_remarks_2#">
+												<input type="text" title="ATTRIBUTE_REMARKS_2" name="attribute_remarks_2" id="attribute_remarks_2" value="#encodeForHtml(attribute_remarks_2)#">
 											</td>
 										</tr>
 										<tr>
 											<td nowrap="nowrap">
 												<input type="hidden" name="attribute_3" value="snout-vent length" />
 												<span class="f11a">Snout-vent Length</span>
-												<input type="text" name="attribute_value_3" value="#attribute_value_3#" size="4" id="attribute_value_3">
+												<input type="text" name="attribute_value_3" value="#encodeForHtml(attribute_value_3)#" size="4" id="attribute_value_3">
 												<select name="attribute_units_3" size="1" id="attribute_units_3" style="width: 40px;">
 													<option value=""></option>
 													<cfloop query="ctLength_Units">
-														<option <cfif #data.attribute_units_3# is #length_units#> selected </cfif>value="#Length_Units#">#length_units#</option>
+														<option <cfif #data.attribute_units_3# is #length_units#> selected </cfif>value="#encodeForHtml(Length_Units)#">#encodeForHtml(length_units)#</option>
 													</cfloop>
 												</select>
 												<span class="f11a">Date</span>
-												<input type="text" title="ATTRIBUTE_DATE_3" name="attribute_date_3" value="#attribute_date_3#" id="attribute_date_3" size="10" >
+												<input type="text" title="ATTRIBUTE_DATE_3" name="attribute_date_3" value="#encodeForHtml(attribute_date_3)#" id="attribute_date_3" size="10" >
 												<span class="f11a">Detr</span>
-												<input type="text" title="ATTRIBUTE_DETERMINER_3" name="attribute_determiner_3" value="#attribute_determiner_3#" size="12"
+												<input type="text" title="ATTRIBUTE_DETERMINER_3" name="attribute_determiner_3" value="#encodeForHtml(attribute_determiner_3)#" size="12"
 													onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 													onkeypress="return noenter(event);"
 													onblur="doAttributeDefaults();"
 													id="attribute_determiner_3" />
 												<span class="f11a">Meth</span>
-												<input size="12" title="ATTRIBUTE_DET_METH_3" type="text" name="attribute_det_meth_3" value="#attribute_det_meth_3#" id="attribute_det_meth_3">
+												<input size="12" title="ATTRIBUTE_DET_METH_3" type="text" name="attribute_det_meth_3" value="#encodeForHtml(attribute_det_meth_3)#" id="attribute_det_meth_3">
 												<span class="f11a">Rem</span>
-												<input type="text" title="ATTRIBUTE_REMARKS_4" name="attribute_remarks_3" id="attribute_remarks_3" value="#attribute_remarks_3#">
+												<input type="text" title="ATTRIBUTE_REMARKS_4" name="attribute_remarks_3" id="attribute_remarks_3" value="#encodeForHtml(attribute_remarks_3)#">
 											</td>
 										</tr>
 										<tr>
 											<td nowrap="nowrap">
 												<input type="hidden" name="attribute_4" value="tail length" />
 												<span class="f11a">Tail Length&nbsp;&nbsp;&nbsp;</span>
-												<input type="text" name="attribute_value_4" value="#attribute_value_4#" size="4" id="attribute_value_4">
+												<input type="text" name="attribute_value_4" value="#encodeForHtml(attribute_value_4)#" size="4" id="attribute_value_4">
 												<select name="attribute_units_4" size="1" id="attribute_units_4" style="width: 40px;">
 													<option value=""></option>
 													<cfloop query="ctLength_Units">
-														<option <cfif #data.attribute_units_4# is #length_units#> selected </cfif>value="#Length_Units#">#length_units#</option>
+														<option <cfif #data.attribute_units_4# is #length_units#> selected </cfif>value="#encodeForHtml(Length_Units)#">#encodeForHtml(length_units)#</option>
 													</cfloop>
 												</select>
 												<span class="f11a">Date</span>
-												<input type="text" title="ATTRIBUTE_DATE_4" name="attribute_date_4" value="#attribute_date_4#" id="attribute_date_4" size="10" >
+												<input type="text" title="ATTRIBUTE_DATE_4" name="attribute_date_4" value="#encodeForHtml(attribute_date_4)#" id="attribute_date_4" size="10" >
 												<span class="f11a">Detr</span>
-												<input type="text" title="ATTRIBUTE_DETERMINER_4" name="attribute_determiner_4" value="#attribute_determiner_4#" size="12"
+												<input type="text" title="ATTRIBUTE_DETERMINER_4" name="attribute_determiner_4" value="#encodeForHtml(attribute_determiner_4)#" size="12"
 													onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 													onkeypress="return noenter(event);"
 													onblur="doAttributeDefaults();"
 													id="attribute_determiner_4" />
 												<span class="f11a">Meth</span>
-												<input size="12" title="ATTRIBUTE_DET_METH_4" type="text" name="attribute_det_meth_4" value="#attribute_det_meth_4#" id="attribute_det_meth_4">
+												<input size="12" title="ATTRIBUTE_DET_METH_4" type="text" name="attribute_det_meth_4" value="#encodeForHtml(attribute_det_meth_4)#" id="attribute_det_meth_4">
 												<span class="f11a">Rem</span>
-												<input type="text" title="ATTRIBUTE_REMARKS_4" name="attribute_remarks_4" id="attribute_remarks_4" value="#attribute_remarks_4#">
+												<input type="text" title="ATTRIBUTE_REMARKS_4" name="attribute_remarks_4" id="attribute_remarks_4" value="#encodeForHtml(attribute_remarks_4)#">
 											</td>
 										</tr>
 									</cfif>
@@ -1450,58 +1454,58 @@ Some Totally Random String Data .....
 									<tr>
 										<td>
 											<input type="hidden" name="attribute_2" value="total length" />
-											<input type="text" title="ATTRIBUTE_VALUE_2" name="attribute_value_2" value="#attribute_value_2#" size="3" id="attribute_value_2">
+											<input type="text" title="ATTRIBUTE_VALUE_2" name="attribute_value_2" value="#encodeForHtml(attribute_value_2)#" size="3" id="attribute_value_2">
 										</td>
 										<td>
-											<input type="hidden" name="attribute_units_3" value="#attribute_units_3#" id="attribute_units_3" />
-											<input type="hidden" name="attribute_date_3" value="#attribute_date_3#" id="attribute_date_3" />
-											<input type="hidden" name="attribute_determiner_3" value="#attribute_determiner_3#" id="attribute_determiner_3" />
+											<input type="hidden" name="attribute_units_3" value="#encodeForHtml(attribute_units_3)#" id="attribute_units_3" />
+											<input type="hidden" name="attribute_date_3" value="#encodeForHtml(attribute_date_3)#" id="attribute_date_3" />
+											<input type="hidden" name="attribute_determiner_3" value="#encodeForHtml(attribute_determiner_3)#" id="attribute_determiner_3" />
 											<input type="hidden" name="attribute_3" value="tail length" />
-											<input type="text" title="ATTRIBUTE_VALUE_3" name="attribute_value_3" value="#attribute_value_3#" size="3" id="attribute_value_3">
+											<input type="text" title="ATTRIBUTE_VALUE_3" name="attribute_value_3" value="#encodeForHtml(attribute_value_3)#" size="3" id="attribute_value_3">
 										</td>
 										<td align='center'>
-											<input type="hidden" name="attribute_units_4" value="#attribute_units_4#" id="attribute_units_4" />
-											<input type="hidden" name="attribute_date_4" value="#attribute_date_4#" id="attribute_date_4" />
-											<input type="hidden" name="attribute_determiner_4" value="#attribute_determiner_4#" id="attribute_determiner_4" />
+											<input type="hidden" name="attribute_units_4" value="#encodeForHtml(attribute_units_4)#" id="attribute_units_4" />
+											<input type="hidden" name="attribute_date_4" value="#encodeForHtml(attribute_date_4)#" id="attribute_date_4" />
+											<input type="hidden" name="attribute_determiner_4" value="#encodeForHtml(attribute_determiner_4)#" id="attribute_determiner_4" />
 											<input type="hidden" name="attribute_4" value="hind foot with claw" />
-											<input type="text"  name="attribute_value_4" value="#attribute_value_4#" title="ATTRIBUTE_VALUE_4" size="3" id="attribute_value_4">
+											<input type="text"  name="attribute_value_4" value="#encodeForHtml(attribute_value_4)#" title="ATTRIBUTE_VALUE_4" size="3" id="attribute_value_4">
 										</td>
 										<td align='center'>
-											<input type="hidden" name="attribute_units_5" value="#attribute_units_5#" id="attribute_units_5" />
-											<input type="hidden" name="attribute_date_5" value="#attribute_date_5#" id="attribute_date_5" />
-											<input type="hidden" name="attribute_determiner_5" value="#attribute_determiner_5#" id="attribute_determiner_5" />
+											<input type="hidden" name="attribute_units_5" value="#encodeForHtml(attribute_units_5)#" id="attribute_units_5" />
+											<input type="hidden" name="attribute_date_5" value="#encodeForHtml(attribute_date_5)#" id="attribute_date_5" />
+											<input type="hidden" name="attribute_determiner_5" value="#encodeForHtml(attribute_determiner_5)#" id="attribute_determiner_5" />
 											<input type="hidden" name="attribute_5" value="ear from notch" />
-											<input type="text" title="ATTRIBUTE_VALUE_5" name="attribute_value_5" value="#attribute_value_5#" size="3" id="attribute_value_5">
+											<input type="text" title="ATTRIBUTE_VALUE_5" name="attribute_value_5" value="#encodeForHtml(attribute_value_5)#" size="3" id="attribute_value_5">
 										</td>
 										<td>
 											<select name="attribute_units_2" size="1" id="attribute_units_2">
 												<option value=""></option>
 												<cfloop query="ctLength_Units">
 													<option <cfif #data.attribute_units_2# is #Length_Units#> selected </cfif>
-													value="#Length_Units#">#Length_Units#</option>
+													value="#encodeForHtml(Length_Units)#">#encodeForHtml(Length_Units)#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td>
-											<input type="hidden" name="attribute_date_6" value="#attribute_date_6#" id="attribute_date_6" />
-											<input type="hidden" name="attribute_determiner_6" value="#attribute_determiner_6#" id="attribute_determiner_6" />
+											<input type="hidden" name="attribute_date_6" value="#encodeForHtml(attribute_date_6)#" id="attribute_date_6" />
+											<input type="hidden" name="attribute_determiner_6" value="#encodeForHtml(attribute_determiner_6)#" id="attribute_determiner_6" />
 											<input type="hidden" name="attribute_6" value="weight" />
-											<input type="text" title="ATTRIBUTE_VALUE_6" name="attribute_value_6" value="#attribute_value_6#" size="3" id="attribute_value_6">
+											<input type="text" title="ATTRIBUTE_VALUE_6" name="attribute_value_6" value="#encodeForHtml(attribute_value_6)#" size="3" id="attribute_value_6">
 										</td>
 										<td>
 											<select name="attribute_units_6" title="ATTRIBUTE_UNITS_6" size="1" id="attribute_units_6">
 												<option value=""></option>
 												<cfloop query="ctWeight_Units">
-													<option <cfif #data.attribute_units_6# is #Weight_Units#> selected </cfif>value="#Weight_Units#">#Weight_Units#</option>
+													<option <cfif #data.attribute_units_6# is #Weight_Units#> selected </cfif>value="#encodeForHtml(Weight_Units)#">#encodeForHtml(Weight_Units)#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td>
-											<input type="text" title="ATTRIBUTE_DATE_2" name="attribute_date_2" id="attribute_date_2" value="#attribute_date_2#">
+											<input type="text" title="ATTRIBUTE_DATE_2" name="attribute_date_2" id="attribute_date_2" value="#encodeForHtml(attribute_date_2)#">
 										</td>
 										<td>
 											<input type="text" title="ATTRIBUTE_DETERMINER_2" name="attribute_determiner_2" id="attribute_determiner_2"
-												value="#attribute_determiner_2#"
+												value="#encodeForHtml(attribute_determiner_2)#"
                                                 title="ATTRIBUTE_DETERMINER_2"
 												onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 												onkeypress="return noenter(event);">
@@ -1533,49 +1537,49 @@ Some Totally Random String Data .....
 											<select name="attribute_value_2" size="1" id="attribute_value_2" >
 												<option></option>
 												<cfloop query="ctAge_Class">
-													<option <cfif #data.attribute_value_2# is #Age_Class#> selected </cfif>value="#Age_class#">#Age_class#</option>
+													<option <cfif #data.attribute_value_2# is #Age_Class#> selected </cfif>value="#encodeForHtml(Age_class)#">#encodeForHtml(Age_class)#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td>
-											<input type="hidden" name="attribute_date_3" value="#attribute_date_3#" id="attribute_date_3" />
-											<input type="hidden" name="attribute_determiner_3" value="#attribute_determiner_3#" id="attribute_determiner_3" />
+											<input type="hidden" name="attribute_date_3" value="#encodeForHtml(attribute_date_3)#" id="attribute_date_3" />
+											<input type="hidden" name="attribute_determiner_3" value="#encodeForHtml(attribute_determiner_3)#" id="attribute_determiner_3" />
 											<input type="hidden" name="attribute_3" value="fat deposition" />
-											<input type="text" name="attribute_value_3" value="#attribute_value_3#" size="12" id="attribute_value_3">
+											<input type="text" name="attribute_value_3" value="#encodeForHtml(attribute_value_3)#" size="12" id="attribute_value_3">
 										</td>
 										<td>
-											<input type="hidden" name="attribute_date_4" value="#attribute_date_4#" id="attribute_date_4" />
-											<input type="hidden" name="attribute_determiner_4" value="#attribute_determiner_4#" id="attribute_determiner_4" />
+											<input type="hidden" name="attribute_date_4" value="#encodeForHtml(attribute_date_4)#" id="attribute_date_4" />
+											<input type="hidden" name="attribute_determiner_4" value="#encodeForHtml(attribute_determiner_4)#" id="attribute_determiner_4" />
 											<input type="hidden" name="attribute_4" value="molt condition" />
-											<input type="text" name="attribute_value_4" value="#attribute_value_4#" size="12" id="attribute_value_4">
+											<input type="text" name="attribute_value_4" value="#encodeForHtml(attribute_value_4)#" size="12" id="attribute_value_4">
 										</td>
 										<td>
-											<input type="hidden" name="attribute_date_5" value="#attribute_date_5#" id="attribute_date_5" />
-											<input type="hidden" name="attribute_determiner_5" value="#attribute_determiner_5#" id="attribute_determiner_5" />
+											<input type="hidden" name="attribute_date_5" value="#encodeForHtml(attribute_date_5)#" id="attribute_date_5" />
+											<input type="hidden" name="attribute_determiner_5" value="#encodeForHtml(attribute_determiner_5)#" id="attribute_determiner_5" />
 											<input type="hidden" name="attribute_5" value="ossification" />
-											<input type="text" name="attribute_value_5" value="#attribute_value_5#" size="13" id="attribute_value_5">
+											<input type="text" name="attribute_value_5" value="#encodeForHtml(attribute_value_5)#" size="13" id="attribute_value_5">
 										</td>
 										<td>
-											<input type="hidden" name="attribute_date_6" value="#attribute_date_6#" id="attribute_date_6" />
-											<input type="hidden" name="attribute_determiner_6" value="#attribute_determiner_6#" id="attribute_determiner_6" />
+											<input type="hidden" name="attribute_date_6" value="#encodeForHtml(attribute_date_6)#" id="attribute_date_6" />
+											<input type="hidden" name="attribute_determiner_6" value="#encodeForHtml(attribute_determiner_6)#" id="attribute_determiner_6" />
 											<input type="hidden" name="attribute_6" value="weight" />
-											<input type="text" name="attribute_value_6" value="#attribute_value_6#" size="2" id="attribute_value_6">
+											<input type="text" name="attribute_value_6" value="#encodeForHtml(attribute_value_6)#" size="2" id="attribute_value_6">
 										</td>
 										<td>
 											<select name="attribute_units_6" size="1" id="attribute_units_6" style="width: 35px;">
 												<cfloop query="ctWeight_Units">
-													<option <cfif #data.attribute_units_6# is #Weight_Units#> selected </cfif>value="#Weight_Units#">#Weight_Units#</option>
+													<option <cfif #data.attribute_units_6# is #Weight_Units#> selected </cfif>value="#encodeForHtml(Weight_Units)#">#encodeForHtml(Weight_Units)#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td>
-											<input type="text" name="attribute_date_2" id="attribute_date_2" value="#attribute_date_2#" size="9">
+											<input type="text" name="attribute_date_2" id="attribute_date_2" value="#encodeForHtml(attribute_date_2)#" size="9">
 										</td>
 										<td>
 											<input type="text"
 											size="14"	name="attribute_determiner_2"
 												id="attribute_determiner_2"
-												value="#attribute_determiner_2#"
+												value="#encodeForHtml(attribute_determiner_2)#"
         onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 												onkeypress="return noenter(event);">
 										</td>
@@ -1609,42 +1613,42 @@ Some Totally Random String Data .....
 												<option value="">&nbsp;&nbsp;&nbsp;&nbsp;</option>
 												<cfloop query="ctAttributeType">
 													<option <cfif evaluate("data.attribute_" & i) is ctAttributeType.attribute_type> selected="selected" </cfif>
-														value="#attribute_type#">#attribute_type#</option>
+														value="#encodeForHtml(attribute_type)#">#encodeForHtml(attribute_type)#</option>
 												</cfloop>
 											</select>
 										</td>
 										<td>
 											<div id="attribute_value_cell_#i#">
-												<input type="text" title="ATTRIBUTE_VALUE_#i#" name="attribute_value_#i#" value="#evaluate("data.attribute_value_" & i)#"
+												<input type="text" title="ATTRIBUTE_VALUE_#i#" name="attribute_value_#i#" value="#encodeForHtml(evaluate("data.attribute_value_" & i))#"
 													id="attribute_value_#i#" size="14" class="attributeValueControl">
 											</div>
 										</td>
 										<td>
 											<div id="attribute_units_cell_#i#">
-											<input type="text" title="ATTRIBUTE_UNITS_#i#" name="attribute_units_#i#"  value="#evaluate("data.attribute_units_" & i)#"
+											<input type="text" title="ATTRIBUTE_UNITS_#i#" name="attribute_units_#i#"  value="#encodeForHtml(evaluate("data.attribute_units_" & i))#"
 												id="attribute_units_#i#" size="4" class="attributeUnitsControl">
 											</div>
 										</td>
 										<td>
-											<input type="text" title="ATTRIBUTE_DATE_#i#" name="attribute_date_#i#" value="#evaluate("data.attribute_date_" & i)#"
+											<input type="text" title="ATTRIBUTE_DATE_#i#" name="attribute_date_#i#" value="#encodeForHtml(evaluate("data.attribute_date_" & i))#"
 												id="attribute_date_#i#" size="9">
 										</td>
 										<td>
 											 <input type="text" name="attribute_determiner_#i#"
 												id="attribute_determiner_#i#" size="14"
                                                 title="ATTRIBUTE_DETERMINER_#i#"
-												value="#evaluate("data.attribute_determiner_" & i)#"
+												value="#encodeForHtml(evaluate("data.attribute_determiner_" & i))#"
 												onchange="getAgent('nothing',this.id,'dataEntry',this.value);"
 												onkeypress="return noenter(event);">
 										</td>
 										<td>
 											<input type="text" name="attribute_det_meth_#i#"
-												title="ATTRIBUTE_DET_METH_#i#" id="attribute_det_meth_#i#" size="12" value="#evaluate("data.attribute_det_meth_" & i)#">
+												title="ATTRIBUTE_DET_METH_#i#" id="attribute_det_meth_#i#" size="12" value="#encodeForHtml(evaluate("data.attribute_det_meth_" & i))#">
 										</td>
 										<td>
 											<input type="text" title="ATTRIBUTE_REMARKS_#i#" name="attribute_remarks_#i#"
 												id="attribute_remarks_#i#"
-												value="#evaluate("data.attribute_remarks_" & i)#">
+												value="#encodeForHtml(evaluate("data.attribute_remarks_" & i))#">
 										</td>
 									</tr>
 								</cfloop>
@@ -1672,7 +1676,7 @@ Some Totally Random String Data .....
 								<input type="text" name="enteredby" value="#encodeForHtml(variables.recordEnteredBy)#" id="enteredby"/>
 							<cfelse>
 								#encodeForHtml(variables.recordEnteredBy)#
-								<input type="hidden" name="enteredby" value="#variables.recordEnteredBy#" id="enteredby" class="readClr"/>
+								<input type="hidden" name="enteredby" value="#encodeForHtml(variables.recordEnteredBy)#" id="enteredby" class="readClr"/>
 							</cfif>
 						</td>
 					</tr>
@@ -1685,7 +1689,7 @@ Some Totally Random String Data .....
 								<cfloop query="ctbiol_relations">
 									<option
 										<cfif thisRELATIONSHIP is BIOL_INDIV_RELATIONSHIP> selected="selected" </cfif>
-									 value="#BIOL_INDIV_RELATIONSHIP#">#BIOL_INDIV_RELATIONSHIP#</option>
+									 value="#encodeForHtml(BIOL_INDIV_RELATIONSHIP)#">#encodeForHtml(BIOL_INDIV_RELATIONSHIP)#</option>
 								</cfloop>
 							</select>
 							<cfset thisRELATED_TO_NUM_TYPE = RELATED_TO_NUM_TYPE>
@@ -1695,10 +1699,10 @@ Some Totally Random String Data .....
 								<cfloop query="ctOtherIdType">
 									<option
 										<cfif thisRELATED_TO_NUM_TYPE is other_id_type> selected="selected" </cfif>
-									 value="#other_id_type#">#other_id_type#</option>
+									 value="#encodeForHtml(other_id_type)#">#encodeForHtml(other_id_type)#</option>
 								</cfloop>
 							</select>
-							<input type="text" value="#related_to_number#" name="related_to_number" id="related_to_number" size="15" />
+							<input type="text" value="#encodeForHtml(related_to_number)#" name="related_to_number" id="related_to_number" size="15" />
 							<!--- input type="text" value="#BIOL_INDIV_RELATION_REMARKS#" name="BIOL_INDIV_RELATION_REMARKS" id="BIOL_INDIV_RELATION_REMARKS" size="33" / --->
 						</td>
 					</tr>
@@ -1709,7 +1713,7 @@ Some Totally Random String Data .....
 					<tr id="d_coll_object_remarks">
 						<td colspan="2">
 							<span class="f11a">Spec Remark</span>
-								<textarea name="coll_object_remarks" id="coll_object_remarks" rows="2" cols="60">#coll_object_remarks#</textarea>
+								<textarea name="coll_object_remarks" id="coll_object_remarks" rows="2" cols="60">#encodeForHtml(coll_object_remarks)#</textarea>
 						</td>
 					</tr>
 					<tr>
@@ -1720,13 +1724,13 @@ Some Totally Random String Data .....
 								<option  value=""></option>
 								<cfloop query="ctflags">
 									<option <cfif flags is thisflags> selected </cfif>
-										value="#flags#">#flags#</option>
+										value="#encodeForHtml(flags)#">#encodeForHtml(flags)#</option>
 								</cfloop>
 							</select>
 						</td>
 						<td>
 							<span class="f11a">Status</span>
-							#loaded#
+							#encodeForHtml(loaded)#
 						</td>
 					</tr>
 				</table><!------- remarks --->
@@ -1754,8 +1758,8 @@ Some Totally Random String Data .....
 							<td>
 								<cfset tpn=evaluate("data.part_name_" & i)>
 								<input type="text" name="part_name_#i#" id="part_name_#i#" <cfif i is 1>class="reqdClr"</cfif>
-									value="#tpn#" size="20"
-									onchange="findPart(this.id,this.value,'#collection_cde#');requirePartAtts('#i#',this.value);"
+									value="#encodeForHtml(tpn)#" size="20"
+									onchange="findPart(this.id,this.value,'#encodeForJavaScript(collection_cde)#');requirePartAtts('#i#',this.value);"
 									onkeypress="return noenter(event);">
 							</td>
 							<td>
@@ -1765,13 +1769,13 @@ Some Totally Random String Data .....
 									<cfloop query="ctPresMeth">
 										<option
 											<cfif evaluate("data.preserv_method_" & i) is ctPresMeth.PRESERVE_METHOD> selected="selected" </cfif>
-										 	value="#PRESERVE_METHOD#">#PRESERVE_METHOD#</option>
+											value="#encodeForHtml(PRESERVE_METHOD)#">#encodeForHtml(PRESERVE_METHOD)#</option>
 									</cfloop>
 								</select>
 							</td>
 							<td>
 								<input type="text" name="part_condition_#i#" id="part_condition_#i#" size="13"
-									<cfif i is 1>class="reqdClr" </cfif>value="#evaluate("data.part_condition_" & i)#">
+									<cfif i is 1>class="reqdClr" </cfif>value="#encodeForHtml(evaluate("data.part_condition_" & i))#">
 							</td>
 							<td>
 								<select id="part_disposition_#i#" name="part_disposition_#i#" <cfif i is 1>class="reqdClr"</cfif>>
@@ -1779,7 +1783,7 @@ Some Totally Random String Data .....
 									<cfloop query="CTCOLL_OBJ_DISP">
 										<option
 											<cfif evaluate("data.part_disposition_" & i) is CTCOLL_OBJ_DISP.COLL_OBJ_DISPOSITION> selected="selected" </cfif>
-										 	value="#COLL_OBJ_DISPOSITION#">#COLL_OBJ_DISPOSITION#</option>
+											value="#encodeForHtml(COLL_OBJ_DISPOSITION)#">#encodeForHtml(COLL_OBJ_DISPOSITION)#</option>
 									</cfloop>
 								</select>
 							</td>
@@ -1789,22 +1793,22 @@ Some Totally Random String Data .....
 									<cfloop query="ctModifiers">
 										<option
 											<cfif evaluate("data.part_lot_cnt_mod_" & i) is ctModifiers.MODIFIER> selected="selected" </cfif>
-										 	value="#MODIFIER#">#MODIFIER#</option>
+											value="#encodeForHtml(MODIFIER)#">#encodeForHtml(MODIFIER)#</option>
 									</cfloop>
 								</select>
 							</td>
 							<td>
-								<input type="text" name="part_lot_count_#i#" id="part_lot_count_#i#" value="#evaluate("data.part_lot_count_" & i)#"
+								<input type="text" name="part_lot_count_#i#" id="part_lot_count_#i#" value="#encodeForHtml(evaluate("data.part_lot_count_" & i))#"
 									<cfif i is 1>class="reqdClr" </cfif>size="1">
 							</td>
 							<td>
-								<input type="text" name="part_container_unique_id_#i#" id="part_container_unique_id_#i#" value="#evaluate("data.part_container_unique_id_" & i)#"
+								<input type="text" name="part_container_unique_id_#i#" id="part_container_unique_id_#i#" value="#encodeForHtml(evaluate("data.part_container_unique_id_" & i))#"
 									 size="20" onchange="part_container_name_#i#.className='reqdClr';setPartLabel(this.id);">
 							</td>
 							<td>
                  <!---         <textarea id="part_remark_#i#" value="#evaluate("data.part_remark_" & i)#" name="part_remark_#i#" size="100"></textarea>--->
                   <input type="text" name="part_remark_#i#" id="part_remark_#i#"
-									value="#stripQuotes(evaluate("data.part_remark_" & i))#" size="80">
+									value="#encodeForHtml(evaluate("data.part_remark_" & i))#" size="80">
 
 							</td>
 		                    <!---START Part Attribute Stuff --->
@@ -1838,39 +1842,39 @@ Some Totally Random String Data .....
 			                         });
 
 			                       </script>
-			                   <div id="dialog_#i#" title="Attributes for Part #i# #tpn# #tprm#">
-			                   <div id="dialog_#i#_head">Part #i# #tpn# #tprm#</div>
+			                   <div id="dialog_#i#" title="Attributes for Part #i# #encodeForHtml(tpn)# #encodeForHtml(tprm)#">
+			                   <div id="dialog_#i#_head">Part #i# #encodeForHtml(tpn)# #encodeForHtml(tprm)#</div>
 			                   <cfloop from="1" to="8" index="j">
 			                      <cfset pan=evaluate("data.part_" & i & "_att_name_" & j)>
 			                        <div class="div1">
 			                        <ul class="atts">
 			                        <li><span>Attribute #j#</span>
-			                        <input class="part_at" type="text" name="part_#i#_att_name_#j#" id="part_#i#_att_name_#j#" value="#pan#" size="25" onkeypress="return noenter(event);"><input type="hidden" name="step2" value="yes">
+			                        <input class="part_at" type="text" name="part_#i#_att_name_#j#" id="part_#i#_att_name_#j#" value="#encodeForHtml(pan)#" size="25" onkeypress="return noenter(event);"><input type="hidden" name="step2" value="yes">
 			                        </li>
 			                         <cfset pav=evaluate("data.part_" & i & "_att_val_" & j)>
 			                         <li>
 			                         <span>Value #j#</span>
-			                         <input class="part_at" type="text" name="part_#i#_att_val_#j#" id="part_#i#_att_val_#j#" value="#pav#" size="25" onkeypress="return noenter(event);">
+			                         <input class="part_at" type="text" name="part_#i#_att_val_#j#" id="part_#i#_att_val_#j#" value="#encodeForHtml(pav)#" size="25" onkeypress="return noenter(event);">
 			                         </li>
 			                         <cfset pau=evaluate("data.part_" & i & "_att_units_" & j)>
 			                         <li>
 			                         <span>Units #j#</span>
-			                         <input class="part_at" type="text" name="part_#i#_att_units_#j#" id="part_#i#_att_units_#j#" value="#pau#" size="25" onkeypress="return noenter(event);">
+			                         <input class="part_at" type="text" name="part_#i#_att_units_#j#" id="part_#i#_att_units_#j#" value="#encodeForHtml(pau)#" size="25" onkeypress="return noenter(event);">
 			                         </li>
 			                         <cfset pad=evaluate("data.part_" & i & "_att_detby_" & j)>
 			                         <li>
 			                         <span>Det. By #j#</span>
-			                         <input class="part_at" type="text" name="part_#i#_att_detby_#j#" id="part_#i#_att_detby_#j#" value="#pad#" size="25" onkeypress="return noenter(event);">
+			                         <input class="part_at" type="text" name="part_#i#_att_detby_#j#" id="part_#i#_att_detby_#j#" value="#encodeForHtml(pad)#" size="25" onkeypress="return noenter(event);">
 			                         </li>
 			                         <cfset pam=evaluate("data.part_" & i & "_att_madedate_" & j)>
 			                         <li>
 			                         <span>Made Date #j#</span>
-			                         <input class="part_at" type="text" name="part_#i#_att_madedate_#j#" id="part_#i#_att_madedate_#j#" value="#pam#" size="25" onkeypress="return noenter(event);">
+			                         <input class="part_at" type="text" name="part_#i#_att_madedate_#j#" id="part_#i#_att_madedate_#j#" value="#encodeForHtml(pam)#" size="25" onkeypress="return noenter(event);">
 			                         </li>
 			                          <cfset par=evaluate("data.part_" & i & "_att_rem_" & j)>
 			                          <li>
 			                         <span>Remark #j#</span>
-			                         <input class="part_at" type="text" name="part_#i#_att_rem_#j#" id="part_#i#_att_rem_#j#" value="#par#" size="25" onkeypress="return noenter(event);">
+			                         <input class="part_at" type="text" name="part_#i#_att_rem_#j#" id="part_#i#_att_rem_#j#" value="#encodeForHtml(par)#" size="25" onkeypress="return noenter(event);">
 			                         </li>
 			                         </ul>
 			                         </div>
@@ -1947,7 +1951,7 @@ Some Totally Random String Data .....
 						<cfif NOT variables.setIsMyRecords>
 							<input type="button" value="My Records" class="lnkBtn"
 								style="font-size: 13px;padding: 2px 10px;"
-								onclick="window.location='#variables.myRecordsUrl#';">
+								onclick="window.location='#encodeForJavaScript(variables.myRecordsUrl)#';">
 						</cfif>
 					</td>
 					<td align="right" width="16%" nowrap="nowrap">
@@ -1960,7 +1964,7 @@ Some Totally Random String Data .....
 								<cfloop query="whatIds">
 									<option
 										<cfif data.collection_object_id is whatIds.collection_object_id> selected="selected" </cfif>
-										value="#collection_object_id#">#collection_object_id#</option>
+										value="#encodeForHtml(collection_object_id)#">#encodeForHtml(collection_object_id)#</option>
 									<cfset idList = "#idList#,">
 									<cfset recposn=recposn+1>
 								</cfloop>
@@ -1971,7 +1975,7 @@ Some Totally Random String Data .....
 							reachable there. --->
 						<input type="button" value="Show in Grid" class="lnkBtn"
 							style="font-size: 13px;padding: 2px 10px;"
-							onclick="window.location='#variables.showInGridUrl#';">
+							onclick="window.location='#encodeForJavaScript(variables.showInGridUrl)#';">
 					</td>
 				</tr>
 			</table>
@@ -1983,19 +1987,19 @@ Some Totally Random String Data .....
 <!--- TODO: Evaluate if the logic in v2.5.1 line 3417 to 3536 has been refactored out to supporting functions or if it needs to be incorporated --->
 
 <cfif len(loadedMsg) gt 0>
-	<cfset pMode = 'edit'>
+	<cfset variables.pMode = 'edit'>
 </cfif>
 
 <cfset loadedMsg = replace(loadedMsg,"'","`","all")>
 <script language="javascript" type="text/javascript">
 	var MAXTEMPLATE = #MAXTEMPLATE#;
-	switchActive('#orig_lat_long_units#');
+	switchActive('#encodeForJavaScript(orig_lat_long_units)#');
 	highlightErrors('#encodeForJavaScript(trim(loadedMsg))#');
-	changeMode('#encodeForJavaScript(pMode)#', '#encodeForJavaScript(trim(loadedMsg))#');
+	changeMode('#encodeForJavaScript(variables.pMode)#', '#encodeForJavaScript(trim(loadedMsg))#');
 	pickedLocality();
 	setAttributeControls();
 </script>
-<cfif isdefined("session.rememberLastOtherId") and session.rememberLastOtherId is 1 and pMode is "enter">
+<cfif isdefined("session.rememberLastOtherId") and session.rememberLastOtherId is 1 and variables.pMode EQ "enter">
 	<cftry>
 		<cfset cVal="">
 		<cfif isnumeric(other_id_num_5)>
@@ -2005,11 +2009,11 @@ Some Totally Random String Data .....
 			<cfset cVal = left(other_id_num_5,1) & temp>
 		</cfif>
 		<script language="javascript" type="text/javascript">
-			var cid = document.getElementById('other_id_num_5').value='#cVal#';
+			var cid = document.getElementById('other_id_num_5').value='#encodeForJavaScript(cVal)#';
 		</script>
 	<cfcatch>
-		<cfmail to="bhaley@oeb.harvard.edu" subject="data entry catch" from="wtf@#Application.fromEmail#" type="html">
-			other_id_num_5: #other_id_num_5#
+		<cfmail to="#Application.PageProblemEmail#" subject="data entry catch" from="wtf@#Application.fromEmail#" type="html">
+			other_id_num_5: #encodeForHtml(other_id_num_5)#
 			<cfdump var=#cfcatch#>
 		</cfmail>
 	</cfcatch>
