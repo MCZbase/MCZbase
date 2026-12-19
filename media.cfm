@@ -1,4 +1,19 @@
-<cfif isdefined("headless") and headless EQ 'true'>	
+<!--- media.cfm declares its request parameters: action, headless and media_id come by GET or POST, the newMedia prefill values by GET, and the record fields by POST. --->
+<cfloop list="action,headless,media_id" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+	<cfif len(form[parameterName]) GT 0><cfset variables[parameterName] = form[parameterName]></cfif>
+</cfloop>
+<cfloop list="collection_object_id,relationship,related_value,related_id" index="parameterName">
+	<cfparam name="url.#parameterName#" default="">
+	<cfset variables[parameterName] = url[parameterName]>
+</cfloop>
+<cfloop list="media_uri,mime_type,media_type,preview_uri,mask_media_fg,media_license_id,number_of_relations,number_of_labels" index="parameterName">
+	<cfparam name="form.#parameterName#" default="">
+	<cfset variables[parameterName] = form[parameterName]>
+</cfloop>
+<cfif variables.headless EQ 'true'>
 	<!--- Exclude display of page headers and includes --->
         <cfinclude template="/includes/functionLib.cfm">
 	<cf_rolecheck>
@@ -94,38 +109,38 @@
 </cfquery>
 <!----------------------------------------------------------------------------------------->
 
-<cfif #action# is "saveEdit">
+<cfif variables.action EQ "saveEdit">
   <cfoutput> <img src="/images/info_i.gif" border="0" onClick="getMCZDocs('Edit/Delete_Media')" class="likeLink" alt="[ help ]"> 
     <!--- update media --->
     <cfquery name="makeMedia" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		update media set
-		media_uri=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#media_uri#" /> ,
-		mime_type=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#mime_type#" /> ,
-		media_type=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#media_type#" /> ,
-		preview_uri=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#preview_uri#" />, 
-		mask_media_fg=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mask_media_fg#" maxlength="1" />
-		<cfif len(media_license_id) gt 0>
-			,media_license_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_license_id#" />
+		media_uri=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.media_uri#" /> ,
+		mime_type=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.mime_type#" /> ,
+		media_type=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.media_type#" /> ,
+		preview_uri=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.preview_uri#" />,
+		mask_media_fg=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.mask_media_fg#" maxlength="1" />
+		<cfif len(variables.media_license_id) gt 0>
+			,media_license_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_license_id#" />
 		<cfelse>
 			,media_license_id=NULL
 		</cfif>
-		where media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#" />
+		where media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#" />
 	</cfquery>
     <!--- relations --->
-    <cfloop from="1" to="#number_of_relations#" index="n">
+    <cfloop from="1" to="#variables.number_of_relations#" index="n">
       <cfset failure=0>
-      <cftry>
-      	<cfset thisRelationship = #evaluate("relationship__" & n)#>
-      <cfcatch>
+      <cfset thisRelationship = "">
+      <cfset thisRelatedId = "">
+      <cfif structKeyExists(form, "relationship__#n#")>
+        <cfset thisRelationship = form["relationship__#n#"]>
+      <cfelse>
         <cfset failure=1>
-      </cfcatch>
-      </cftry>
-      <cftry>
-      	<cfset thisRelatedId = #evaluate("related_id__" & n)#>
-      <cfcatch>
+      </cfif>
+      <cfif structKeyExists(form, "related_id__#n#")>
+        <cfset thisRelatedId = form["related_id__#n#"]>
+      <cfelse>
         <cfset failure=1>
-      </cfcatch>
-      </cftry>
+      </cfif>
       <cfif thisRelatedId EQ '' AND thisRelationship NEQ "delete"><cfset failure=1></cfif>
       <cfif structKeyExists(form, "media_relations_id__#n#")>
         <cfset thisRelationID = form["media_relations_id__#n#"]>
@@ -140,7 +155,7 @@
 				insert into media_relations (
 					media_id,media_relationship,related_primary_key
 				) values (
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisRelationship#">,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#thisRelatedId#">)
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisRelationship#">,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#thisRelatedId#">)
 			</cfquery>
         <cfelse>
         <cfif #thisRelationship# is "delete">
@@ -162,11 +177,13 @@
       </cfif><!--- relation exists ---> 
       </cfif><!--- Failure check --->
     </cfloop>
-    <cfloop from="1" to="#number_of_labels#" index="n">
-      <cfset thisLabel = #evaluate("label__" & n)#>
-      <cfset thisLabelValue = #evaluate("label_value__" & n)#>
-      <cfif isdefined("media_label_id__#n#")>
-        <cfset thisLabelID=#evaluate("media_label_id__" & n)#>
+    <cfloop from="1" to="#variables.number_of_labels#" index="n">
+      <cfset thisLabel = "">
+      <cfset thisLabelValue = "">
+      <cfif structKeyExists(form, "label__#n#")><cfset thisLabel = form["label__#n#"]></cfif>
+      <cfif structKeyExists(form, "label_value__#n#")><cfset thisLabelValue = form["label_value__#n#"]></cfif>
+      <cfif structKeyExists(form, "media_label_id__#n#")>
+        <cfset thisLabelID = form["media_label_id__#n#"]>
         <cfelse>
         <cfset thisLabelID=-1>
       </cfif>
@@ -175,7 +192,7 @@
         <cfif thisLabel NEQ "" AND thisLabel NEQ "delete" AND len(trim(thisLabelValue)) GT 0>
           <cfquery name="makeLabel" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 				insert into media_labels (media_id,media_label,label_value)
-				values (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabel#">,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabelValue#">)
+				values (<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabel#">,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabelValue#">)
 			</cfquery>
         </cfif>
         <cfelse>
@@ -197,15 +214,15 @@
         </cfif>
       </cfif>
     </cfloop>
-    <cfif isdefined("headless") and headless EQ 'true'>
+    <cfif variables.headless EQ 'true'>
         <h2>Changes to Media Record Saved <img src="/images/info_i.gif" border="0" onClick="getMCZDocs('Edit/Delete_Media')" class="likeLink" alt="[ help ]"></h2>
     <cfelse>
-        <cflocation url="media.cfm?action=edit&media_id=#media_id#" addtoken="false">
+        <cflocation url="media.cfm?action=edit&media_id=#encodeForUrl(variables.media_id)#" addtoken="false">
     </cfif>
   </cfoutput>
 </cfif>
 <!----------------------------------------------------------------------------------------->
-<cfif #action# is "edit">
+<cfif variables.action EQ "edit">
 	<cfquery name="media" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT MEDIA_ID, 
 			MEDIA_URI, 
@@ -221,9 +238,9 @@
 			AUTO_EXTENSION, 
 			mczbase.get_media_descriptor(media_id) as alttag 
 		FROM media 
-		WHERE media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+		WHERE media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">
 	</cfquery>
-	<cfset relns=getMediaRelations(#media_id#)>
+	<cfset relns=getMediaRelations(#variables.media_id#)>
 	<cfquery name="labels"  datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT
 			media_label,
@@ -234,13 +251,13 @@
 			media_labels
 			left join preferred_agent_name on media_labels.assigned_by_agent_id=preferred_agent_name.agent_id
 		WHERE
-			media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+			media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">
 	</cfquery>
 	<cfquery name="tag"  datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT count(*) c 
 		FROM tag 
 		WHERE
-			media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+			media_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">
 	</cfquery>
 	<cfoutput>
 		<div style="width:65em; padding: 1em 0 3em 0;margin:0 auto;" class="editMedia2">
@@ -249,12 +266,12 @@
 			 	<img src="/images/info_i.gif" onClick="getMCZDocs('Edit/Delete_Media')" class="likeLink" alt="[ help ]">
 			</h2>
 
-    <a href="/TAG.cfm?media_id=#media_id#">edit #tag.c# TAGs</a> ~ <a href="/showTAG.cfm?media_id=#media_id#">View #tag.c# TAGs</a> ~ <a href="/media/#media_id#">Detail Page</a>
+    <a href="/TAG.cfm?media_id=#encodeForUrl(variables.media_id)#">edit #tag.c# TAGs</a> ~ <a href="/showTAG.cfm?media_id=#encodeForUrl(variables.media_id)#">View #tag.c# TAGs</a> ~ <a href="/media/#encodeForUrl(variables.media_id)#">Detail Page</a>
     <form name="editMedia" method="post" action="media.cfm" onsubmit="return checkMediaEdits(this, 'mediaEditFeedback');">
       <input type="hidden" name="action" value="saveEdit">
       <input type="hidden" id="number_of_relations" name="number_of_relations" value="#relns.recordcount#">
       <input type="hidden" id="number_of_labels" name="number_of_labels" value="#labels.recordcount#">
-      <input type="hidden" id="media_id" name="media_id" value="#media_id#">
+      <input type="hidden" id="media_id" name="media_id" value="#encodeForHtml(variables.media_id)#">
       <label for="media_uri">Media URI (<a href="#media.media_uri#" target="_blank">open</a>)</label>
       <input type="text" name="media_uri" id="media_uri" size="90" value="#media.media_uri#">
       <cfif #media.media_uri# contains #application.serverRootUrl#>
@@ -298,7 +315,7 @@
           </cfif>
       </select>
 		<div style="background-color: AliceBlue;"><strong>Alternative text for vision impaired users:</strong> #media.alttag#</div>
-      <label for="relationships">Media Relationships | <span class="likeLink" onclick="manyCatItemToMedia('#media_id#')">Add multiple "shows cataloged_item" records</span></label>
+      <label for="relationships">Media Relationships | <span class="likeLink" onclick="manyCatItemToMedia('#encodeForJavaScript(variables.media_id)#')">Add multiple "shows cataloged_item" records</span></label>
       <div id="relationships" class="graydot">
         <cfset i=1>
         <cfif relns.recordcount is 0>
@@ -349,7 +366,7 @@
 						media_relations
 						left join media source_media on media_relations.media_id = source_media.media_id
 					WHERE
-						related_primary_key=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+						related_primary_key=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">
 						and media_relationship like '%media'
 				</cfquery>
 				<cfif reverseRelations.recordcount GT 0>
@@ -361,7 +378,7 @@
 								<a href="/media/#source_media_id#" title="#reverseRelations.source_alt#">
 									/media/#source_media_id##sourceFilename#
 								</a> 
-								is #media_relationship# for /media/#media_id#</li>
+								is #media_relationship# for /media/#encodeForHtml(variables.media_id)#</li>
 						</cfloop>
 					</ul>
 				</cfif>
@@ -485,7 +502,7 @@
   </cfoutput>
 </cfif>
 <!----------------------------------------------------------------------------------------->
-<cfif #action# is "newMedia">
+<cfif variables.action EQ "newMedia">
   <cfoutput> 
       <div class="basic_box">
           <h2 class="wikilink">Create Media <img src="/images/info_i.gif" onClick="getMCZDocs('Media')" class="likeLink" alt="[ help ]"></h2>
@@ -579,29 +596,29 @@
 				onmouseover="this.className='insBtn btnhov'" 
 				onmouseout="this.className='insBtn'">
     </form>
-    <cfif isdefined("collection_object_id") and len(collection_object_id) gt 0>
+    <cfif len(variables.collection_object_id) gt 0>
        <cfquery name="s"  datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-          select guid from flat where collection_object_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#collection_object_id#">
+          select guid from flat where collection_object_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
        </cfquery>
        <script language="javascript" type="text/javascript">
           $("##relationship__1").val('shows cataloged_item');
-          $("##related_value__1").val('#s.guid#');
-          $("##related_id__1").val('#collection_object_id#');
+          $("##related_value__1").val('#encodeForJavaScript(s.guid)#');
+          $("##related_id__1").val('#encodeForJavaScript(variables.collection_object_id)#');
        </script>
     </cfif>
-    <cfif isdefined("relationship") and len(relationship) gt 0>
+    <cfif len(variables.relationship) gt 0>
       <cfquery name="s"  datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-	  select media_relationship from ctmedia_relationship where media_relationship= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#relationship#">
+	  select media_relationship from ctmedia_relationship where media_relationship= <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.relationship#">
       </cfquery>
       <cfif s.recordCount eq 1 >
          <script language="javascript" type="text/javascript">
-            $("##relationship__1").val('#relationship#');
-            $("##related_value__1").val('#related_value#');
-            $("##related_id__1").val('#related_id#');
+            $("##relationship__1").val('#encodeForJavaScript(variables.relationship)#');
+            $("##related_value__1").val('#encodeForJavaScript(variables.related_value)#');
+            $("##related_id__1").val('#encodeForJavaScript(variables.related_id)#');
          </script>
       <cfelse>
           <script language="javascript" type="text/javascript">
-				$("##relationshiperror").html('<h2>Error: Unknown media relationship type "#relationship#"</h2>');
+				$("##relationshiperror").html('<h2>Error: Unknown media relationship type &quot;#encodeForJavaScript(encodeForHtml(variables.relationship))#&quot;</h2>');
          </script>
       </cfif>
     </cfif>
@@ -609,7 +626,7 @@
   </cfoutput>
 </cfif>
 <!------------------------------------------------------------------------------------------>
-<cfif #action# is "saveNew">
+<cfif variables.action EQ "saveNew">
   <cfset error=false>
   <cfoutput>
     <cftransaction>
@@ -617,7 +634,7 @@
       <cfquery name="mid" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			select sq_media_id.nextval nv from dual
 		</cfquery>
-      <cfset media_id=mid.nv>
+      <cfset variables.media_id=mid.nv>
       <cfquery name="makeMedia" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 			insert into media 
 				(
@@ -627,29 +644,31 @@
 					,media_type
 					,preview_uri
 					,mask_media_fg
-					<cfif len(media_license_id) gt 0>
+					<cfif len(variables.media_license_id) gt 0>
 						,media_license_id
 					</cfif>
 				)
             values (
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
-					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#escapeQuotes(media_uri)#">
-					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#mime_type#">
-					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#media_type#">
-					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#preview_uri#">
-					<cfif len(mask_media_fg) gt 0>
-						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#mask_media_fg#">
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">
+					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.media_uri#">
+					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.mime_type#">
+					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.media_type#">
+					,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.preview_uri#">
+					<cfif len(variables.mask_media_fg) gt 0>
+						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.mask_media_fg#">
 					<cfelse>
 						,0
 					</cfif>
-					<cfif len(media_license_id) gt 0>
-						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_license_id#">
+					<cfif len(variables.media_license_id) gt 0>
+						,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_license_id#">
 					</cfif>
 				)
 		</cfquery>
-      <cfloop from="1" to="#number_of_relations#" index="n">
-        <cfset thisRelationship = #evaluate("relationship__" & n)#>
-        <cfset thisRelatedId = #evaluate("related_id__" & n)#>
+      <cfloop from="1" to="#variables.number_of_relations#" index="n">
+        <cfset thisRelationship = "">
+        <cfset thisRelatedId = "">
+        <cfif structKeyExists(form, "relationship__#n#")><cfset thisRelationship = form["relationship__#n#"]></cfif>
+        <cfif structKeyExists(form, "related_id__#n#")><cfset thisRelatedId = form["related_id__#n#"]></cfif>
         <cfset thisTableName=ListLast(thisRelationship," ")>
         <cfif len(#thisRelationship#) gt 0 and len(#thisRelatedId#) gt 0>
           <cfquery name="makeRelation" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
@@ -659,16 +678,18 @@
 							,media_relationship
 							,related_primary_key
 						)values (
-							<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+							<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">
 							,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisRelationship#">
 							,<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#thisRelatedId#">
 						)
 				</cfquery>
         </cfif>
       </cfloop>
-      <cfloop from="1" to="#number_of_labels#" index="n">
-        <cfset thisLabel = #evaluate("label__" & n)#>
-        <cfset thisLabelValue = #evaluate("label_value__" & n)#>
+      <cfloop from="1" to="#variables.number_of_labels#" index="n">
+        <cfset thisLabel = "">
+        <cfset thisLabelValue = "">
+        <cfif structKeyExists(form, "label__#n#")><cfset thisLabel = form["label__#n#"]></cfif>
+        <cfif structKeyExists(form, "label_value__#n#")><cfset thisLabelValue = form["label_value__#n#"]></cfif>
         <cfif len(#thisLabel#) gt 0 and len(#thisLabelValue#) gt 0>
           <cfquery name="makeRelation" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 					insert into media_labels (
@@ -677,7 +698,7 @@
 						,label_value
 					)
 					values (
-						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#media_id#">
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.media_id#">
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabel#">
 						,<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisLabelValue#">
 					)
@@ -687,8 +708,8 @@
       <cfcatch>
         <cftransaction action="rollback">
         <h2>Error saving new media record</h2>
-        <p>#cfcatch.message#</p>
-        <p>#cfcatch.detail#</p> 
+        <p>#encodeForHtml(cfcatch.message)#</p>
+        <p>#encodeForHtml(cfcatch.detail)#</p>
         <cfif cfcatch.detail contains "ORA-00001: unique constraint (MCZBASE.U_MEDIA_URI)" >
            <h3>A media record for that resource already exists in MCZbase.</h3>
         </cfif>
@@ -697,23 +718,23 @@
       </cftry>
     </cftransaction>
     <cfif not error>
-	    <cfif isdefined("headless") and headless EQ 'true'>	
+	    <cfif variables.headless EQ 'true'>
 		<h2>New Media Record Saved</h2>
-                <div id='savedLinkDiv'><a href='/media/#media_id#' target='_blank'>Media Details</a></div>
+                <div id='savedLinkDiv'><a href='/media/#encodeForUrl(variables.media_id)#' target='_blank'>Media Details</a></div>
                 <cfif len(#thisRelationship#) gt 0 and len(#thisRelatedId#) gt 0>
-                    <div>Created with relationship: #thisRelationship#</div>
+                    <div>Created with relationship: #encodeForHtml(thisRelationship)#</div>
                 </cfif>
         	<script language='javascript' type='text/javascript'>
                  $('##savedLinkDiv').removeClass('ui-widget-content');
                 </script>
 	    <cfelse>
-		<cflocation url="media.cfm?action=edit&media_id=#media_id#" addtoken="false">
+		<cflocation url="media.cfm?action=edit&media_id=#encodeForUrl(variables.media_id)#" addtoken="false">
 	    </cfif>
     </cfif>
   </cfoutput>
 </cfif>
 
-<cfif isdefined("headless") and headless EQ 'true'>	
+<cfif variables.headless EQ 'true'>
 	<!--- Leave off footer  --->
 <cfelse>
 	<cfinclude template="/includes/_footer.cfm">
