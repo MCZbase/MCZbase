@@ -32,6 +32,10 @@ limitations under the License.
 <cfif NOT structKeyExists(variables,"loginLockStatus")>
 	<cfinclude template="/shared/component/loginThrottle.cfc" runOnce="true">
 </cfif>
+<!--- account creation asks for the "I'm not a robot" check --->
+<cfif NOT structKeyExists(variables,"recaptchaWidget")>
+	<cfinclude template="/shared/component/captcha.cfc" runOnce="true">
+</cfif>
 <!--- The page to return to after logging in: passed by GET to the login form, and posted from the login forms. --->
 <cfparam name="url.gotopage" default="">
 <cfparam name="form.gotopage" default="">
@@ -86,6 +90,17 @@ limitations under the License.
 						messageDialog(checkResult,"Password does not meet complexity requirements.");
 					}
 				}
+			}
+			/** Open the account creation form, where the "I'm not a robot" check is shown, keeping the
+			 * username typed so far and the page to return to.
+			 */
+			function goToRegister() {
+				var target = "/login.cfm?mode=register&username=" + encodeURIComponent($("#formUsername").val());
+				var returnTo = $("#loginform input[name='gotopage']").val();
+				if (returnTo) {
+					target = target + "&gotopage=" + encodeURIComponent(returnTo);
+				}
+				window.location.href = target;
 			}
 		</script>
 		<cfoutput>
@@ -148,6 +163,13 @@ limitations under the License.
 									</cfif>
 								</div>
 							</div>
+							<cfif mode EQ "register">
+								<div class="form-row mx-0 mt-2">
+									<div class="col-12 px-2">
+										#recaptchaWidget()#
+									</div>
+								</div>
+							</cfif>
 							<div class="form-row mx-0 my-2">
 								<cfif mode NEQ "register"> 
 									<div class="col-12 col-sm-4 col-md-2 col-xl-1 py-2">
@@ -161,7 +183,11 @@ limitations under the License.
 								</cfif>--->
 								<cfif mode NEQ "authenticate"> 
 									<div class="col-12 col-sm-4 col-md-3 py-2">
-										<input type="button" class="btn btn-xs btn-secondary" value="Create an Account" class="insBtn" onClick="validateAndRegister();" tabindex="4">
+										<cfif mode EQ "register">
+											<input type="button" class="btn btn-xs btn-secondary" value="Create an Account" onClick="validateAndRegister();" tabindex="4">
+										<cfelse>
+											<input type="button" class="btn btn-xs btn-secondary" value="Create an Account" onClick="goToRegister();" tabindex="4">
+										</cfif>
 									</div>
 								</cfif>
 							</div>
@@ -206,6 +232,10 @@ limitations under the License.
 		<cfparam name="form.password" default="">
 		<cfif cgi.request_method NEQ "POST">
 			<cflocation url="/login.cfm?mode=register" addtoken="false">
+		</cfif>
+		<cfif NOT isRecaptchaCorrect("login.cfm")>
+			<cfset err = "The ""I'm not a robot"" check was not completed or could not be checked.  Please try again.">
+			<cflocation url="/login.cfm?username=#encodeForURL(form.username)#&badPW=true&err=#encodeForURL(err)#&mode=register" addtoken="false">
 		</cfif>
 		<cfset variables.username = form.username>
 		<cfset variables.password = form.password>
