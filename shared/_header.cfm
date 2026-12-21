@@ -893,6 +893,6 @@ $(document).ready(function() {
 });
 
 </script>
-<cf_rolecheck>
+<cf_rolecheck footer="/shared/_footer.cfm">
 </cfoutput>
 <cfset HEADER_DELIVERED=true>
