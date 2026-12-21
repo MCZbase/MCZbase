@@ -21,8 +21,10 @@ limitations under the License.
 	with master checked out); anywhere else it shows what would have been sent.  The body must be inside
 	a cfoutput, as cfmail's body would be. --->
 <cfif thisTag.executionMode EQ "end">
+	<!--- A custom tag has its own variables scope, so it can't see the calling page's copy of the
+		function, and runOnce would skip this include when the page has already made it. --->
 	<cfif NOT structKeyExists(variables, "isLiveEmailServer")>
-		<cfinclude template="/shared/component/scheduledTasks.cfc" runOnce="true">
+		<cfinclude template="/shared/component/scheduledTasks.cfc">
 	</cfif>
 	<cfset variables.messageBody = thisTag.generatedContent>
 	<cfset thisTag.generatedContent = "">
