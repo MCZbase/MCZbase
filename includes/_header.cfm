@@ -669,7 +669,7 @@
 	});
 </script>
 
-<cf_rolecheck footer="/includes/_footer.cfm">
+<cf_rolecheck>
 
 <div id="pg_container">
 <div class="content_box">
