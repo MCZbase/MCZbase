@@ -20,7 +20,8 @@
 	<cfform action="contact.cfm" method="post" name="contact">
 		<input type="hidden" name="action" value="sendMail">
 		<label for="name">Your Name or Arctos username (required)</label>
-		<cfinput type="text" id="name" name="name" size="60" value="#encodeForHtml(session.username)#" required="true" class="reqdClr">
+		<!--- cfinput encodes its value attribute itself; encodeForHtml here would encode it twice --->
+		<cfinput type="text" id="name" name="name" size="60" value="#session.username#" required="true" class="reqdClr">
 		<label for="email">Your Email Address (required - we'll never share it)</label>
 		<cfset variables.eml = "">
 		<cfif NOT variables.needsCaptcha>
@@ -33,7 +34,7 @@
 			</cfquery>
 			<cfset variables.eml = temail.email>
 		</cfif>
-		<cfinput type="text" id="email" name="email" size="60" value="#encodeForHtml(variables.eml)#" validate="email" required="true" class="reqdClr">
+		<cfinput type="text" id="email" name="email" size="60" value="#variables.eml#" validate="email" required="true" class="reqdClr">
 		<label for="msg">Your Message for us (20 characters minimum)</label>
 		<cftextarea name="msg" id="msg" rows="10" cols="50" required="true" class="reqdClr"></cftextarea>
 		<cfif variables.needsCaptcha>
