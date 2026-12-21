@@ -35,8 +35,8 @@
 			<cfset variables.eml = temail.email>
 		</cfif>
 		<cfinput type="text" id="email" name="email" size="60" value="#variables.eml#" validate="email" required="true" class="reqdClr">
-		<label for="msg">Your Message for us (20 characters minimum)</label>
-		<cftextarea name="msg" id="msg" rows="10" cols="50" required="true" class="reqdClr"></cftextarea>
+		<label for="contactMessage">Your Message for us (20 characters minimum)</label>
+		<cftextarea name="msg" id="contactMessage" rows="10" cols="50" required="true" class="reqdClr"></cftextarea>
 		<cfif variables.needsCaptcha>
 			#recaptchaWidget()#
 		</cfif>
