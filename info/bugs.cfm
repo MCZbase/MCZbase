@@ -45,6 +45,46 @@ limitations under the License.
 	<cfset variables[variables.parameterName] = form[variables.parameterName]>
 </cfloop>
 
+<!--- Check a submitted report before saving it.  If anything is wrong, show the form again with the
+	problems listed and the entered values kept. --->
+<cfset variables.problems = []>
+<cfset variables.redisplay = false>
+<cfif variables.action EQ "save">
+	<cfif NOT (isdefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user"))>
+		<cfif NOT isRecaptchaCorrect("info/bugs.cfm")>
+			<cfset arrayAppend(variables.problems, "The ""I'm not a robot"" check was not completed or could not be checked.")>
+		</cfif>
+	</cfif>
+	<cfif variables.complaint EQ variables.FEEDBACK_INSTRUCTIONS OR len(trim(variables.complaint)) EQ 0>
+		<cfset arrayAppend(variables.problems, "Please describe the problem.")>
+	</cfif>
+	<cfif NOT isdefined("session.username") OR len(session.username) EQ 0>
+		<cfif REFind("http(s){0,1}://(?!#Application.hostName#)", variables.complaint) GT 0>
+			<cfset arrayAppend(variables.problems, "Links to other sites can only be included by users who are logged in.")>
+		</cfif>
+	</cfif>
+	<!--- refuse markup and links in the report --->
+	<cfset variables.badStuff = "---a href,---script,[link,[url">
+	<cfset variables.concatSub = "#variables.reported_name# #variables.complaint# #variables.user_email#">
+	<cfset variables.concatSub = replace(variables.concatSub, chr(60), "---", "all")>
+	<cfset variables.hasMarkup = false>
+	<cfif ucase(variables.concatSub) contains "invalidTag">
+		<cfset variables.hasMarkup = true>
+	</cfif>
+	<cfloop list="#variables.badStuff#" index="variables.badItem">
+		<cfif ucase(variables.concatSub) contains ucase(variables.badItem)>
+			<cfset variables.hasMarkup = true>
+		</cfif>
+	</cfloop>
+	<cfif variables.hasMarkup>
+		<cfset arrayAppend(variables.problems, "Reports may not contain markup or script.")>
+	</cfif>
+	<cfif arrayLen(variables.problems) GT 0>
+		<cfset variables.action = "bugReportForm">
+		<cfset variables.redisplay = true>
+	</cfif>
+</cfif>
+
 <cfswitch expression="#variables.action#">
 	<cfcase value="bugReportForm">
 		<!--- The error page links here with its reference and message, to start the report. --->
@@ -149,6 +189,11 @@ limitations under the License.
 					</cfloop>
 				</cfif>
 			</cfif>
+			<cfif variables.redisplay>
+				<cfset variables.reportedName = variables.reported_name>
+				<cfset variables.email = variables.user_email>
+				<cfset variables.complaintText = variables.complaint>
+			</cfif>
 			<main class="container py-3" id="content">
 				<section class="container-fluid">
 					<div class="row mx-0 mb-3">
@@ -179,6 +224,16 @@ limitations under the License.
 								</ul>
 							</div>
 							<div class="col-12 px-4 py-1">
+								<cfif arrayLen(variables.problems) GT 0>
+									<div class="alert alert-danger" role="alert">
+										<p class="mb-1">Your report was not submitted:</p>
+										<ul class="mb-0">
+											<cfloop array="#variables.problems#" index="variables.problem">
+												<li>#encodeForHtml(variables.problem)#</li>
+											</cfloop>
+										</ul>
+									</div>
+								</cfif>
 								<form name="bug" method="post" action="/info/bugs.cfm">
 									<input type="hidden" name="action" value="save">
 									<div class="form-row mb-2">
@@ -200,11 +255,18 @@ limitations under the License.
 											<div class="col-12 py-3">
 												<label for="component" class="data-entry-label">What would you like to report:</label>
 												<select name="bugzilla_component" id="component" size="1" class="data-entry-select">
-													<option value="Web Interface" selected>A bug or issue with MCZbase</option>
-													<option value="Questions" >I have a question</option>
-													<option value="Data" >A problem with data</option>
-													<option value="EnhancementRequest" >I have an Enhancement Request</option>
-													<option value="WorkflowSupport">I am requesting Workflow Support</option>
+													<cfset variables.selectedComponent = "Web Interface">
+													<cfif variables.redisplay AND len(variables.bugzilla_component) GT 0>
+														<cfset variables.selectedComponent = variables.bugzilla_component>
+													</cfif>
+													<cfloop list="Web Interface|A bug or issue with MCZbase,Questions|I have a question,Data|A problem with data,EnhancementRequest|I have an Enhancement Request,WorkflowSupport|I am requesting Workflow Support" index="variables.componentOption">
+														<cfset variables.componentValue = listFirst(variables.componentOption, "|")>
+														<cfset variables.selected = "">
+														<cfif variables.componentValue EQ variables.selectedComponent>
+															<cfset variables.selected = "selected">
+														</cfif>
+														<option value="#variables.componentValue#" #variables.selected#>#listLast(variables.componentOption, "|")#</option>
+													</cfloop>
 												</select>
 											</div>
 											<script>
@@ -287,10 +349,18 @@ limitations under the License.
 										<div class="col-12 py-3">
 											<label for="user_priority" class="data-entry-label">Priority</label>
 											<select name="user_priority" id="user_priority" size="1" class="data-entry-select">
-												<option value="0">Low Priority</option>
-												<option value="2" SELECTED >Normal Priority</option>
-												<option value="6" >Enhancement Request</option>
-												<option value="4">High Priority</option>
+												<cfset variables.selectedPriority = "2">
+												<cfif variables.redisplay AND len(variables.user_priority) GT 0>
+													<cfset variables.selectedPriority = variables.user_priority>
+												</cfif>
+												<cfloop list="0|Low Priority,2|Normal Priority,6|Enhancement Request,4|High Priority" index="variables.priorityOption">
+													<cfset variables.priorityValue = listFirst(variables.priorityOption, "|")>
+													<cfset variables.selected = "">
+													<cfif variables.priorityValue EQ variables.selectedPriority>
+														<cfset variables.selected = "selected">
+													</cfif>
+													<option value="#variables.priorityValue#" #variables.selected#>#listLast(variables.priorityOption, "|")#</option>
+												</cfloop>
 											</select>
 										</div>
 										<cfif isdefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user")>
@@ -316,11 +386,6 @@ limitations under the License.
 	<cfcase value="save">
 		<cfoutput>
 		<main class="container py-3" id="content" >
-			<cfif NOT isdefined("session.username") OR len(session.username) EQ 0>
-				<cfif REFind("http(s){0,1}://(?!#Application.hostName#)", variables.complaint) GT 0>
-					<cfthrow message="You must be logged in to submit this bug report.">
-				</cfif>
-			</cfif>
 			<cfif variables.bugzilla_component EQ "EnhancementRequest">
 				<cfset variables.bugzilla_component = "Web Interface">
 				<cfset variables.user_priority = "6">
@@ -342,36 +407,8 @@ limitations under the License.
 				SELECT max(bug_id) + 1 AS id FROM cf_bugs
 			</cfquery>
 			<cfset variables.thisDate = dateformat(now(),"yyyy-mm-dd")>
-			<!--- refuse markup and links in the report --->
-			<cfset variables.badStuff = "---a href,---script,[link,[url">
-			<cfset variables.concatSub = "#variables.reported_name# #variables.complaint# #variables.user_email#">
-			<cfset variables.concatSub = replace(variables.concatSub, chr(60), "---", "all")>
-
-			<cfif isdefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user")>
-				<!--- captcha not needed --->
-			<cfelse>
-				<cfif NOT isRecaptchaCorrect("info/bugs.cfm")>
-					The "I'm not a robot" check was not completed or could not be checked, so the report was not
-					submitted. Please go back and try again.
-					<cfabort>
-				</cfif>
-			</cfif>
-
-			<cfif variables.complaint EQ variables.FEEDBACK_INSTRUCTIONS OR trim(variables.complaint) EQ "">
-				Please provide a description of the problem.
-				<cfabort>
-			</cfif>
-			<cfif ucase(variables.concatSub) contains "invalidTag">
-				Bug reports may not contain markup or script.
-				<cfabort>
-			</cfif>
-			<cfloop list="#variables.badStuff#" index="variables.badItem">
-				<cfif ucase(variables.concatSub) contains ucase(variables.badItem)>
-					Bug reports may not contain markup or script.
-					<cfabort>
-				</cfif>
-			</cfloop>
 			<cfset variables.insertErrorMessage = "">
+			<cfset variables.submitErrors = []>
 			<cftry>
 				<cfquery name="newBug" datasource="cf_dbuser" result="newBug_result">
 					INSERT INTO cf_bugs (
@@ -421,8 +458,7 @@ limitations under the License.
 #encodeForHtml(variables.insertErrorMessage)#
 				</cfmail>
 			<cfcatch>
-				<div>Error: Unable to send bugmail to admin. #encodeForHtml(cfcatch.Message)#</div>
-				<div>Contact the <a HREF="mailto:#Application.PageProblemEmail#" aria-label="email_to_system_admin">System Administrator</a>.</div>
+				<cfset arrayAppend(variables.submitErrors, "Unable to send the report by email to the administrators: #cfcatch.Message#")>
 				<cfset variables.sentok = "false">
 			</cfcatch>
 			</cftry>
@@ -513,19 +549,34 @@ limitations under the License.
 				</cfif>
 			<cfcatch>
 				<cfset variables.sentok = "false">
-				<div>Error: Unable to post bugzilla report. #encodeForHtml(cfcatch.Message)#</div>
+				<cfset arrayAppend(variables.submitErrors, "Unable to file the report in the bug tracker: #cfcatch.Message#")>
 			</cfcatch>
 			</cftry>
-			<div class="basic_box">
-				<cfif variables.sentok EQ "true">
-					<p align="center">Your report has been successfully submitted.</p>
-					<cfif isDefined("session.username") AND listFindNoCase(session.roles,"coldfusion_user")>
-						<p align="center">Your bug report has been assigned bugID: #encodeForHtml(variables.bugID)#.</p>
+			<section class="row">
+				<div class="col-12">
+					<h1 class="h2">Provide Feedback</h1>
+					<cfif variables.sentok EQ "true">
+						<div class="alert alert-success" role="status">
+							<p class="mb-1">Your report has been submitted.</p>
+							<cfif isDefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user")>
+								<p class="mb-1">It has been assigned bug id #encodeForHtml(variables.bugID)#.</p>
+							</cfif>
+							<p class="mb-0">Thank you for helping to improve this site!</p>
+						</div>
 					</cfif>
-					<p align="center">Thank you for helping to improve this site!</p>
-				</cfif>
-				<p align="center">Return to the <a href="/Specimens.cfm">Specimen Search</a>.</p>
-			</div>
+					<cfif arrayLen(variables.submitErrors) GT 0>
+						<div class="alert alert-danger" role="alert">
+							<ul class="mb-1">
+								<cfloop array="#variables.submitErrors#" index="variables.submitError">
+									<li>#encodeForHtml(variables.submitError)#</li>
+								</cfloop>
+							</ul>
+							<p class="mb-0">Please contact the <a href="mailto:#encodeForHtml(Application.PageProblemEmail)#">system administrator</a>.</p>
+						</div>
+					</cfif>
+					<p class="mb-4"><a href="/Specimens.cfm">Return to the Specimen Search</a>, or <a href="/info/bugs.cfm">submit another report</a>.</p>
+				</div>
+			</section>
 		</main>
 		</cfoutput>
 	</cfcase>
