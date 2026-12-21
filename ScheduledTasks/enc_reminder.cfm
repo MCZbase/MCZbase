@@ -1,6 +1,6 @@
 <cfinclude template="/includes/_header.cfm">
 <!--- emails are sent only from production with master checked out; elsewhere they are reported --->
-<cfif NOT isDefined("isLiveEmailServer")>
+<cfif NOT structKeyExists(variables, "isLiveEmailServer")>
 	<cfinclude template="/shared/component/scheduledTasks.cfc" runOnce="true">
 </cfif>
 	<cfoutput>

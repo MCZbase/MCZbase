@@ -1,7 +1,7 @@
 <!--- info/bugs.cfm allow users to report issues
 
 Copyright 2008-2017 Contributors to Arctos
-Copyright 2008-2024 President and Fellows of Harvard College
+Copyright 2008-2026 President and Fellows of Harvard College
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -16,16 +16,16 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --->
-<cfset pageTitle="Report Bug">
+<cfset variables.pageTitle = "Report Bug">
 <cfinclude template="/shared/_header.cfm">
-<cfif NOT isDefined("variables.recaptchaWidget")>
+<cfif NOT structKeyExists(variables, "recaptchaWidget")>
 	<cfinclude template="/shared/component/captcha.cfc" runOnce="true">
 </cfif>
-<cfif NOT isDefined("variables.clientAddress")>
+<cfif NOT structKeyExists(variables, "clientAddress")>
 	<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 </cfif>
 
-<cfset FEEDBACK_INSTRUCTIONS="Include DETAILS of the problem plus the text of any error you received, the catalog number of the record causing the issue, or the URL of the non-functioning page.">
+<cfset variables.FEEDBACK_INSTRUCTIONS = "Include DETAILS of the problem plus the text of any error you received, the catalog number of the record causing the issue, or the URL of the non-functioning page.">
 
 <!--- action arrives by GET (links to the report form) or by POST from the report form, which posts
 	every other field.  Reports are read and managed in Bugzilla. --->
@@ -39,13 +39,53 @@ limitations under the License.
 <cfif len(variables.action) EQ 0>
 	<cfset variables.action = "bugReportForm">
 </cfif>
-<cfset POSTED_FIELDS = "bugzilla_component,complaint,reported_name,user_email,user_priority">
-<cfloop list="#POSTED_FIELDS#" index="parameterName">
-	<cfparam name="form.#parameterName#" default="">
-	<cfset variables[parameterName] = form[parameterName]>
+<cfset variables.POSTED_FIELDS = "bugzilla_component,complaint,reported_name,user_email,user_priority">
+<cfloop list="#variables.POSTED_FIELDS#" index="variables.parameterName">
+	<cfparam name="form.#variables.parameterName#" default="">
+	<cfset variables[variables.parameterName] = form[variables.parameterName]>
 </cfloop>
 
-<cfswitch expression="#action#">
+<!--- Check a submitted report before saving it.  If anything is wrong, show the form again with the
+	problems listed and the entered values kept. --->
+<cfset variables.problems = []>
+<cfset variables.redisplay = false>
+<cfif variables.action EQ "save">
+	<cfif NOT (isdefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user"))>
+		<cfif NOT isRecaptchaCorrect("info/bugs.cfm")>
+			<cfset arrayAppend(variables.problems, "The ""I'm not a robot"" check was not completed or could not be checked.")>
+		</cfif>
+	</cfif>
+	<cfif variables.complaint EQ variables.FEEDBACK_INSTRUCTIONS OR len(trim(variables.complaint)) EQ 0>
+		<cfset arrayAppend(variables.problems, "Please describe the problem.")>
+	</cfif>
+	<cfif NOT isdefined("session.username") OR len(session.username) EQ 0>
+		<cfif REFind("http(s){0,1}://(?!#Application.hostName#)", variables.complaint) GT 0>
+			<cfset arrayAppend(variables.problems, "Links to other sites can only be included by users who are logged in.")>
+		</cfif>
+	</cfif>
+	<!--- refuse markup and links in the report --->
+	<cfset variables.badStuff = "---a href,---script,[link,[url">
+	<cfset variables.concatSub = "#variables.reported_name# #variables.complaint# #variables.user_email#">
+	<cfset variables.concatSub = replace(variables.concatSub, chr(60), "---", "all")>
+	<cfset variables.hasMarkup = false>
+	<cfif ucase(variables.concatSub) contains "invalidTag">
+		<cfset variables.hasMarkup = true>
+	</cfif>
+	<cfloop list="#variables.badStuff#" index="variables.badItem">
+		<cfif ucase(variables.concatSub) contains ucase(variables.badItem)>
+			<cfset variables.hasMarkup = true>
+		</cfif>
+	</cfloop>
+	<cfif variables.hasMarkup>
+		<cfset arrayAppend(variables.problems, "Reports may not contain markup or script.")>
+	</cfif>
+	<cfif arrayLen(variables.problems) GT 0>
+		<cfset variables.action = "bugReportForm">
+		<cfset variables.redisplay = true>
+	</cfif>
+</cfif>
+
+<cfswitch expression="#variables.action#">
 	<cfcase value="bugReportForm">
 		<!--- The error page links here with its reference and message, to start the report. --->
 		<cfparam name="url.error_reference" default="">
@@ -121,11 +161,11 @@ limitations under the License.
 			</cfif>
 		</cfif>
 		<cfoutput>
-			<cfset reportedName ="">
-			<cfset email = "">
+			<cfset variables.reportedName = "">
+			<cfset variables.email = "">
 			<cfif isDefined("session.username") AND len(session.username) GT 0>
-				<cfif isDefined("session.username") AND listcontainsnocase(session.roles,"coldfusion_user")>
-					<cfquery name="getUserInfo" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
+				<cfif isDefined("session.username") AND listFindNoCase(session.roles,"coldfusion_user")>
+					<cfquery name="getUserInfo" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getUserInfo_result">
 						SELECT username, preferred_agent_name.agent_name, GET_EMAILADDRESSES(agent_name.agent_id,', ') emails
 						FROM cf_users
 							left join agent_name on cf_users.username = agent_name.agent_name and agent_name.agent_name_type = 'login'
@@ -134,7 +174,7 @@ limitations under the License.
 							username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
 					</cfquery>
 				<cfelse>
-					<cfquery name="getUserInfo" datasource="cf_dbuser" >
+					<cfquery name="getUserInfo" datasource="cf_dbuser" result="getUserInfo_result">
 						SELECT username, first_name || ' ' || last_name as agent_name, email as emails
 						FROM cf_users
 							left join cf_user_data on cf_users.user_id = cf_user_data.user_id
@@ -144,10 +184,15 @@ limitations under the License.
 				</cfif>
 				<cfif getUserInfo.recordcount EQ 1>
 					<cfloop query="getUserInfo">
-						<cfset reportedName ="#getUserInfo.agent_name#">
-						<cfset email = "#getUserInfo.emails#">
+						<cfset variables.reportedName = getUserInfo.agent_name>
+						<cfset variables.email = getUserInfo.emails>
 					</cfloop>
 				</cfif>
+			</cfif>
+			<cfif variables.redisplay>
+				<cfset variables.reportedName = variables.reported_name>
+				<cfset variables.email = variables.user_email>
+				<cfset variables.complaintText = variables.complaint>
 			</cfif>
 			<main class="container py-3" id="content">
 				<section class="container-fluid">
@@ -158,7 +203,7 @@ limitations under the License.
 							</div>
 							<div class="col-12 px-4 py-1">
 								<ul class="pt-3">
-									<cfif isdefined("session.roles") AND listcontainsnocase(session.roles,"coldfusion_user")>
+									<cfif isdefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user")>
 										<li class="mb-1">Use this form to ask questions about how to use MCZbase when you can&apos;t find the answer on the <a href="https://code.mcz.harvard.edu/wiki/index.php/Using_MCZbase" target="_blank">wiki</a> (Select: <i>I have a question</i>).</li>
 										<li class="my-1">Use this form to report problems that you have encountered while using the database, including bulkoading data (Select: <i>A bug or issue with MCZbase</i> and priority low, normal, or high).</li>
 										<li class="mb-1">Use this form to make suggestions to improve MCZbase (Select: <i>Enhancement Request</i>).</li>
@@ -168,7 +213,7 @@ limitations under the License.
 									<cfelseif isdefined("session.username") and len(session.username) GT 0>
 										<li class="my-1">Use this form to report problems you have encountered while using the database.</li>
 										<li class="mb-1">You can use this form to report errors with specimen data or you can use the "Report Bad Data" link included on Search Results or Specimen Detail pages.</li>
-										<cfif len(email) EQ 0>
+										<cfif len(variables.email) EQ 0>
 											<li class="mb-1">Include your email address if you wish to be contacted when the issue has been addressed. Your email address will <b>not</b> be released or publicly displayed on our site.</li>
 										</cfif>
 									<cfelse>
@@ -179,32 +224,49 @@ limitations under the License.
 								</ul>
 							</div>
 							<div class="col-12 px-4 py-1">
-								<form name="bug" method="post" action="bugs.cfm" onsubmit="return validateBugs();">
+								<cfif arrayLen(variables.problems) GT 0>
+									<div class="alert alert-danger" role="alert">
+										<p class="mb-1">Your report was not submitted:</p>
+										<ul class="mb-0">
+											<cfloop array="#variables.problems#" index="variables.problem">
+												<li>#encodeForHtml(variables.problem)#</li>
+											</cfloop>
+										</ul>
+									</div>
+								</cfif>
+								<form name="bug" method="post" action="/info/bugs.cfm">
 									<input type="hidden" name="action" value="save">
 									<div class="form-row mb-2">
 										<div class="col-12 col-md-6">
 											<label for="reported_name" class="data-entry-label">Name</label>
-											<input type="text" name="reported_name" id="reported_name" class="data-entry-input" value="#reportedName#">
+											<input type="text" name="reported_name" id="reported_name" class="data-entry-input" value="#encodeForHtml(variables.reportedName)#">
 										</div>
 										<div class="col-12 col-md-6">
 											<label for="user_email" class="data-entry-label">Email</label>
-											<input type="text" name="user_email" id="user_email" class="data-entry-input" value="#email#">
+											<input type="text" name="user_email" id="user_email" class="data-entry-input" value="#encodeForHtml(variables.email)#">
 										</div>
 										<div class="col-12">
-											<h2 class="h4 pt-3 px-1">Please provide as much detail as possible. We do not know what you see unless you write about it in the report.</h3>
-											<cfif isdefined("session.roles") AND listcontainsnocase(session.roles,"coldfusion_user")>
-												<h2 class="h4 pt-1 px-1">Please include the page you are seeing the issue on, and the specific catalog number, loan number, etc. that you are seeing the problem with.</h3>
+											<h2 class="h4 pt-3 px-1">Please provide as much detail as possible. We do not know what you see unless you write about it in the report.</h2>
+											<cfif isdefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user")>
+												<h2 class="h4 pt-1 px-1">Please include the page you are seeing the issue on, and the specific catalog number, loan number, etc. that you are seeing the problem with.</h2>
 											</cfif>
 										</div>
-										<cfif isdefined("session.roles") AND listcontainsnocase(session.roles,"coldfusion_user")>
+										<cfif isdefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user")>
 											<div class="col-12 py-3">
 												<label for="component" class="data-entry-label">What would you like to report:</label>
 												<select name="bugzilla_component" id="component" size="1" class="data-entry-select">
-													<option value="Web Interface" selected>A bug or issue with MCZbase</option>
-													<option value="Questions" >I have a question</option>
-													<option value="Data" >A problem with data</option>
-													<option value="EnhancementRequest" >I have an Enhancement Request</option>
-													<option value="WorkflowSupport">I am requesting Workflow Support</option>
+													<cfset variables.selectedComponent = "Web Interface">
+													<cfif variables.redisplay AND len(variables.bugzilla_component) GT 0>
+														<cfset variables.selectedComponent = variables.bugzilla_component>
+													</cfif>
+													<cfloop list="Web Interface|A bug or issue with MCZbase,Questions|I have a question,Data|A problem with data,EnhancementRequest|I have an Enhancement Request,WorkflowSupport|I am requesting Workflow Support" index="variables.componentOption">
+														<cfset variables.componentValue = listFirst(variables.componentOption, "|")>
+														<cfset variables.selected = "">
+														<cfif variables.componentValue EQ variables.selectedComponent>
+															<cfset variables.selected = "selected">
+														</cfif>
+														<option value="#variables.componentValue#" #variables.selected#>#listLast(variables.componentOption, "|")#</option>
+													</cfloop>
 												</select>
 											</div>
 											<script>
@@ -271,11 +333,11 @@ limitations under the License.
 												}
 											</script>
 										<cfelse>
-											<input type="hidden" name="component" value="Web Interface">
+											<input type="hidden" name="bugzilla_component" value="Web Interface">
 										</cfif>
 										<div class="col-12">
 											<label for="complaint" class="data-entry-label">Feedback</label>
-											<textarea name="complaint" id="complaint" rows="15"  class="data-entry-textarea reqdClr autogrow" style = "min-height: 100px;" placeholder="#FEEDBACK_INSTRUCTIONS#" required>#encodeForHtml(variables.complaintText)#</textarea>
+											<textarea name="complaint" id="complaint" rows="15"  class="data-entry-textarea reqdClr autogrow" style = "min-height: 100px;" placeholder="#encodeForHtml(variables.FEEDBACK_INSTRUCTIONS)#" required>#encodeForHtml(variables.complaintText)#</textarea>
 										</div>
 										<script>
 											// Make textarea with autogrow class be bound to the autogrow function on key up
@@ -287,13 +349,21 @@ limitations under the License.
 										<div class="col-12 py-3">
 											<label for="user_priority" class="data-entry-label">Priority</label>
 											<select name="user_priority" id="user_priority" size="1" class="data-entry-select">
-												<option value="0">Low Priority</option>
-												<option value="2" SELECTED >Normal Priority</option>
-												<option value="6" >Enhancement Request</option>
-												<option value="4">High Priority</option>
+												<cfset variables.selectedPriority = "2">
+												<cfif variables.redisplay AND len(variables.user_priority) GT 0>
+													<cfset variables.selectedPriority = variables.user_priority>
+												</cfif>
+												<cfloop list="0|Low Priority,2|Normal Priority,6|Enhancement Request,4|High Priority" index="variables.priorityOption">
+													<cfset variables.priorityValue = listFirst(variables.priorityOption, "|")>
+													<cfset variables.selected = "">
+													<cfif variables.priorityValue EQ variables.selectedPriority>
+														<cfset variables.selected = "selected">
+													</cfif>
+													<option value="#variables.priorityValue#" #variables.selected#>#listLast(variables.priorityOption, "|")#</option>
+												</cfloop>
 											</select>
 										</div>
-										<cfif isdefined("session.roles") AND listcontainsnocase(session.roles,"coldfusion_user")>
+										<cfif isdefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user")>
 											<!--- captcha not needed --->
 										<cfelse>
 											<div class="col-12">
@@ -316,70 +386,31 @@ limitations under the License.
 	<cfcase value="save">
 		<cfoutput>
 		<main class="container py-3" id="content" >
-			<cfif NOT isdefined("session.username") OR len(session.username) EQ 0>
-				<cfif REFind("http(s){0,1}://(?!#Application.hostName#)",complaint) GT 0>
-					<cfthrow message="You must be logged in to submit this bug report.">
-				</cfif>
+			<cfif variables.bugzilla_component EQ "EnhancementRequest">
+				<cfset variables.bugzilla_component = "Web Interface">
+				<cfset variables.user_priority = "6">
 			</cfif>
-			<cfif bugzilla_component EQ "EnhancementRequest">
-				<cfset bugzilla_component = "Web Interface">
-				<cfset user_priority = "6">
+			<cfset variables.ipaddress = clientAddress()>
+			<cfif len(variables.ipaddress) EQ 0>
+				<cfset variables.ipaddress = "unknown">
 			</cfif>
-			<cfif  isdefined("CGI.Remote_Addr") and len(CGI.Remote_Addr) gt 0>
-				<cfset ipaddress=CGI.Remote_Addr>
-			<cfelse>
-				<cfset ipaddress='unknown'>
-			</cfif>
-			<cfset user_id=0>
-			<cfif isdefined("session.username") and len(#session.username#) gt 0>
-				<cfquery name="isUser"datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-					SELECT user_id 
-					FROM cf_users 
+			<cfset variables.user_id = 0>
+			<cfif isdefined("session.username") and len(session.username) gt 0>
+				<cfquery name="isUser" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="isUser_result">
+					SELECT user_id
+					FROM cf_users
 					WHERE username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
 				</cfquery>
-				<cfset user_id = #isUser.user_id#>
+				<cfset variables.user_id = isUser.user_id>
 			</cfif>
-			<cfquery name="bugID"datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-				select max(bug_id) + 1 as id from cf_bugs
+			<cfquery name="getNextBugId" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getNextBugId_result">
+				SELECT max(bug_id) + 1 AS id FROM cf_bugs
 			</cfquery>
-			<cfset thisDate = #dateformat(now(),"yyyy-mm-dd")#>
-			<!--- strip out the crap....--->
-			<cfset badStuff = "---a href,---script,[link,[url">
-			<cfset concatSub = "#reported_name# #complaint# #user_email#">
-			<cfset concatSub = replace(concatSub,"#chr(60)#","---","all")>
-	
-	
-			<cfif isdefined("session.roles") AND listcontainsnocase(session.roles,"coldfusion_user")>
-				<!--- capcha not needed ---->
-			<cfelse>
-				<cfif NOT isRecaptchaCorrect("info/bugs.cfm")>
-					The "I'm not a robot" check was not completed or could not be checked, so the report was not
-					submitted. Please go back and try again.
-					<cfabort>
-				</cfif>
-			</cfif>
-	
-			<cfif #complaint# eq #FEEDBACK_INSTRUCTIONS#>
-				Please provide a description of the problem.
-				<cfabort>
-			</cfif>
-			<cfif trim(#complaint#) eq "">
-				Please provide a description of the problem.
-				<cfabort>
-			</cfif>
-			<cfif #ucase(concatSub)# contains "invalidTag">
-				Bug reports may not contain markup or script.
-				<cfabort>
-			</cfif>
-			<cfloop list="#badStuff#" index="i">
-				<cfif #ucase(concatSub)# contains #ucase(i)#>
-					Bug reports may not contain markup or script.
-					<cfabort>
-				</cfif>
-			</cfloop>
-			<cfset insertErrorMessage = "">
+			<cfset variables.thisDate = dateformat(now(),"yyyy-mm-dd")>
+			<cfset variables.insertErrorMessage = "">
+			<cfset variables.submitErrors = []>
 			<cftry>
-				<cfquery name="newBug" datasource="cf_dbuser">
+				<cfquery name="newBug" datasource="cf_dbuser" result="newBug_result">
 					INSERT INTO cf_bugs (
 						bug_id,
 						user_id,
@@ -392,151 +423,160 @@ limitations under the License.
 						user_email,
 						submission_date)
 					VALUES (
-						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#bugID.id#">,
-						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#user_id#">,
-						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#reported_name#">,
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getNextBugId.id#">,
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.user_id#">,
+						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.reported_name#">,
 						'',
-						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#complaint#">,
+						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.complaint#">,
 						'',
-						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#user_priority#">,
+						<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.user_priority#">,
 						'',
-						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#user_email#">,
-						<cfqueryparam cfsqltype="CF_SQL_TIMESTAMP" value="#thisDate#">
+						<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.user_email#">,
+						<cfqueryparam cfsqltype="CF_SQL_TIMESTAMP" value="#variables.thisDate#">
 					)
 				</cfquery>
 			<cfcatch>
-				<cfset insertErrorMessage="Insert into cf_bugs failed: #cfcatch.message#">
+				<cfset variables.insertErrorMessage = "Insert into cf_bugs failed: #cfcatch.message#">
 			</cfcatch>
 			</cftry>
-			<cfset sentok="true">
-			<cfif ListContains("Web Interface,Data,Questions,WorkflowSupport",bugzilla_component)>
-				<cfset bugzilla_component="#bugzilla_component#">
-			<cfelse>
-				<cfset bugzilla_component="Web Interface">
+			<cfset variables.sentok = "true">
+			<cfif listFind("Web Interface,Data,Questions,WorkflowSupport", variables.bugzilla_component) EQ 0>
+				<cfset variables.bugzilla_component = "Web Interface">
 			</cfif>
 			<cftry>
 				<cfmail to="#Application.bugReportEmail#" subject="ColdFusion bug report submitted" from="BugReport@#Application.fromEmail#" type="html">
-<p>Reported Name: #reported_name# (AKA #session.username#) submitted a bug report on #thisDate#.</p>
+<p>Reported Name: #encodeForHtml(variables.reported_name)# (AKA #encodeForHtml(session.username)#) submitted a bug report on #variables.thisDate#.</p>
 
-<p>Complaint: #complaint#</p>
+<p>Complaint: #encodeForHtml(variables.complaint)#</p>
 
-<p>Priority: #user_priority#</p>
+<p>Priority: #encodeForHtml(variables.user_priority)#</p>
 
-<p>Email: #user_email#</p>
+<p>Email: #encodeForHtml(variables.user_email)#</p>
 
-<p>Request: #bugzilla_component#</p>
+<p>Request: #encodeForHtml(variables.bugzilla_component)#</p>
 
-#insertErrorMessage#
+#encodeForHtml(variables.insertErrorMessage)#
 				</cfmail>
 			<cfcatch>
-				<div>Error: Unable to send bugmail to admin. #cfcatch.Message#</div>
-				<div>Contact the <a HREF="mailto:#Application.PageProblemEmail#" aria-label="email_to_system_admin">System Administrator</a>.</div>
-				<cfset sentok="false">
+				<cfset arrayAppend(variables.submitErrors, "Unable to send the report by email to the administrators: #cfcatch.Message#")>
+				<cfset variables.sentok = "false">
 			</cfcatch>
 			</cftry>
-	
+
 			<!--- create a bugzilla bug from the bugreport --->
-			<cfset summary=left(#complaint#,60)><!--- obtain the begining of the complaint as a bug summary --->
-	 		<cfset bugzilla_mail="#Application.bugzillaToEmail#"><!--- address to access email_in.pl script --->
-			<!---cfset bugzilla_user="test@example.com"---><!--- bugzilla user for testing integration as bugreport@software can have alias resolution problems --->
-			<cfset bugzilla_user="#Application.bugzillaFromEmail#"><!--- bugs submitted by email can only come from a registered bugzilla user --->
-			<cfset bugzilla_priority="@priority = P3">
-			<cfset bugzilla_severity="@bug_severity = normal">
-			<cfset human_importance="Submitter Importance = Normal Priority [#user_priority#]">
-			<cfif #user_priority# eq "0" >
-				<cfset bugzilla_priority="@priority = P5">
-				<cfset bugzilla_severity="@bug_severity = minor">
-				<cfset human_importance="Submitter Importance = Low Priority [#user_priority#]">
+			<cfset variables.summary = left(variables.complaint,60)><!--- obtain the begining of the complaint as a bug summary --->
+			<cfset variables.bugzilla_priority = "@priority = P3">
+			<cfset variables.bugzilla_severity = "@bug_severity = normal">
+			<cfset variables.human_importance = "Submitter Importance = Normal Priority [#variables.user_priority#]">
+			<cfif variables.user_priority EQ "0" >
+				<cfset variables.bugzilla_priority = "@priority = P5">
+				<cfset variables.bugzilla_severity = "@bug_severity = minor">
+				<cfset variables.human_importance = "Submitter Importance = Low Priority [#variables.user_priority#]">
 			</cfif>
-			<cfif #user_priority# eq "1" >
-				<cfset bugzilla_priority="@priority = P4">
+			<cfif variables.user_priority EQ "1" >
+				<cfset variables.bugzilla_priority = "@priority = P4">
 			</cfif>
-			<cfif #user_priority# eq "2" >
-				<cfset bugzilla_priority="@priority = P3">
+			<cfif variables.user_priority EQ "2" >
+				<cfset variables.bugzilla_priority = "@priority = P3">
 			</cfif>
-			<cfif #user_priority# eq "6" >
-				<cfset bugzilla_priority="@priority = P3">
-				<cfset bugzilla_severity="@bug_severity = enhancement">
-				<cfset human_importance="Submitter Importance = Enhancement Request [#user_priority#]">
+			<cfif variables.user_priority EQ "6" >
+				<cfset variables.bugzilla_priority = "@priority = P3">
+				<cfset variables.bugzilla_severity = "@bug_severity = enhancement">
+				<cfset variables.human_importance = "Submitter Importance = Enhancement Request [#variables.user_priority#]">
 			</cfif>
-			<cfif #user_priority# eq "3" >
-				<cfset bugzilla_priority="@priority = P2">
+			<cfif variables.user_priority EQ "3" >
+				<cfset variables.bugzilla_priority = "@priority = P2">
 			</cfif>
-			<cfif #user_priority# eq "4" >
-				<cfset bugzilla_priority="@priority = P1">
-				<cfset bugzilla_severity="@bug_severity = major">
-				<cfset human_importance="Submitter Importance = High Priority [#user_priority#]">
+			<cfif variables.user_priority EQ "4" >
+				<cfset variables.bugzilla_priority = "@priority = P1">
+				<cfset variables.bugzilla_severity = "@bug_severity = major">
+				<cfset variables.human_importance = "Submitter Importance = High Priority [#variables.user_priority#]">
 			</cfif>
-			<cfset newline= Chr(13) & Chr(10)>
-			<cfset bugID = "">
+			<cfset variables.newline = Chr(13) & Chr(10)>
+			<cfset variables.bugID = "">
 			<cftry>
 				<cfif len(Application.bugzilla_api_key) GT 0>
 					<!--- this should be the api key of bugzilla_user to have the bug attributed to MCZbase --->
-					<cfset bugzilla_api_key="#Application.bugzilla_api_key#">
-					<cfset bugzilla_path = "/bugzilla">
+					<cfset variables.bugzilla_api_key = Application.bugzilla_api_key>
+					<cfset variables.bugzilla_path = "/bugzilla">
 
 					<!--- Sanitize the inputs to handle quotes --->
 					<!--- Keep "(Username: {username})" in the description: bugs are filed as the bug reporting account, so
 						getMyBugReportsHtml in users/component/functions.cfc finds a user's bugs by querying Bugzilla for that text. --->
-					<cfset sanitizedSummary = Replace(summary, '"', '\"', 'all')>
-					<cfset sanitizedDescription = Replace("Bug report by: #reported_name# (Username: #session.username#) Email: #user_email# IP Address: #ipaddress# #newline#Complaint: #complaint##newline##newline##human_importance#", '"', '\"', 'all')>
-        
+					<cfset variables.sanitizedSummary = Replace(variables.summary, '"', '\"', 'all')>
+					<cfset variables.sanitizedDescription = Replace("Bug report by: #variables.reported_name# (Username: #session.username#) Email: #variables.user_email# IP Address: #variables.ipaddress# #variables.newline#Complaint: #variables.complaint##variables.newline##variables.newline##variables.human_importance#", '"', '\"', 'all')>
+
 					<!--- Create a ColdFusion structure for the payload --->
-					<cfset bugData = {
+					<cfset variables.bugData = {
 						"rep_platform": "PC",
 						"op_sys": "Linux",
 						"product": "MCZbase",
-						"component": "#bugzilla_component#",
+						"component": "#variables.bugzilla_component#",
 						"version": "2.5.1merge",
-						"summary": sanitizedSummary,
-						"description": sanitizedDescription,
-						"priority": "#ListLast(bugzilla_priority, ' ')#",
-						"severity": "#ListLast(bugzilla_severity, ' ')#",
-						"api_key": "#bugzilla_api_key#"
+						"summary": variables.sanitizedSummary,
+						"description": variables.sanitizedDescription,
+						"priority": "#ListLast(variables.bugzilla_priority, ' ')#",
+						"severity": "#ListLast(variables.bugzilla_severity, ' ')#",
+						"api_key": "#variables.bugzilla_api_key#"
 					}>
-					        
-					<!--- Serialize the structure to JSON --->
-					<cfset jsonPayload = SerializeJSON(bugData)>
 
-					<cfhttp method="POST" url="https://#Application.bugzilla_api_url##bugzilla_path#/rest/bug" result="bugzillaResult">
+					<!--- Serialize the structure to JSON --->
+					<cfset variables.jsonPayload = SerializeJSON(variables.bugData)>
+
+					<cfhttp method="POST" url="https://#Application.bugzilla_api_url##variables.bugzilla_path#/rest/bug" result="bugzillaResult">
 						<cfhttpparam type="header" name="Content-Type" value="application/json">
 						<cfhttpparam type="header" name="Accept" value="application/json">
-						<cfhttpparam type="body" value='#jsonPayload#'>
+						<cfhttpparam type="body" value='#variables.jsonPayload#'>
 					</cfhttp>
-					<cfif NOT (bugzillaResult.statusCode EQ "200 OK" OR bugzillaResult.statusCode EQ "201 Created")>
-						<cfif isDefined("session.username") AND listcontainsnocase(session.roles,"global_admin")>
-							<cfdump var="#bugzillaResult#">
+					<cfif NOT (variables.bugzillaResult.statusCode EQ "200 OK" OR variables.bugzillaResult.statusCode EQ "201 Created")>
+						<cfif isDefined("session.username") AND listFindNoCase(session.roles,"global_admin")>
+							<cfdump var="#variables.bugzillaResult#">
 						</cfif>
-						<cfthrow message= "Error creating bug, response was: #bugzillaResult.statusCode#" >
+						<cfthrow message= "Error creating bug, response was: #variables.bugzillaResult.statusCode#" >
 					<cfelse>
 						<!--- check that bugzillaResult.fileContent contains json with a bug id --->
-						<cfif NOT structKeyExists(DeserializeJSON(bugzillaResult.fileContent), "id")>
-							<cfif isDefined("session.username") AND listcontainsnocase(session.roles,"global_admin")>
-								<cfdump var="#bugzillaResult#">
+						<cfif NOT structKeyExists(DeserializeJSON(variables.bugzillaResult.fileContent), "id")>
+							<cfif isDefined("session.username") AND listFindNoCase(session.roles,"global_admin")>
+								<cfdump var="#variables.bugzillaResult#">
 							</cfif>
 							<cfthrow message= "Error creating bug, response did not contain a bugID" >
 						<cfelse>
-							<cfset bugID = DeserializeJSON(bugzillaResult.fileContent).id>
+							<cfset variables.bugID = DeserializeJSON(variables.bugzillaResult.fileContent).id>
 						</cfif>
 					</cfif>
 				<cfelse>
 					<cfthrow message="Bugzilla integration is not configured. Please contact the system administrator.">
 				</cfif>
 			<cfcatch>
-				<cfset sentok="false">
-				<div>Error: Unable to post bugzilla report. #cfcatch.Message#</div>
+				<cfset variables.sentok = "false">
+				<cfset arrayAppend(variables.submitErrors, "Unable to file the report in the bug tracker: #cfcatch.Message#")>
 			</cfcatch>
 			</cftry>
-			<div class="basic_box">
-				<cfif sentok eq "true">
-					<p align="center">Your report has been successfully submitted.</p>
-					<cfif isDefined("session.username") AND listcontainsnocase(session.roles,"coldfusion_user")>
-						<p align="center">Your bug report has been assigned bugID: #bugID#.</p>
+			<section class="row">
+				<div class="col-12">
+					<h1 class="h2">Provide Feedback</h1>
+					<cfif variables.sentok EQ "true">
+						<div class="alert alert-success" role="status">
+							<p class="mb-1">Your report has been submitted.</p>
+							<cfif isDefined("session.roles") AND listFindNoCase(session.roles,"coldfusion_user")>
+								<p class="mb-1">It has been assigned bug id #encodeForHtml(variables.bugID)#.</p>
+							</cfif>
+							<p class="mb-0">Thank you for helping to improve this site!</p>
+						</div>
 					</cfif>
-					<p align="center">Thank you for helping to improve this site!</p>
-				</cfif>
-				<p align="center">Return to the <a href="/Specimens.cfm">Specimen Search</a>.</p>
-			</div>
+					<cfif arrayLen(variables.submitErrors) GT 0>
+						<div class="alert alert-danger" role="alert">
+							<ul class="mb-1">
+								<cfloop array="#variables.submitErrors#" index="variables.submitError">
+									<li>#encodeForHtml(variables.submitError)#</li>
+								</cfloop>
+							</ul>
+							<p class="mb-0">Please contact the <a href="mailto:#encodeForHtml(Application.PageProblemEmail)#">system administrator</a>.</p>
+						</div>
+					</cfif>
+					<p class="mb-4"><a href="/Specimens.cfm">Return to the Specimen Search</a>, or <a href="/info/bugs.cfm">submit another report</a>.</p>
+				</div>
+			</section>
 		</main>
 		</cfoutput>
 	</cfcase>

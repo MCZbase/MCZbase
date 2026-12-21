@@ -32,6 +32,10 @@ limitations under the License.
 <cfif NOT structKeyExists(variables,"loginLockStatus")>
 	<cfinclude template="/shared/component/loginThrottle.cfc" runOnce="true">
 </cfif>
+<!--- account creation asks for the "I'm not a robot" check --->
+<cfif NOT structKeyExists(variables,"recaptchaWidget")>
+	<cfinclude template="/shared/component/captcha.cfc" runOnce="true">
+</cfif>
 <!--- The page to return to after logging in: passed by GET to the login form, and posted from the login forms. --->
 <cfparam name="url.gotopage" default="">
 <cfparam name="form.gotopage" default="">
@@ -81,11 +85,23 @@ limitations under the License.
 					var checkResult = orapwCheck(pword,uname);
 					if (checkResult =='Password is acceptable'){
 						$("#formAction").val("newUser");
-						$("#loginform").submit();
+						// the form's own submit, which doesn't run its onsubmit handler again
+						$("#loginform")[0].submit();
 					} else {
 						messageDialog(checkResult,"Password does not meet complexity requirements.");
 					}
 				}
+			}
+			/** Open the account creation form, where the "I'm not a robot" check is shown, keeping the
+			 * username typed so far and the page to return to.
+			 */
+			function goToRegister() {
+				var target = "/login.cfm?mode=register&username=" + encodeURIComponent($("#formUsername").val());
+				var returnTo = $("#loginform input[name='gotopage']").val();
+				if (returnTo) {
+					target = target + "&gotopage=" + encodeURIComponent(returnTo);
+				}
+				window.location.href = target;
 			}
 		</script>
 		<cfoutput>
@@ -102,19 +118,34 @@ limitations under the License.
 						<cfelseif mode EQ "authenticate"> 
 							<cfset headingText = "Log In">
 						<cfelse>
-							<cfset headingText = "Log In (or Create an Account)">
+							<cfset headingText = "Log In">
+						</cfif>
+						<!--- Accounts are created only from the register form, which carries the "I'm not a robot"
+							check; the log in form only signs in. --->
+						<cfset formActionValue = "signIn">
+						<cfset formSubmitHandler = "">
+						<cfif mode EQ "register">
+							<cfset formActionValue = "newUser">
+							<cfset formSubmitHandler = "validateAndRegister(); return false;">
 						</cfif>
 
-						<form name="loginform" id="loginform" method="post" action="/login.cfm">
-							<input name="action" id="formAction" value="signIn" type="hidden">
+						<form name="loginform" id="loginform" method="post" action="/login.cfm" onsubmit="#formSubmitHandler#">
+							<input name="action" id="formAction" value="#formActionValue#" type="hidden">
 							<input name="gotopage" value="#encodeForHtmlAttribute(variables.gotopage)#" type="hidden">
 							<input name="mode" value="#encodeForHtml(mode)#" type="hidden">
 							<div class="form-row mx-0">
 								<h1 class="h2 px-2">#headingText#</h1>
-								<p class="px-2">Logging in enables you to download data, turn on, turn off, or otherwise customize many features of
-									this database. To create an account and log in, simply supply a username and
-									password here and click Create Account.
-								</p>
+								<cfif mode EQ "register">
+									<p class="px-2">An account lets you download data and customize many features of this database.
+										Choose a username and a password that follow the rules below, complete the "I'm not a robot"
+										check, and click Create an Account.  Already have an account?
+										<a href="/login.cfm?mode=authenticate&gotopage=#encodeForUrl(variables.gotopage)#">Log in</a>.
+									</p>
+								<cfelse>
+									<p class="px-2">Logging in lets you download data and customize many features of this database.
+										No account yet? <a href="/login.cfm?mode=register&gotopage=#encodeForUrl(variables.gotopage)#">Create an account</a>.
+									</p>
+								</cfif>
 								<div class="col-12 col-md-6 col-xl-4">
 									<label for="formUsername" class="data-entry-label">Username</label>
 									<input name="username" class="data-entry-input reqdClr" type="text" tabindex="1" value="#encodeForHtml(username)#" id="formUsername" required>
@@ -148,10 +179,17 @@ limitations under the License.
 									</cfif>
 								</div>
 							</div>
+							<cfif mode EQ "register">
+								<div class="form-row mx-0 mt-2">
+									<div class="col-12 px-2">
+										#recaptchaWidget()#
+									</div>
+								</div>
+							</cfif>
 							<div class="form-row mx-0 my-2">
 								<cfif mode NEQ "register"> 
 									<div class="col-12 col-sm-4 col-md-2 col-xl-1 py-2">
-										<input type="submit" class="btn btn-xs btn-primary px-3" value="Sign In" onClick="$('##formAction').value='signIn';submit();" tabindex="3">
+										<input type="submit" class="btn btn-xs btn-primary px-3" value="Sign In" tabindex="3">
 									</div>
 								</cfif>
 			<!---					<cfif mode EQ "">
@@ -161,7 +199,11 @@ limitations under the License.
 								</cfif>--->
 								<cfif mode NEQ "authenticate"> 
 									<div class="col-12 col-sm-4 col-md-3 py-2">
-										<input type="button" class="btn btn-xs btn-secondary" value="Create an Account" class="insBtn" onClick="validateAndRegister();" tabindex="4">
+										<cfif mode EQ "register">
+											<input type="button" class="btn btn-xs btn-primary" value="Create an Account" onClick="validateAndRegister();" tabindex="4">
+										<cfelse>
+											<input type="button" class="btn btn-xs btn-secondary" value="Create an Account" onClick="goToRegister();" tabindex="4">
+										</cfif>
 									</div>
 								</cfif>
 							</div>
@@ -188,8 +230,8 @@ limitations under the License.
 						</form>
 							<div class="form-row mx-0">
 								<div class="col-12">
-									<p><a href="/users/changePassword.cfm">Lost your password?</a> If you created a profile with an email address,
-									we can send it to you. You can also just create a new account.</p>
+									<p><a href="/users/changePassword.cfm">Lost your password?</a> If your profile has an email address,
+									we can email you a link to set a new one.</p>
 									<p class="mb-1">You can explore MCZbase using basic options without signing in.</p>
 								</div>
 							</div>
@@ -206,6 +248,10 @@ limitations under the License.
 		<cfparam name="form.password" default="">
 		<cfif cgi.request_method NEQ "POST">
 			<cflocation url="/login.cfm?mode=register" addtoken="false">
+		</cfif>
+		<cfif NOT isRecaptchaCorrect("login.cfm")>
+			<cfset err = "The ""I'm not a robot"" check was not completed or could not be checked.  Please try again.">
+			<cflocation url="/login.cfm?username=#encodeForURL(form.username)#&badPW=true&err=#encodeForURL(err)#&mode=register" addtoken="false">
 		</cfif>
 		<cfset variables.username = form.username>
 		<cfset variables.password = form.password>

@@ -47,9 +47,7 @@ handles its POST and redirects to "edit"; "edit" is the full page.
 <cfinclude template="/projects/component/functions.cfc" runOnce="true">
 
 <cfif NOT (isdefined("session.roles") AND listfindnocase(session.roles,"manage_projects"))>
-	<main class="container py-3" id="content">
-		<cfinclude template="/errors/403.cfm">
-	</main>
+	<cfinclude template="/errors/403.cfm">
 	<cfinclude template = "/shared/_footer.cfm">
 	<cfabort>
 </cfif>
