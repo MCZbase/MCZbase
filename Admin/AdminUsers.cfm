@@ -25,7 +25,7 @@ limitations under the License.
 <cfinclude template="/shared/component/databaseAccounts.cfc" runOnce="true">
 <cfinclude template="/shared/component/requestForgery.cfc" runOnce="true">
 <cfinclude template="/Reports/component/reportPreferences.cfc" runOnce="true">
-<cfif NOT isDefined("lockedLogins")>
+<cfif NOT structKeyExists(variables, "lockedLogins")>
 	<cfinclude template="/shared/component/loginThrottle.cfc" runOnce="true">
 </cfif>
 

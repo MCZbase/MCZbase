@@ -29,7 +29,7 @@ limitations under the License.
 </cfif>
 <cfset local.canEditUsers = isDefined("session.roles") AND listFindNoCase(session.roles, "global_admin")>
 
-<cfif NOT isDefined("usernameLoginLockedUntil")>
+<cfif NOT structKeyExists(variables, "usernameLoginLockedUntil")>
 	<cfinclude template="/shared/component/loginThrottle.cfc" runOnce="true">
 </cfif>
 
