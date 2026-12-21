@@ -1,8 +1,8 @@
 <cfinclude template="/includes/_header.cfm">
-<cfif NOT isDefined("recaptchaWidget")>
+<cfif NOT structKeyExists(variables, "recaptchaWidget")>
 	<cfinclude template="/shared/component/captcha.cfc" runOnce="true">
 </cfif>
-<cfif NOT isDefined("clientAddress")>
+<cfif NOT structKeyExists(variables, "clientAddress")>
 	<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 </cfif>
 <cfparam name="form.action" default="">

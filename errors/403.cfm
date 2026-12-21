@@ -11,10 +11,10 @@
 					Please <a href="/contact.cfm">contact us</a> if you feel you should not be receiving this message.
 				</p>
 				<cftry>
-				<cfif NOT isDefined("clientAddress")>
+				<cfif NOT structKeyExists(variables, "clientAddress")>
 					<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 				</cfif>
-				<cfif NOT isDefined("allowAlertMail")>
+				<cfif NOT structKeyExists(variables, "allowAlertMail")>
 					<cfinclude template="/shared/component/mailThrottle.cfc" runOnce="true">
 				</cfif>
 				<cfset ipaddress = clientAddress()>

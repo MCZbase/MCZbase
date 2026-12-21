@@ -21,7 +21,7 @@ limitations under the License.
 	with master checked out); anywhere else it shows what would have been sent.  The body must be inside
 	a cfoutput, as cfmail's body would be. --->
 <cfif thisTag.executionMode EQ "end">
-	<cfif NOT isDefined("isLiveEmailServer")>
+	<cfif NOT structKeyExists(variables, "isLiveEmailServer")>
 		<cfinclude template="/shared/component/scheduledTasks.cfc" runOnce="true">
 	</cfif>
 	<cfset variables.messageBody = thisTag.generatedContent>

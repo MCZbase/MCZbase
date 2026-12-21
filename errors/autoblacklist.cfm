@@ -40,10 +40,10 @@
 	<cfabort>
 </cfif>
 <!--- also included from Application.cfc onMissingTemplate, where the functions are already defined --->
-<cfif NOT isDefined("clientAddress")>
+<cfif NOT structKeyExists(variables, "clientAddress")>
 	<cfinclude template="/shared/component/clientAddress.cfc" runOnce="true">
 </cfif>
-<cfif NOT isDefined("allowAlertMail")>
+<cfif NOT structKeyExists(variables, "allowAlertMail")>
 	<cfinclude template="/shared/component/mailThrottle.cfc" runOnce="true">
 </cfif>
 <cfset ipaddress = clientAddress()>
