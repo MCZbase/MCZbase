@@ -13,27 +13,27 @@
 <cfset variables.needsCaptcha = NOT (isDefined("session.username") AND len(session.username) GT 0)>
 
 <cfif form.action NEQ "sendMail">
-	<cfset title="Contact Us">
+	<cfset variables.title = "Contact Us">
 <cfoutput>
 	<h2>Contact a system administrator</h2>
 	<p>Data problems? Use a "report bad data" link if there's one available.</p>
 	<cfform action="contact.cfm" method="post" name="contact">
 		<input type="hidden" name="action" value="sendMail">
 		<label for="name">Your Name or Arctos username (required)</label>
-		<cfinput type="text" id="name" name="name" size="60" value="#session.username#" required="true" class="reqdClr">
+		<cfinput type="text" id="name" name="name" size="60" value="#encodeForHtml(session.username)#" required="true" class="reqdClr">
 		<label for="email">Your Email Address (required - we'll never share it)</label>
-		<cfset eml=''>
+		<cfset variables.eml = "">
 		<cfif NOT variables.needsCaptcha>
-			<cfquery name='temail' datasource="cf_dbuser">
+			<cfquery name="temail" result="temail_result" datasource="cf_dbuser">
 				SELECT email
 				FROM cf_users
 					JOIN cf_user_data ON cf_users.user_id = cf_user_data.user_id
 				WHERE
 					username = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#session.username#">
 			</cfquery>
-			<cfset eml=temail.email>
+			<cfset variables.eml = temail.email>
 		</cfif>
-		<cfinput type="text" id="email" name="email" size="60" value='#eml#' validate="email" required="true" class="reqdClr">
+		<cfinput type="text" id="email" name="email" size="60" value="#encodeForHtml(variables.eml)#" validate="email" required="true" class="reqdClr">
 		<label for="msg">Your Message for us (20 characters minimum)</label>
 		<cftextarea name="msg" id="msg" rows="10" cols="50" required="true" class="reqdClr"></cftextarea>
 		<cfif variables.needsCaptcha>
