@@ -141,7 +141,6 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 						collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
 				</cfquery>
 				<cfif updateCatNum_result.recordcount EQ 1>
-					<cftransaction action="commit">
 					<cfquery name="getGuid" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 						SELECT 
 						 	collection.institution_acronym || ':' || cataloged_item.collection_cde || ':' || cataloged_item.cat_num  as guid,
@@ -155,17 +154,26 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 						WHERE
 							collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
 					</cfquery>
-					<!--- update the guid in the flat table so that a redirect will work before updateFlat runs --->
-					<cfquery name="setGuidInFlat" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-						UPDATE flat
-						SET
-							guid = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.guid#">,
-							collection_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_id#">,
-							collection_cde = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_cde#">,
-							collection = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection#">
-						WHERE
-							collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
-					</cfquery>
+					<cfif getGuid.recordcount EQ 1>
+						<!--- update the guid in the flat table so that a redirect will work before updateFlat runs --->
+						<cfquery name="setGuidInFlat" datasource="uam_god">
+							UPDATE flat
+							SET
+								guid = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.guid#">,
+								collection_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_id#">,
+								collection_cde = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_cde#">,
+								collection = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection#">
+							WHERE
+								collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+						</cfquery>
+						<cfif setGuidInFlat.recordcount EQ 1>
+							<cftransaction action="commit">
+						<cfelse>
+							<cfthrow message="Error updating flat table with new guid.">
+						</cfif>
+					<cfelse>
+						<cfthrow message="Error retrieving new guid after catalog number update.">
+					</cfif>
 					<cfset row = StructNew()>
 					<cfset row["status"] = "updated">
 					<cfset row["id"] = "#reReplace('[^0-9]',variables.collection_object_id,'')#">
