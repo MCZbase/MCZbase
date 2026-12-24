@@ -206,9 +206,16 @@ begin
 end;
 /
 ---->
+<cfparam name="url.action" default="nothing">
+<cfparam name="url.l" default="A">
+<cfset variables.action = url.action>
+<cfset variables.l = url.l>
+<cfif len(variables.l) EQ 0>
+	<cfset variables.l = "A">
+</cfif>
+<cfset variables.title="Taxonomy is still a mess">
 <cfinclude template="/includes/_header.cfm">
-<cfset title="Taxonomy is still a mess">
-<cfif action is "nothing">
+<cfif variables.action is "nothing">
 	Taxonomy gaps that cannot be scripted in.
 	<br>
 	<a href="TaxonomyScriptGap.cfm?action=duGenus">genus with !=1 family</a>
@@ -218,20 +225,14 @@ end;
 	<a href="TaxonomyScriptGap.cfm?action=duOrd">order with !=1 phylum</a>
 	<br>
 	<a href="TaxonomyScriptGap.cfm?action=duPhy">phylum with !=1 kingdom</a>
-		
 </cfif>
-
-<cfif action is 'duPhy'>
-	
+<cfif variables.action is 'duPhy'>
 	<br>Letter-links are first letter of phylum
 	<cfoutput>
-		<cfif not isdefined("l")>
-			<cfset l='A'>
-		</cfif>
-	    <cfloop index="strLetter" list="A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" delimiters=",">
-	     <a href="TaxonomyScriptGap.cfm?action=#action#&l=#strLetter#">#strLetter#</a>-     
-	    </cfloop>	
-		<cfquery name="d" datasource="uam_god">
+		<cfloop index="strLetter" list="A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" delimiters=",">
+			<a href="TaxonomyScriptGap.cfm?action=duPhy&l=#variables.strLetter#">#variables.strLetter#</a>-
+		</cfloop>
+		<cfquery name="d" datasource="uam_god" result="d_result">
 				select
 					taxonomy.phylum,
 					taxonomy.kingdom,
@@ -241,7 +242,7 @@ end;
 					taxupfail
 				where
 					taxonomy.phylum=taxupfail.phylum and
-					taxupfail.phylum like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#l#%">
+					taxupfail.phylum like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.l#%">
 				group by
 					taxonomy.phylum,
 					taxonomy.kingdom,
@@ -250,9 +251,9 @@ end;
 					taxonomy.phylum
 		</cfquery>
 		<cfquery name="g" dbtype="query">
-			select phylum, fail 
-			from d 
-			group by phylum,fail 
+			select phylum, fail
+			from d
+			group by phylum, fail
 			order by phylum
 		</cfquery>
 		<table border>
@@ -263,21 +264,21 @@ end;
 			</tr>
 			<cfloop query="g">
 				<cfquery name="f" dbtype="query">
-					select kingdom,count(*) n 
-					from d 
-					where phylum = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#g.phylum#"> 
-					group by kingdom 
+					select kingdom, count(*) n
+					from d
+					where phylum = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#g.phylum#">
+					group by kingdom
 					order by kingdom
 				</cfquery>
 				<tr>
 					<td>
-						<a href="/Taxa.cfm?execute=true&phylum==#phylum#">#phylum#</a>
+						<a href="/Taxa.cfm?execute=true&phylum==#encodeForUrl(g.phylum)#">#encodeForHtml(g.phylum)#</a>
 					</td>
 					<td>#f.n#</td>
 					<td>
 						<cfloop query="f">
 							<div>
-								<a href="/Taxa.cfm?execute=true&kingdom==#kingdom#&phylum==#g.phylum#">#kingdom#</a>
+								<a href="/Taxa.cfm?execute=true&kingdom==#encodeForUrl(f.kingdom)#&phylum==#encodeForUrl(g.phylum)#">#encodeForHtml(f.kingdom)#</a>
 							</div>
 						</cfloop>
 					</td>
@@ -286,17 +287,13 @@ end;
 		</table>
 	</cfoutput>
 </cfif>
-<cfif action is 'duOrd'>
-	
+<cfif variables.action is 'duOrd'>
 	<br>Letter-links are first letter of order
 	<cfoutput>
-		<cfif not isdefined("l")>
-			<cfset l='A'>
-		</cfif>
-	    <cfloop index="strLetter" list="A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" delimiters=",">
-	     <a href="TaxonomyScriptGap.cfm?action=#action#&l=#strLetter#">#strLetter#</a>-     
-	    </cfloop>	
-		<cfquery name="d" datasource="uam_god">
+		<cfloop index="strLetter" list="A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" delimiters=",">
+			<a href="TaxonomyScriptGap.cfm?action=duOrd&l=#variables.strLetter#">#variables.strLetter#</a>-
+		</cfloop>
+		<cfquery name="d" datasource="uam_god" result="d_result">
 				select
 					taxonomy.phylorder,
 					taxonomy.phylum,
@@ -306,14 +303,14 @@ end;
 					taxupfail
 				where
 					taxonomy.phylorder=taxupfail.phylorder and
-					taxupfail.phylorder like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#l#%">
+					taxupfail.phylorder like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.l#%">
 				order by
 					taxonomy.phylorder
 		</cfquery>
 		<cfquery name="g" dbtype="query">
-			select phylorder, fail 
-			from d 
-			group by phylorder, fail 
+			select phylorder, fail
+			from d
+			group by phylorder, fail
 			order by phylorder
 		</cfquery>
 		<table border>
@@ -324,20 +321,21 @@ end;
 			</tr>
 			<cfloop query="g">
 				<cfquery name="f" dbtype="query">
-					select phylum, count(*) n 
-					from d 
-					where phylorder = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#phylorder#">
-					group by phylum order by phylum
+					select phylum, count(*) n
+					from d
+					where phylorder = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#g.phylorder#">
+					group by phylum
+					order by phylum
 				</cfquery>
 				<tr>
 					<td>
-						<a href="/Taxa.cfm?execute=true&phylorder==#phylorder#">#phylorder#</a>
+						<a href="/Taxa.cfm?execute=true&phylorder==#encodeForUrl(g.phylorder)#">#encodeForHtml(g.phylorder)#</a>
 					</td>
 					<td>#f.n#</td>
 					<td>
 						<cfloop query="f">
 							<div>
-								<a href="/Taxa.cfm?execute=true&phylorder==#g.phylorder#&phylum=#phylum#">#phylum#</a>
+								<a href="/Taxa.cfm?execute=true&phylum=#encodeForUrl(f.phylum)#&phylorder==#encodeForUrl(g.phylorder)#">#encodeForHtml(f.phylum)#</a>
 							</div>
 						</cfloop>
 					</td>
@@ -346,16 +344,13 @@ end;
 		</table>
 	</cfoutput>
 </cfif>
-<cfif action is 'duFam'>
+<cfif variables.action is 'duFam'>
 	<br>Letter-links are first letter of family
 	<cfoutput>
-		<cfif not isdefined("l")>
-			<cfset l='A'>
-		</cfif>
-	    <cfloop index="strLetter" list="A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" delimiters=",">
-	     <a href="TaxonomyScriptGap.cfm?action=#action#&l=#strLetter#">#strLetter#</a>-     
-	    </cfloop>	
-		<cfquery name="d" datasource="uam_god">
+		<cfloop index="strLetter" list="A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" delimiters=",">
+			<a href="TaxonomyScriptGap.cfm?action=duFam&l=#variables.strLetter#">#variables.strLetter#</a>-
+		</cfloop>
+		<cfquery name="d" datasource="uam_god" result="d_result">
 				select
 					taxonomy.family,
 					taxonomy.phylorder,
@@ -365,14 +360,14 @@ end;
 					taxupfail
 				where
 					taxonomy.family=taxupfail.family and
-					taxupfail.family like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#l#%">
+					taxupfail.family like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.l#%">
 				order by
 					taxonomy.family
 		</cfquery>
 		<cfquery name="g" dbtype="query">
-			select family, fail 
-			from d 
-			group by family, fail 
+			select family, fail
+			from d
+			group by family, fail
 			order by family
 		</cfquery>
 		<table border>
@@ -383,22 +378,21 @@ end;
 			</tr>
 			<cfloop query="g">
 				<cfquery name="f" dbtype="query">
-					select phylorder, count(*) n 
-					from d 
-					where family = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#family#">
-					group by phylorder 
+					select phylorder, count(*) n
+					from d
+					where family = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#g.family#">
+					group by phylorder
 					order by phylorder
 				</cfquery>
 				<tr>
 					<td>
-						<a href="/Taxa.cfm?execute=true&family==#family#">#family#</a>
+						<a href="/Taxa.cfm?execute=true&family==#encodeForUrl(g.family)#">#encodeForHtml(g.family)#</a>
 					</td>
 					<td>#f.n#</td>
 					<td>
-						
 						<cfloop query="f">
 							<div>
-								<a href="/Taxa.cfm?execute=true&family==#g.family#&phylorder=#phylorder#">#phylorder#</a>
+								<a href="/Taxa.cfm?execute=true&phylorder=#encodeForUrl(f.phylorder)#&family==#encodeForUrl(g.family)#">#encodeForHtml(f.phylorder)#</a>
 							</div>
 						</cfloop>
 					</td>
@@ -407,17 +401,13 @@ end;
 		</table>
 	</cfoutput>
 </cfif>
-<cfif action is 'duGenus'>
-	
+<cfif variables.action is 'duGenus'>
 	<br>Letter-links are first letter of genus
 	<cfoutput>
-		<cfif not isdefined("l")>
-			<cfset l='A'>
-		</cfif>
-	    <cfloop index="strLetter" list="A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" delimiters=",">
-	     <a href="TaxonomyScriptGap.cfm?action=#action#&l=#strLetter#">#strLetter#</a>-     
-	    </cfloop>	
-		<cfquery name="d" datasource="uam_god">
+		<cfloop index="strLetter" list="A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" delimiters=",">
+			<a href="TaxonomyScriptGap.cfm?action=duGenus&l=#variables.strLetter#">#variables.strLetter#</a>-
+		</cfloop>
+		<cfquery name="d" datasource="uam_god" result="d_result">
 				select
 					taxonomy.genus,
 					taxonomy.family,
@@ -427,14 +417,14 @@ end;
 					taxupfail
 				where
 					taxonomy.genus=taxupfail.genus and
-					taxupfail.genus like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#l#%">
+					taxupfail.genus like <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.l#%">
 				order by
 					taxonomy.genus
 		</cfquery>
 		<cfquery name="g" dbtype="query">
-			select genus, fail 
-			from d 
-			group by genus, fail 
+			select genus, fail
+			from d
+			group by genus, fail
 			order by genus
 		</cfquery>
 		<table border>
@@ -445,22 +435,21 @@ end;
 			</tr>
 			<cfloop query="g">
 				<cfquery name="f" dbtype="query">
-					select family, count(*) n 
-					from d 
-					where genus = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#genus#">
-					group by family 
+					select family, count(*) n
+					from d
+					where genus = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#g.genus#">
+					group by family
 					order by family
 				</cfquery>
 				<tr>
 					<td>
-						<a href="/Taxa.cfm?execute=true&genus==#genus#">#genus#</a>
+						<a href="/Taxa.cfm?execute=true&genus==#encodeForUrl(g.genus)#">#encodeForHtml(g.genus)#</a>
 					</td>
 					<td>#f.n#</td>
 					<td>
-						
 						<cfloop query="f">
 							<div>
-								<a href="/Taxa.cfm?execute=true&genus==#g.genus#&family=#family#">#family#</a>
+								<a href="/Taxa.cfm?execute=true&family=#encodeForUrl(f.family)#&genus==#encodeForUrl(g.genus)#">#encodeForHtml(f.family)#</a>
 							</div>
 						</cfloop>
 					</td>
@@ -468,49 +457,5 @@ end;
 			</cfloop>
 		</table>
 	</cfoutput>
-	
-		<!---
-	<cfoutput>
-		<cfif not isdefined("start")>
-			<cfset start=0>
-		</cfif>
-		<cfif not isdefined("stop")>
-			<cfset stop=50>
-		</cfif>
-		this form will return <=1000 rows
-		<cfquery name="g" datasource="uam_god">
-			Select * from (
-				Select a.*, rownum rnum From (
-					select
-					genus,
-					fail,
-					rownum r
-				from
-					taxupfail order by genus
-				) a where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#stop#">
-			) where rnum >= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#start#">
-		</cfquery>
-		<table border>
-			<cfloop query="g">
-				<tr>
-					<td>#fail#</td>
-					<td>
-						<a href="/Taxa.cfm?execute=true&genus==#genus#">#genus#</a>
-					</td>
-					<td>
-						<cfquery name="f" datasource="uam_god">
-							select family from taxonomy where genus=<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#genus#"> group by family order by family
-						</cfquery>
-						<cfloop query="f">
-							<div>
-								<a href="/Taxa.cfm?execute=true&genus==#g.genus#&family=#family#">#family#</a>
-							</div>
-						</cfloop>
-					</td>
-				</tr>
-			</cfloop>
-		</table>
-	</cfoutput>
-	--->
 </cfif>
 <cfinclude template="/includes/_footer.cfm">
