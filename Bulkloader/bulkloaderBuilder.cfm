@@ -1,12 +1,15 @@
 <cfset pageTitle="Build Bulkloadersheet">
 <cfinclude template="/shared/_header.cfm">
-<cfif not isdefined("action")>
-	<cfset action="nothing">
-</cfif>
-	<cfif not isdefined("content_url")>
-	<cfset content_url="">
-</cfif>
-<cfif action is "nothing">
+<!--- The page is opened with a GET; its template form posts back with action getTemplate. --->
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<cfparam name="form.fld" default="">
+<cfparam name="form.fileFormat" default="">
+<cfparam name="form.guidance" default="">
+<cfset variables.action = "nothing">
+<cfif len(url.action) GT 0><cfset variables.action = url.action></cfif>
+<cfif len(form.action) GT 0><cfset variables.action = form.action></cfif>
+<cfif variables.action is "nothing">
 	<cfquery name="blt" datasource="uam_god">
 		SELECT all_tab_columns.column_name, comments
 		FROM all_tab_columns
@@ -19,75 +22,75 @@
 		ORDER BY column_id
 	</cfquery>
 	<cfoutput>
-		<cfset everything=valuelist(blt.column_name)>
-		<cfset inListItems="">
-		<cfset required="COLLECTION_OBJECT_ID,ENTEREDBY,ACCN,CAT_NUM,TAXON_NAME,NATURE_OF_ID,ID_MADE_BY_AGENT,MADE_DATE,VERBATIM_DATE,BEGAN_DATE,ENDED_DATE,HIGHER_GEOG,SPEC_LOCALITY,VERBATIM_LOCALITY,COLLECTION_CDE,INSTITUTION_ACRONYM,COLLECTOR_AGENT_1,COLLECTOR_ROLE_1,PART_NAME_1,PRESERV_METHOD_1,PART_CONDITION_1,PART_LOT_COUNT_1,PART_DISPOSITION_1,COLLECTING_METHOD,COLLECTING_SOURCE">
-		<cfset inListItems=listappend(inListItems,required)>
-		<cfset basicCoords="ORIG_LAT_LONG_UNITS, DATUM,LAT_LONG_REF_SOURCE,MAX_ERROR_DISTANCE,MAX_ERROR_UNITS,GEOREFMETHOD,DETERMINED_BY_AGENT,DETERMINED_DATE,LAT_LONG_REMARKS,VERIFICATIONSTATUS,GPSACCURACY,EXTENT,DATUM">
-		<cfset inListItems=listappend(inListItems,basicCoords)>
-		<cfset dms="LATDEG,LATMIN,LATSEC,LATDIR,LONGDEG,LONGMIN,LONGSEC,LONGDIR">
-		<cfset inListItems=listappend(inListItems,dms)>
-		<cfset ddm="LATDEG,DEC_LAT_MIN,LATDIR,LONGDEG,DEC_LONG_MIN,LONGDIR">
-		<cfset inListItems=listappend(inListItems,ddm)>
-		<cfset dd="DEC_LAT,DEC_LONG">
-		<cfset inListItems=listappend(inListItems,dd)>
-		<cfset utm="UTM_ZONE,UTM_EW,UTM_NS">
-		<cfset inListItems=listappend(inListItems,utm)>
-		<cfset geological="">
-		<cfset n=5>
-		<cfset oid="CAT_NUM">
-		<cfloop from="1" to="#n#" index="i">
-			<cfset oid=listappend(oid,"OTHER_ID_NUM_" & i)>
-			<cfset oid=listappend(oid,"OTHER_ID_NUM_TYPE_" & i)>
+		<cfset variables.everything=valuelist(blt.column_name)>
+		<cfset variables.inListItems="">
+		<cfset variables.required="COLLECTION_OBJECT_ID,ENTEREDBY,ACCN,CAT_NUM,TAXON_NAME,NATURE_OF_ID,ID_MADE_BY_AGENT,MADE_DATE,VERBATIM_DATE,BEGAN_DATE,ENDED_DATE,HIGHER_GEOG,SPEC_LOCALITY,VERBATIM_LOCALITY,COLLECTION_CDE,INSTITUTION_ACRONYM,COLLECTOR_AGENT_1,COLLECTOR_ROLE_1,PART_NAME_1,PRESERV_METHOD_1,PART_CONDITION_1,PART_LOT_COUNT_1,PART_DISPOSITION_1,COLLECTING_METHOD,COLLECTING_SOURCE">
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.required)>
+		<cfset variables.basicCoords="ORIG_LAT_LONG_UNITS, DATUM,LAT_LONG_REF_SOURCE,MAX_ERROR_DISTANCE,MAX_ERROR_UNITS,GEOREFMETHOD,DETERMINED_BY_AGENT,DETERMINED_DATE,LAT_LONG_REMARKS,VERIFICATIONSTATUS,GPSACCURACY,EXTENT,DATUM">
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.basicCoords)>
+		<cfset variables.dms="LATDEG,LATMIN,LATSEC,LATDIR,LONGDEG,LONGMIN,LONGSEC,LONGDIR">
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.dms)>
+		<cfset variables.ddm="LATDEG,DEC_LAT_MIN,LATDIR,LONGDEG,DEC_LONG_MIN,LONGDIR">
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.ddm)>
+		<cfset variables.dd="DEC_LAT,DEC_LONG">
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.dd)>
+		<cfset variables.utm="UTM_ZONE,UTM_EW,UTM_NS">
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.utm)>
+		<cfset variables.geological="">
+		<cfset variables.n=5>
+		<cfset variables.oid="CAT_NUM">
+		<cfloop from="1" to="#variables.n#" index="i">
+			<cfset variables.oid=listappend(variables.oid,"OTHER_ID_NUM_" & variables.i)>
+			<cfset variables.oid=listappend(variables.oid,"OTHER_ID_NUM_TYPE_" & variables.i)>
 		</cfloop>
-		<cfset inListItems=listappend(inListItems,oid)>
-		<cfset n=8>
-		<cfset coll="">
-		<cfloop from="1" to="#n#" index="i">
-			<cfset coll=listappend(coll,"COLLECTOR_AGENT_" & i)>
-			<cfset coll=listappend(coll,"COLLECTOR_ROLE_" & i)>
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.oid)>
+		<cfset variables.n=8>
+		<cfset variables.coll="">
+		<cfloop from="1" to="#variables.n#" index="i">
+			<cfset variables.coll=listappend(variables.coll,"COLLECTOR_AGENT_" & variables.i)>
+			<cfset variables.coll=listappend(variables.coll,"COLLECTOR_ROLE_" & variables.i)>
 		</cfloop>
-		<cfset inListItems=listappend(inListItems,coll)>
-		<cfset n=12>
-		<cfset part="">
-		<cfloop from="1" to="#n#" index="i">
-			<cfset part=listappend(part,"PART_NAME_" & i)>
-			<cfset part=listappend(part,"PART_CONDITION_" & i)>
-			<cfset part=listappend(part,"PART_CONTAINER_UNIQUE_ID_" & i)>
-			<cfset part=listappend(part,"PART_CONTAINER_NAME_" & i)>
-			<cfset part=listappend(part,"PART_LOT_COUNT_" & i)>
-			<cfset part=listappend(part,"PART_DISPOSITION_" & i)>
-			<cfset part=listappend(part,"PART_REMARK_" & i)>
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.coll)>
+		<cfset variables.n=12>
+		<cfset variables.part="">
+		<cfloop from="1" to="#variables.n#" index="i">
+			<cfset variables.part=listappend(variables.part,"PART_NAME_" & variables.i)>
+			<cfset variables.part=listappend(variables.part,"PART_CONDITION_" & variables.i)>
+			<cfset variables.part=listappend(variables.part,"PART_CONTAINER_UNIQUE_ID_" & variables.i)>
+			<cfset variables.part=listappend(variables.part,"PART_CONTAINER_NAME_" & variables.i)>
+			<cfset variables.part=listappend(variables.part,"PART_LOT_COUNT_" & variables.i)>
+			<cfset variables.part=listappend(variables.part,"PART_DISPOSITION_" & variables.i)>
+			<cfset variables.part=listappend(variables.part,"PART_REMARK_" & variables.i)>
 		</cfloop>
-		<cfset inListItems=listappend(inListItems,part)>
-		<cfset n=10>
-		<cfset attr="">
-		<cfloop from="1" to="#n#" index="i">
-			<cfset attr=listappend(attr,"ATTRIBUTE_" & i)>
-			<cfset attr=listappend(attr,"ATTRIBUTE_VALUE_" & i)>
-			<cfset attr=listappend(attr,"ATTRIBUTE_UNITS_" & i)>
-			<cfset attr=listappend(attr,"ATTRIBUTE_REMARKS_" & i)>
-			<cfset attr=listappend(attr,"ATTRIBUTE_DATE_" & i)>
-			<cfset attr=listappend(attr,"ATTRIBUTE_DET_METH_" & i)>
-			<cfset attr=listappend(attr,"ATTRIBUTE_DETERMINER_" & i)>
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.part)>
+		<cfset variables.n=10>
+		<cfset variables.attr="">
+		<cfloop from="1" to="#variables.n#" index="i">
+			<cfset variables.attr=listappend(variables.attr,"ATTRIBUTE_" & variables.i)>
+			<cfset variables.attr=listappend(variables.attr,"ATTRIBUTE_VALUE_" & variables.i)>
+			<cfset variables.attr=listappend(variables.attr,"ATTRIBUTE_UNITS_" & variables.i)>
+			<cfset variables.attr=listappend(variables.attr,"ATTRIBUTE_REMARKS_" & variables.i)>
+			<cfset variables.attr=listappend(variables.attr,"ATTRIBUTE_DATE_" & variables.i)>
+			<cfset variables.attr=listappend(variables.attr,"ATTRIBUTE_DET_METH_" & variables.i)>
+			<cfset variables.attr=listappend(variables.attr,"ATTRIBUTE_DETERMINER_" & variables.i)>
 		</cfloop>
-		<cfset inListItems=listappend(inListItems,attr)>
-		<cfset n=6>
-		<cfset geol="">
-		<cfloop from="1" to="#n#" index="i">
-			<cfset geol=listappend(geol,"GEOLOGY_ATTRIBUTE_" & i)>
-			<cfset geol=listappend(geol,"GEO_ATT_VALUE_" & i)>
-			<cfset geol=listappend(geol,"GEO_ATT_DETERMINER_" & i)>
-			<cfset geol=listappend(geol,"GEO_ATT_DETERMINED_DATE_" & i)>
-			<cfset geol=listappend(geol,"GEO_ATT_DETERMINED_METHOD_" & i)>
-			<cfset geol=listappend(geol,"GEO_ATT_REMARK_" & i)>
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.attr)>
+		<cfset variables.n=6>
+		<cfset variables.geol="">
+		<cfloop from="1" to="#variables.n#" index="i">
+			<cfset variables.geol=listappend(variables.geol,"GEOLOGY_ATTRIBUTE_" & variables.i)>
+			<cfset variables.geol=listappend(variables.geol,"GEO_ATT_VALUE_" & variables.i)>
+			<cfset variables.geol=listappend(variables.geol,"GEO_ATT_DETERMINER_" & variables.i)>
+			<cfset variables.geol=listappend(variables.geol,"GEO_ATT_DETERMINED_DATE_" & variables.i)>
+			<cfset variables.geol=listappend(variables.geol,"GEO_ATT_DETERMINED_METHOD_" & variables.i)>
+			<cfset variables.geol=listappend(variables.geol,"GEO_ATT_REMARK_" & variables.i)>
 		</cfloop>
-		<cfset inListItems=listappend(inListItems,geol)>
-		<cfset leftovers=everything>
-		<cfloop list="#inListItems#" index="thisElement">
-			<cfset lPos=listfind(leftovers,thisElement)>
-			<cfif lPos gt 0>
-				<cfset leftovers=listdeleteat(leftovers,lPos)>
+		<cfset variables.inListItems=listappend(variables.inListItems,variables.geol)>
+		<cfset variables.leftovers=variables.everything>
+		<cfloop list="#variables.inListItems#" index="thisElement">
+			<cfset variables.lPos=listfind(variables.leftovers,variables.thisElement)>
+			<cfif variables.lPos gt 0>
+				<cfset variables.leftovers=listdeleteat(variables.leftovers,variables.lPos)>
 			</cfif>
 		</cfloop>
 		<div class="container">
@@ -162,19 +165,19 @@
 					</table>
 					</form>
 					<script>
-						var l_everything='#everything#';
-						var l_required='#required#';
-						var l_basicCoords='#basicCoords#';
-						var l_dms='#dms#';
-						var l_ddm='#ddm#';
-						var l_dd='#dd#';
-						var l_utm='#utm#';
-						var l_oid='#oid#';
-						var l_coll='#coll#';
-						var l_part='#part#';
-						var l_attr='#attr#';
-						var l_geol='#geol#';
-						var l_leftovers='#leftovers#';
+						var l_everything='#encodeForJavaScript(variables.everything)#';
+						var l_required='#encodeForJavaScript(variables.required)#';
+						var l_basicCoords='#encodeForJavaScript(variables.basicCoords)#';
+						var l_dms='#encodeForJavaScript(variables.dms)#';
+						var l_ddm='#encodeForJavaScript(variables.ddm)#';
+						var l_dd='#encodeForJavaScript(variables.dd)#';
+						var l_utm='#encodeForJavaScript(variables.utm)#';
+						var l_oid='#encodeForJavaScript(variables.oid)#';
+						var l_coll='#encodeForJavaScript(variables.coll)#';
+						var l_part='#encodeForJavaScript(variables.part)#';
+						var l_attr='#encodeForJavaScript(variables.attr)#';
+						var l_geol='#encodeForJavaScript(variables.geol)#';
+						var l_leftovers='#encodeForJavaScript(variables.leftovers)#';
 	
 						function checkAll(v){
 							var radios = document.getElementById ('controls');
@@ -291,9 +294,9 @@
 							<tbody>
 								<cfloop query="blt">
 									<tr>
-										<td>#column_name#</td>
-										<td><input type="checkbox" name="fld" id="#column_name#" value="#column_name#"></td>
-										<td>#comments#</td>
+										<td>#encodeForHtml(blt.column_name)#</td>
+										<td><input type="checkbox" name="fld" id="#encodeForHtml(blt.column_name)#" value="#encodeForHtml(blt.column_name)#"></td>
+										<td>#encodeForHtml(blt.comments)#</td>
 									</tr>
 								</cfloop>
 							</tbody>
@@ -308,7 +311,7 @@
 		</div>
 	</cfoutput>
 </cfif>
-<cfif action is 'getTemplate'>
+<cfif variables.action is 'getTemplate'>
 <cfoutput>
 	<cfquery name="lookupColumns" datasource="uam_god" result="lookupColumns_result">
 		SELECT all_tab_columns.column_name, comments
@@ -321,42 +324,42 @@
 			and all_tab_columns.column_name <> 'STAGING_USER'
 		ORDER BY column_id
 	</cfquery>
-	<cfset separator="">
-	<cfset separatorTab="">
-	<cfset headerLine="">
-	<cfset headerLineTab="">
-	<cfset guidanceLine="">
-	<cfset guidanceLineTab="">
+	<cfset variables.separator="">
+	<cfset variables.separatorTab="">
+	<cfset variables.headerLine="">
+	<cfset variables.headerLineTab="">
+	<cfset variables.guidanceLine="">
+	<cfset variables.guidanceLineTab="">
 	<cfloop query="lookupColumns">
-		<cfif ListContains(fld,lookupColumns.column_name) GT 0>
-			<cfset headerLine = '#headerLine##separator#"#lookupColumns.column_name#"'>
-			<cfset headerLineTab = '#headerLineTab##separatorTab##lookupColumns.column_name#'>
-			<cfset quotesEscaped = replace(lookupColumns.comments,'"','""',"all")>
-			<cfset guidanceLine = '#guidanceLine##separator#"#quotesEscaped#"'>
-			<cfset quotesRemoved = replace(lookupColumns.comments,'"','',"all")>
-			<cfset quotesRemoved = replace(quotesRemoved,'#chr(9)#','',"all")>
-			<cfset guidanceLineTab = '#guidanceLineTab##separatorTab##trim(quotesRemoved)#'>
-			<cfset separator=",">
-			<cfset separatorTab="#chr(9)#">
+		<cfif listFindNoCase(form.fld, lookupColumns.column_name) GT 0>
+			<cfset variables.headerLine = '#variables.headerLine##variables.separator#"#lookupColumns.column_name#"'>
+			<cfset variables.headerLineTab = '#variables.headerLineTab##variables.separatorTab##lookupColumns.column_name#'>
+			<cfset variables.quotesEscaped = replace(lookupColumns.comments,'"','""',"all")>
+			<cfset variables.guidanceLine = '#variables.guidanceLine##variables.separator#"#variables.quotesEscaped#"'>
+			<cfset variables.quotesRemoved = replace(lookupColumns.comments,'"','',"all")>
+			<cfset variables.quotesRemoved = replace(variables.quotesRemoved,'#chr(9)#','',"all")>
+			<cfset variables.guidanceLineTab = '#variables.guidanceLineTab##variables.separatorTab##trim(variables.quotesRemoved)#'>
+			<cfset variables.separator=",">
+			<cfset variables.separatorTab="#chr(9)#">
 		</cfif>
 	</cfloop>
-	<cfset fileDir = "#Application.webDirectory#">
-		<cfif #fileFormat# is "csv">
-			<cfset fileName = "CustomBulkloaderTemplate.csv">
-			<cffile action="write" file="#Application.webDirectory#/download/#fileName#" addnewline="yes" output="#trim(headerLine)#" charset="utf-8">
-			<cfif isDefined("guidance") AND guidance EQ "yes">
-				<cffile action="append" file="#Application.webDirectory#/download/#fileName#" addnewline="yes" output="#trim(guidanceLine)#" charset="utf-8">
+	<cfset variables.fileDir = "#Application.webDirectory#">
+		<cfif form.fileFormat is "csv">
+			<cfset variables.fileName = "CustomBulkloaderTemplate.csv">
+			<cffile action="write" file="#Application.webDirectory#/download/#variables.fileName#" addnewline="yes" output="#trim(variables.headerLine)#" charset="utf-8">
+			<cfif form.guidance EQ "yes">
+				<cffile action="append" file="#Application.webDirectory#/download/#variables.fileName#" addnewline="yes" output="#trim(variables.guidanceLine)#" charset="utf-8">
 			</cfif>
-			<cflocation url="/download.cfm?file=#fileName#" addtoken="false">
-			<a href="/download/#fileName#">Click here if your file does not automatically download.</a>
-		<cfelseif #fileFormat# is "txt">
-			<cfset fileName = "CustomBulkloaderTemplate.txt">
-			<cffile action="write" file="#Application.webDirectory#/download/#fileName#" addnewline="yes" output="#trim(headerLineTab)#" charset="utf-8">
-			<cfif isDefined("guidance") AND guidance EQ "yes">
-				<cffile action="append" file="#Application.webDirectory#/download/#fileName#" addnewline="yes" output="#guidanceLineTab#" charset="utf-8">
+			<cflocation url="/download.cfm?file=#variables.fileName#" addtoken="false">
+			<a href="/download/#encodeForUrl(variables.fileName)#">Click here if your file does not automatically download.</a>
+		<cfelseif form.fileFormat is "txt">
+			<cfset variables.fileName = "CustomBulkloaderTemplate.txt">
+			<cffile action="write" file="#Application.webDirectory#/download/#variables.fileName#" addnewline="yes" output="#trim(variables.headerLineTab)#" charset="utf-8">
+			<cfif form.guidance EQ "yes">
+				<cffile action="append" file="#Application.webDirectory#/download/#variables.fileName#" addnewline="yes" output="#variables.guidanceLineTab#" charset="utf-8">
 			</cfif>
-			<cflocation url="/download.cfm?file=#fileName#" addtoken="false">
-			<a href="/download/#fileName#">Click here if your file does not automatically download.</a>
+			<cflocation url="/download.cfm?file=#variables.fileName#" addtoken="false">
+			<a href="/download/#encodeForUrl(variables.fileName)#">Click here if your file does not automatically download.</a>
 		<cfelse>
 			That file format is not supported.
 		</cfif>
