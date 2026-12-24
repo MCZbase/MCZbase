@@ -18,9 +18,11 @@ alter table bad_taxonomy add family varchar2(255);
 alter table bad_taxonomy add family varchar2(255);
 
 --->
+<cfparam name="url.action" default="nothing">
+<cfset variables.action = url.action>
 <cfinclude template="/includes/_header.cfm">
 <script src="/lib/misc/sorttable.js"></script>
-<cfif action is "nothing">
+<cfif variables.action is "nothing">
 <cfoutput>
 	This form provides a means to locate taxon names which do not fit the rules implemented
 	on table Taxonomy (enforced at UPDATE and INSERT). You can manually fix stuff, or request global updates.
@@ -48,7 +50,7 @@ alter table bad_taxonomy add family varchar2(255);
 	</p>
 </cfoutput>
 </cfif>
-<cfif action is "showBad">
+<cfif variables.action is "showBad">
 	<cfoutput>
 		<cfquery name="d" datasource="uam_god">
 			select * from bad_taxonomy
@@ -87,52 +89,52 @@ alter table bad_taxonomy add family varchar2(255);
 			</tr>
 			<cfloop query="d">
 				<tr>
-					<td><a href="/taxonomy/Taxonomy.cfm?action=edit&taxon_name_id=#taxon_name_id#">edit</a></td>
-					<td><a href="/name/#scientific_name#">#scientific_name#</a></td>
-					<td>#probcode#</td>
+					<td><a href="/taxonomy/Taxonomy.cfm?action=edit&taxon_name_id=#encodeForUrl(d.taxon_name_id)#">edit</a></td>
+					<td><a href="/name/#encodeForUrl(d.scientific_name)#">#encodeForHtml(d.scientific_name)#</a></td>
+					<td>#encodeForHtml(d.probcode)#</td>
 					<td>
 						<div 
-						<cfif probcode is "badfamily">
+						<cfif d.probcode is "badfamily">
 							style="color:red;"
 						</cfif>
-						>#family#</div>
+						>#encodeForHtml(d.family)#</div>
 					</td>
 					<td>
 						<div 
-						<cfif probcode is "badgenus">
+						<cfif d.probcode is "badgenus">
 							style="color:red;"
 						</cfif>
-						>#genus#</div>
+						>#encodeForHtml(d.genus)#</div>
 					</td>
 					<td>
 						<div 
-						<cfif probcode is "badspecies">
+						<cfif d.probcode is "badspecies">
 							style="color:red;"
 						</cfif>
-						>#species#</div>
+						>#encodeForHtml(d.species)#</div>
 					</td>
 					<td>
 						<div 
-						<cfif probcode is "badsubspecies">
+						<cfif d.probcode is "badsubspecies">
 							style="color:red;"
 						</cfif>
-						>#subspecies#</div>
+						>#encodeForHtml(d.subspecies)#</div>
 					</td>
-					<td>#used_in_id#</td>
+					<td>#encodeForHtml(d.used_in_id)#</td>
 				</tr>
 			</cfloop>
 		</table>
 	</cfoutput>
 </cfif>
 
-<cfif action contains "findBad">
+<cfif variables.action contains "findBad">
 <cfoutput>
-	<cfset variables.rank = replace(action,"findBad","")>
+	<cfset variables.rank = replace(variables.action,"findBad","")>
 	<cfif NOT listFind("Genus,Subspecies,Species,Family", variables.rank)>
 		Unknown check.
 		<cfabort>
 	</cfif>
-	<cfset probcode = "bad" & lcase(variables.rank)>
+	<cfset variables.probcode = "bad" & lcase(variables.rank)>
 	<!--- the test for each rank is fixed SQL, chosen here rather than built as a string --->
 	<cfquery name="i" datasource="uam_god">
 		insert into bad_taxonomy (
@@ -151,7 +153,7 @@ alter table bad_taxonomy add family varchar2(255);
 				genus,
 				species,
 				subspecies,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#probcode#">
+				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.probcode#">
 			from taxonomy
 			where
 				<cfif variables.rank EQ "Genus">
@@ -170,13 +172,13 @@ alter table bad_taxonomy add family varchar2(255);
 	spiffy. Use your back button
 </cfoutput>	
 </cfif>
-<cfif action is "resetAll">
+<cfif variables.action is "resetAll">
 	<cfquery name="d" datasource="uam_god">
 		delete from bad_taxonomy
 	</cfquery>
 	spiffy. Use your back button
 </cfif>
-<cfif action is "setUsedInIds">
+<cfif variables.action is "setUsedInIds">
 	<cfquery name="d" datasource="uam_god">
 		update bad_taxonomy set used_in_id=1 where 
 		taxon_name_id in (select taxon_name_id from identification_taxonomy)
