@@ -128,7 +128,7 @@ limitations under the License.
 <!--- return RDF in requested format --->
 <cfheader name="Content-type" value="#variables.deliver#">
 <cfif NOT structKeyExists(variables, "getTaxon")>
-	<cfthrow message="Error: No material sample record found">
+	<cfthrow message="Error: No taxon record found">
 </cfif>
 <cfloop query="getTaxon">
 <cfif variables.deliver IS 'application/rdf+xml'>
