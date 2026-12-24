@@ -58,7 +58,7 @@ limitations under the License.
 <!--- taxonomy columns an error can name; the current value of the named column is compared with the logged one --->
 <cfset variables.RANK_COLUMNS = "KINGDOM,PHYLUM,SUBPHYLUM,SUPERCLASS,PHYLCLASS,SUBCLASS,INFRACLASS,SUPERORDER,PHYLORDER,SUBORDER,INFRAORDER,SUPERFAMILY,FAMILY,SUBFAMILY,TRIBE,SUBSECTION,GENUS,SUBGENUS,SPECIES,SUBSPECIES,DIVISION,SUBDIVISION">
 
-<cfset pageTitle = "Invalid Taxonomy">
+<cfset pageTitle = "Non-conforming Taxonomy">
 <cfinclude template="/shared/_header.cfm">
 
 <cfquery name="ctnomenclatural_code" datasource="uam_god" result="ctnomenclatural_code_result">
@@ -219,9 +219,9 @@ limitations under the License.
 
 <cfoutput>
 <main class="container-fluid py-3 px-xl-5" id="content">
-	<h1 class="h2">Invalid Taxonomy</h1>
+	<h1 class="h2">Non-conforming Taxonomy</h1>
 	<p>
-		Changes to taxonomy records that broke the rules on taxon names, as logged by the database when the change was refused.
+		Changes to taxonomy records whose names did not conform to the rules for how name strings are formed, as logged by the database when the change was refused.
 		Status compares the value the error named with the record's current value: Unchanged means the record still holds the
 		logged value, Changed means it has been edited since.
 	</p>
