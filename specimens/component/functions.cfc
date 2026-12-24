@@ -116,9 +116,6 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 </cffunction>
 
 <!--- updateCatNumber update the catalog number and collection id for a cataloged item identified by the collection object id.
- The change is made with the user's own credentials, so the database decides whether they may make it.  Only once it is
- committed is the guid copied into flat (which users can't write) with uam_god, outside the transaction, as a transaction
- must use one datasource.
  @param collection_object_id the collection_object_id for the cataloged item to update
  @param cat_num the new catalog number to set
  @param collection_id the new collection id to set
@@ -131,22 +128,70 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 	<cfset variables.collection_object_id = arguments.collection_object_id>
 	<cfset variables.cat_num = arguments.cat_num>
 	<cfset variables.collection_id = arguments.collection_id>
+	<cfset variables.userCanChange = false>
 	<cfset data = ArrayNew(1)>
+	<!--- Trial: make the change with the user's own credentials, so the database decides whether they may make it, then
+	 always roll it back.  Users can't write flat, and one transaction can't mix datasources, so the change is made in the
+	 second transaction. --->
 	<cftransaction>
 		<cftry>
-			<cfif isdefined("session.roles") AND listfindnocase(session.roles,"MANAGE_COLLECTION")>
-				<cfquery name="updateCatNum" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="updateCatNum_result">
+			<cfif NOT (isdefined("session.roles") AND listfindnocase(session.roles,"MANAGE_COLLECTION"))>
+				<cfthrow message="You do not have permission to change the catalog number.">
+			</cfif>
+			<cfquery name="getOldCatNum" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getOldCatNum_result">
+				SELECT
+					cat_num,
+					collection_id
+				FROM
+					cataloged_item
+				WHERE
+					collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+			</cfquery>
+			<cfif getOldCatNum.recordcount NEQ 1>
+				<cfthrow message="Cataloged item not found.">
+			</cfif>
+			<cfquery name="tryUpdateCatNum" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="tryUpdateCatNum_result">
+				UPDATE cataloged_item 
+				SET
+					cat_num = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.cat_num#">,
+					collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
+				WHERE
+					collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+			</cfquery>
+			<cfif tryUpdateCatNum_result.recordcount NEQ 1>
+				<cfthrow message="Error other than one row affected.">
+			</cfif>
+			<cfset variables.userCanChange = true>
+			<cftransaction action="rollback">
+		<cfcatch>
+			<cftransaction action="rollback">
+			<cfset error_message = cfcatchToErrorMessage(cfcatch)>
+			<cfset function_called = "#GetFunctionCalledName()#">
+			<cfscript> reportError(function_called="#function_called#",error_message="#error_message#");</cfscript>
+			<cfabort>
+		</cfcatch>
+		</cftry>
+	</cftransaction>
+	<!--- Change: only once the trial succeeded, make the change and copy the new guid into flat (so a redirect to the new guid
+	 works before updateFlat runs) with uam_god, committing only if each affects one row, so the two can't disagree.  The old
+	 values in the where clause stop this if the record was changed after the trial. --->
+	<cfif variables.userCanChange>
+		<cftransaction>
+			<cftry>
+				<cfquery name="updateCatNum" datasource="uam_god" result="updateCatNum_result">
 					UPDATE cataloged_item 
 					SET
 						cat_num = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.cat_num#">,
-						collection_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.collection_id#">
+						collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
 					WHERE
 						collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+						AND cat_num = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getOldCatNum.cat_num#">
+						AND collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getOldCatNum.collection_id#">
 				</cfquery>
 				<cfif updateCatNum_result.recordcount NEQ 1>
-					<cfthrow message="Error other than one row affected.">
+					<cfthrow message="Catalog number not changed: the cataloged item was changed by someone else, reload and try again.">
 				</cfif>
-				<cfquery name="getGuid" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getGuid_result">
+				<cfquery name="getGuid" datasource="uam_god" result="getGuid_result">
 					SELECT 
 					 	collection.institution_acronym || ':' || cataloged_item.collection_cde || ':' || cataloged_item.cat_num  as guid,
 						cataloged_item.cat_num,
@@ -162,37 +207,33 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 				<cfif getGuid.recordcount NEQ 1>
 					<cfthrow message="Error retrieving new guid after catalog number update.">
 				</cfif>
+				<!--- lastuser is set explicitly, as the flat trigger would record the uam_god account --->
+				<cfquery name="setGuidInFlat" datasource="uam_god" result="setGuidInFlat_result">
+					UPDATE flat
+					SET
+						guid = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.guid#">,
+						collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getGuid.collection_id#">,
+						collection_cde = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_cde#">,
+						collection = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection#">,
+						lastuser = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(session.dbuser)#">,
+						lastdate = SYSDATE
+					WHERE
+						collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+				</cfquery>
+				<cfif setGuidInFlat_result.recordcount NEQ 1>
+					<cfthrow message="Error updating flat table with new guid.">
+				</cfif>
 				<cftransaction action="commit">
-			<cfelse>
-				<cfthrow message="You do not have permission to change the catalog number.">
-			</cfif>
-		<cfcatch>
-			<cftransaction action="rollback">
-			<cfset error_message = cfcatchToErrorMessage(cfcatch)>
-			<cfset function_called = "#GetFunctionCalledName()#">
-			<cfscript> reportError(function_called="#function_called#",error_message="#error_message#");</cfscript>
-			<cfabort>
-		</cfcatch>
-		</cftry>
-	</cftransaction>
-	<!--- Reached only after the user's own update was committed.  Copy the new guid into flat so the redirect to it works before
-	 updateFlat runs.  If this fails the change still stands, and the guid resolves once updateFlat has run, so log it rather than
-	 report a failed save. --->
-	<cftry>
-		<cfquery name="setGuidInFlat" datasource="uam_god" result="setGuidInFlat_result">
-			UPDATE flat
-			SET
-				guid = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.guid#">,
-				collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getGuid.collection_id#">,
-				collection_cde = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_cde#">,
-				collection = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection#">
-			WHERE
-				collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
-		</cfquery>
-	<cfcatch>
-		<cflog file="MCZbase" type="error" text="updateCatNumber: catalog number changed for collection_object_id #variables.collection_object_id#, but flat not updated: #cfcatch.message#">
-	</cfcatch>
-	</cftry>
+			<cfcatch>
+				<cftransaction action="rollback">
+				<cfset error_message = cfcatchToErrorMessage(cfcatch)>
+				<cfset function_called = "#GetFunctionCalledName()#">
+				<cfscript> reportError(function_called="#function_called#",error_message="#error_message#");</cfscript>
+				<cfabort>
+			</cfcatch>
+			</cftry>
+		</cftransaction>
+	</cfif>
 	<cfset row = StructNew()>
 	<cfset row["status"] = "updated">
 	<cfset row["id"] = "#variables.collection_object_id#">
