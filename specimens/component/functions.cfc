@@ -116,6 +116,9 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 </cffunction>
 
 <!--- updateCatNumber update the catalog number and collection id for a cataloged item identified by the collection object id.
+ The change is made with the user's own credentials, so the database decides whether they may make it.  Only once it is
+ committed is the guid copied into flat (which users can't write) with uam_god, outside the transaction, as a transaction
+ must use one datasource.
  @param collection_object_id the collection_object_id for the cataloged item to update
  @param cat_num the new catalog number to set
  @param collection_id the new collection id to set
@@ -140,48 +143,26 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 					WHERE
 						collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
 				</cfquery>
-				<cfif updateCatNum_result.recordcount EQ 1>
-					<cfquery name="getGuid" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
-						SELECT 
-						 	collection.institution_acronym || ':' || cataloged_item.collection_cde || ':' || cataloged_item.cat_num  as guid,
-							cataloged_item.cat_num,
-							cataloged_item.collection_id,
-							cataloged_item.collection_cde,
-							collection.collection
-						FROM
-							cataloged_item
-							join collection on cataloged_item.collection_id = collection.collection_id
-						WHERE
-							collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
-					</cfquery>
-					<cfif getGuid.recordcount EQ 1>
-						<!--- update the guid in the flat table so that a redirect will work before updateFlat runs --->
-						<cfquery name="setGuidInFlat" datasource="uam_god">
-							UPDATE flat
-							SET
-								guid = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.guid#">,
-								collection_id = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_id#">,
-								collection_cde = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_cde#">,
-								collection = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection#">
-							WHERE
-								collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
-						</cfquery>
-						<cfif setGuidInFlat.recordcount EQ 1>
-							<cftransaction action="commit">
-						<cfelse>
-							<cfthrow message="Error updating flat table with new guid.">
-						</cfif>
-					<cfelse>
-						<cfthrow message="Error retrieving new guid after catalog number update.">
-					</cfif>
-					<cfset row = StructNew()>
-					<cfset row["status"] = "updated">
-					<cfset row["id"] = "#reReplace('[^0-9]',variables.collection_object_id,'')#">
-					<cfset row["guid"] = getGuid.guid>
-					<cfset data[1] = row>
-				<cfelse>
+				<cfif updateCatNum_result.recordcount NEQ 1>
 					<cfthrow message="Error other than one row affected.">
 				</cfif>
+				<cfquery name="getGuid" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" result="getGuid_result">
+					SELECT 
+					 	collection.institution_acronym || ':' || cataloged_item.collection_cde || ':' || cataloged_item.cat_num  as guid,
+						cataloged_item.cat_num,
+						cataloged_item.collection_id,
+						cataloged_item.collection_cde,
+						collection.collection
+					FROM
+						cataloged_item
+						join collection on cataloged_item.collection_id = collection.collection_id
+					WHERE
+						collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+				</cfquery>
+				<cfif getGuid.recordcount NEQ 1>
+					<cfthrow message="Error retrieving new guid after catalog number update.">
+				</cfif>
+				<cftransaction action="commit">
 			<cfelse>
 				<cfthrow message="You do not have permission to change the catalog number.">
 			</cfif>
@@ -194,6 +175,29 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 		</cfcatch>
 		</cftry>
 	</cftransaction>
+	<!--- Reached only after the user's own update was committed.  Copy the new guid into flat so the redirect to it works before
+	 updateFlat runs.  If this fails the change still stands, and the guid resolves once updateFlat has run, so log it rather than
+	 report a failed save. --->
+	<cftry>
+		<cfquery name="setGuidInFlat" datasource="uam_god" result="setGuidInFlat_result">
+			UPDATE flat
+			SET
+				guid = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.guid#">,
+				collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#getGuid.collection_id#">,
+				collection_cde = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection_cde#">,
+				collection = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#getGuid.collection#">
+			WHERE
+				collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_object_id#">
+		</cfquery>
+	<cfcatch>
+		<cflog file="MCZbase" type="error" text="updateCatNumber: catalog number changed for collection_object_id #variables.collection_object_id#, but flat not updated: #cfcatch.message#">
+	</cfcatch>
+	</cftry>
+	<cfset row = StructNew()>
+	<cfset row["status"] = "updated">
+	<cfset row["id"] = "#variables.collection_object_id#">
+	<cfset row["guid"] = getGuid.guid>
+	<cfset data[1] = row>
 	<cfreturn serializeJSON(data)>
 </cffunction>
 
