@@ -51,10 +51,10 @@ limitations under the License.
 				<input type="hidden" name="action" value="verify">
 				<p>
 					Enter the numbers of the loans to send reminders for, separated by commas.
-					The next page lists the notice each loan would get and who it would go to, before anything is sent.
+					The next page lists the notice each loan would get and who it would go to, with a preview of each email, before anything is sent.
 				</p>
 				<label for="loannumbers" class="data-entry-label">Loan Numbers</label>
-				<textarea name="loannumbers" id="loannumbers" rows="3" class="data-entry-textarea reqdClr w-100" placeholder="2026-1-Ich, 2026-2-Ich" required>#encodeForHtml(form.loannumbers)#</textarea>
+				<textarea name="loannumbers" id="loannumbers" rows="3" class="data-entry-textarea reqdClr w-100" placeholder="yyyy-n-Coll, yyyy-n-Coll" required>#encodeForHtml(form.loannumbers)#</textarea>
 				<input type="submit" value="Review Reminders" class="btn btn-xs btn-primary mt-2">
 			</form>
 		</section>
@@ -205,6 +205,7 @@ limitations under the License.
 				</cfif>
 				<cfset variables.replyTo = valueList(inhouse.address, ";")>
 				<cfset variables.subject = "MCZbase Notification for Loan Number: #loan.loan_number#">
+				<cfset variables.fromAddress = "no_reply_loan_notification@#Application.fromEmail#">
 
 				<cfset variables.shippedToHtml = "">
 				<cfloop query="shippedTo">
@@ -278,7 +279,7 @@ limitations under the License.
 						cc="#variables.ccAddresses#"
 						bcc="#variables.BCC_ADDRESS#"
 						subject="#variables.subject#"
-						from="no_reply_loan_notification@#Application.fromEmail#"
+						from="#variables.fromAddress#"
 						replyto="#variables.replyTo#"
 						type="html">#variables.messageBody#</cf_reminderMail>
 					<cfif variables.liveEmail>
@@ -302,6 +303,7 @@ limitations under the License.
 					ccAddresses = variables.ccAddresses,
 					replyTo = variables.replyTo,
 					subject = variables.subject,
+					fromAddress = variables.fromAddress,
 					messageBody = variables.messageBody,
 					outcome = variables.outcome
 				})>
@@ -311,7 +313,7 @@ limitations under the License.
 				<h2 class="h3" id="noticesHeading">
 					<cfif variables.action EQ "verify">Notices to Send<cfelse>Summary</cfif>
 				</h2>
-				<table class="table table-responsive d-xl-table table-sm table-striped">
+				<table class="table table-responsive d-xl-table table-sm">
 					<thead class="thead-light">
 						<tr>
 							<th scope="col">Loan</th>
@@ -322,7 +324,9 @@ limitations under the License.
 						</tr>
 					</thead>
 					<tbody>
+						<cfset variables.rowNumber = 0>
 						<cfloop array="#variables.summaryRows#" index="variables.row">
+							<cfset variables.rowNumber = variables.rowNumber + 1>
 							<cfif variables.row.noticeType EQ "underReview">
 								<cfset variables.noticeText = "In-house only: loan is open under-review">
 								<cfset variables.noticeClass = "text-danger">
@@ -357,15 +361,43 @@ limitations under the License.
 									</cfif>
 									<div><strong>Reply to:</strong> #encodeForHtml(replace(variables.row.replyTo, ";", "; ", "all"))#</div>
 									<div><strong>Bcc:</strong> #encodeForHtml(variables.BCC_ADDRESS)#</div>
+								</td>
+								<td>
+									#encodeForHtml(variables.row.outcome)#
 									<cfif variables.action EQ "verify">
-										<details class="mt-1">
-											<summary>Message: #encodeForHtml(variables.row.subject)#</summary>
-											<div class="border rounded p-2 mt-1">#variables.row.messageBody#</div>
-										</details>
+										<div>
+											<button type="button" id="previewButton#variables.rowNumber#" class="btn btn-xs btn-info mt-1"
+												aria-expanded="false" aria-controls="previewRow#variables.rowNumber#"
+												onClick="toggleReminderPreview('previewButton#variables.rowNumber#','previewRow#variables.rowNumber#');">Preview Email</button>
+										</div>
 									</cfif>
 								</td>
-								<td>#encodeForHtml(variables.row.outcome)#</td>
 							</tr>
+							<cfif variables.action EQ "verify">
+								<tr id="previewRow#variables.rowNumber#" class="d-none">
+									<td colspan="5">
+										<div class="border rounded bg-light p-2">
+											<dl class="row small mb-2">
+												<dt class="col-2 col-xl-1">From</dt>
+												<dd class="col-10 col-xl-11 mb-0">#encodeForHtml(variables.row.fromAddress)#</dd>
+												<dt class="col-2 col-xl-1">To</dt>
+												<dd class="col-10 col-xl-11 mb-0">#encodeForHtml(replace(variables.row.toAddresses, ";", "; ", "all"))#</dd>
+												<cfif len(variables.row.ccAddresses) GT 0>
+													<dt class="col-2 col-xl-1">Cc</dt>
+													<dd class="col-10 col-xl-11 mb-0">#encodeForHtml(replace(variables.row.ccAddresses, ";", "; ", "all"))#</dd>
+												</cfif>
+												<dt class="col-2 col-xl-1">Bcc</dt>
+												<dd class="col-10 col-xl-11 mb-0">#encodeForHtml(variables.BCC_ADDRESS)#</dd>
+												<dt class="col-2 col-xl-1">Reply to</dt>
+												<dd class="col-10 col-xl-11 mb-0">#encodeForHtml(replace(variables.row.replyTo, ";", "; ", "all"))#</dd>
+												<dt class="col-2 col-xl-1">Subject</dt>
+												<dd class="col-10 col-xl-11 mb-0">#encodeForHtml(variables.row.subject)#</dd>
+											</dl>
+											<div class="bg-white border p-2">#variables.row.messageBody#</div>
+										</div>
+									</td>
+								</tr>
+							</cfif>
 						</cfloop>
 					</tbody>
 				</table>
@@ -389,5 +421,17 @@ limitations under the License.
 		</cfif>
 	</cfif>
 </main>
+<script>
+	/** Show or hide the preview of one reminder email.
+	 * @param buttonId id of the button that toggles the preview.
+	 * @param previewId id of the table row holding the preview.
+	 */
+	function toggleReminderPreview(buttonId, previewId) {
+		var preview = $("##" + previewId);
+		preview.toggleClass("d-none");
+		var shown = !preview.hasClass("d-none");
+		$("##" + buttonId).attr("aria-expanded", shown ? "true" : "false").text(shown ? "Hide Email" : "Preview Email");
+	}
+</script>
 </cfoutput>
 <cfinclude template="/shared/_footer.cfm">
