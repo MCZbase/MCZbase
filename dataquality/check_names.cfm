@@ -36,15 +36,15 @@ limitations under the License.
 <!--- Name services that can be checked as well as MCZbase, in the order of their columns; key is the
 	value posted by the form and the column prefix in CSV output. --->
 <cfset variables.NAME_SERVICES = [
-	{ key = "GBIF", label = "GBIF Backbone Taxonomy", shortLabel = "GBIF" },
-	{ key = "WORMS", label = "WoRMS", shortLabel = "WoRMS" },
-	{ key = "COL", label = "Catalogue of Life", shortLabel = "Catalogue of Life" }
+	{ key = "GBIF", label = "GBIF Backbone Taxonomy", shortLabel = "GBIF", available = true },
+	{ key = "WORMS", label = "WoRMS", shortLabel = "WoRMS", available = true },
+	{ key = "COL", label = "Catalogue of Life", shortLabel = "Catalogue of Life", available = true }
 ]>
-<!--- COLService is only in recent sci_name_qc jars: offer the Catalogue of Life only where it can be loaded --->
+<!--- COLService is only in recent sci_name_qc jars: the Catalogue of Life is unavailable where it can't be loaded --->
 <cftry>
 	<cfset createObject("java", "org.filteredpush.qc.sciname.services.COLService")>
 <cfcatch>
-	<cfset arrayDeleteAt(variables.NAME_SERVICES, arrayLen(variables.NAME_SERVICES))>
+	<cfset variables.NAME_SERVICES[3].available = false>
 </cfcatch>
 </cftry>
 
@@ -139,9 +139,15 @@ limitations under the License.
 							<div class="col-12 col-md-6 mt-2" role="group" aria-labelledby="remoteLookupLabel">
 								<span id="remoteLookupLabel" class="d-block">Also look up in:</span>
 								<cfloop array="#variables.NAME_SERVICES#" index="variables.nameService">
+									<cfset variables.disabled = "">
+									<cfset variables.unavailableText = "">
+									<cfif NOT variables.nameService.available>
+										<cfset variables.disabled = "disabled">
+										<cfset variables.unavailableText = " (unavailable)">
+									</cfif>
 									<span class="form-check form-check-inline">
-										<input type="checkbox" class="form-check-input" name="remoteLookup" id="remoteLookup#variables.nameService.key#" value="#variables.nameService.key#">
-										<label for="remoteLookup#variables.nameService.key#" class="form-check-label">#variables.nameService.label#</label>
+										<input type="checkbox" class="form-check-input" name="remoteLookup" id="remoteLookup#variables.nameService.key#" value="#variables.nameService.key#" #variables.disabled#>
+										<label for="remoteLookup#variables.nameService.key#" class="form-check-label">#variables.nameService.label##variables.unavailableText#</label>
 									</span>
 								</cfloop>
 							</div>
@@ -178,7 +184,7 @@ limitations under the License.
 		<!--- the selected name services, in column order --->
 		<cfset variables.services = arrayNew(1)>
 		<cfloop array="#variables.NAME_SERVICES#" index="variables.nameService">
-			<cfif listFindNoCase(form.remoteLookup, variables.nameService.key) GT 0>
+			<cfif variables.nameService.available AND listFindNoCase(form.remoteLookup, variables.nameService.key) GT 0>
 				<cfset arrayAppend(variables.services, variables.nameService)>
 			</cfif>
 		</cfloop>
