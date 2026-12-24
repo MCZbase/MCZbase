@@ -282,7 +282,8 @@ limitations under the License.
 				<div class="col-12 col-md-4 col-xl-1 mb-1">
 					<label for="used" class="data-entry-label">Used in IDs</label>
 					<select id="used" name="used" class="data-entry-select">
-						<cfloop list=",yes,no" index="variables.option">
+						<option value=""></option>
+						<cfloop list="yes,no" index="variables.option">
 							<cfset variables.selected = "">
 							<cfif variables.option EQ variables.used>
 								<cfset variables.selected = "selected">
@@ -294,7 +295,8 @@ limitations under the License.
 				<div class="col-12 col-md-4 col-xl-1 mb-1">
 					<label for="fixed" class="data-entry-label">Marked Fixed</label>
 					<select id="fixed" name="fixed" class="data-entry-select">
-						<cfloop list=",yes,no" index="variables.option">
+						<option value=""></option>
+						<cfloop list="yes,no" index="variables.option">
 							<cfset variables.selected = "">
 							<cfif variables.option EQ variables.fixed>
 								<cfset variables.selected = "selected">
@@ -306,7 +308,8 @@ limitations under the License.
 				<div class="col-12 col-md-4 col-xl-1 mb-1">
 					<label for="status" class="data-entry-label">Status</label>
 					<select id="status" name="status" class="data-entry-select">
-						<cfloop list=",Unchanged,Changed,Taxon deleted,Unknown" index="variables.option">
+						<option value=""></option>
+						<cfloop list="Unchanged,Changed,Taxon deleted,Unknown" index="variables.option">
 							<cfset variables.selected = "">
 							<cfif variables.option EQ variables.status>
 								<cfset variables.selected = "selected">
