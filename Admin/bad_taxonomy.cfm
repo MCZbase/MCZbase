@@ -1,188 +1,385 @@
 <!---
-create table bad_taxonomy (
-	taxon_name_id number,
-	chkDate date default sysdate,
-	scientific_name varchar2(255) not null,
-	species varchar2(255),
-	problem varchar2(255),
-	probcode varchar2(20),
-	used_in_id number
-);
+Admin/bad_taxonomy.cfm
 
-alter table bad_taxonomy add subspecies varchar2(255);
+Copyright 2008-2017 Contributors to Arctos
+Copyright 2008-2026 President and Fellows of Harvard College
 
-alter table bad_taxonomy add genus varchar2(255);
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
 
-alter table bad_taxonomy add family varchar2(255);
+    http://www.apache.org/licenses/LICENSE-2.0
 
-alter table bad_taxonomy add family varchar2(255);
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
 
 --->
-<cfparam name="url.action" default="nothing">
-<cfset variables.action = url.action>
-<cfinclude template="/includes/_header.cfm">
-<script src="/lib/misc/sorttable.js"></script>
-<cfif variables.action is "nothing">
-<cfoutput>
-	This form provides a means to locate taxon names which do not fit the rules implemented
-	on table Taxonomy (enforced at UPDATE and INSERT). You can manually fix stuff, or request global updates.
-	<br>Some stuff is still here because it is unfixable but has not yet been detached from specimens and deleted.
-	Carex #chr(215)#physocarpoides already exists, so Carex X_physocarpoides cannot be modified, for example.
-	<p>
-		First, you'll probably want to delete everything from the table to make sure you're looking at fresh data.
-		<br><a href="bad_taxonomy.cfm?action=resetAll">resetAll</a>
-	</p>
-	<p>
-		Second, you'll want to look for bad data in one or more of these categories.
-		<br><a href="bad_taxonomy.cfm?action=findBadSpecies">findBadSpecies</a>
-		<br><a href="bad_taxonomy.cfm?action=findBadSubspecies">findBadSubspecies</a>
-		<br><a href="bad_taxonomy.cfm?action=findBadGenus">findBadGenus</a>
-		<br><a href="bad_taxonomy.cfm?action=findBadFamily">findBadFamily</a>
-	</p>
-	<p>
-		Third, you'll want to flag those records that are used in Identifications.
-		<br><a href="bad_taxonomy.cfm?action=setUsedInIds">setUsedInIds</a>
-
-	</p>
-	<p>
-		Finally, take a look at the table containing the records you found in Step 2.
-		<br><a href="bad_taxonomy.cfm?action=showBad">showBad</a>
-	</p>
-</cfoutput>
+<!--- Read-only report on BAD_TAXONOMY, the log the TRG_TAXON_COMPOUND_NAMES trigger writes when a change
+	to a taxonomy record breaks its name rules, joined to the current taxonomy record and its use in
+	identifications.  The filter form is a GET, so a filtered report can be linked to. --->
+<cfparam name="url.scientific_name" default="">
+<cfparam name="url.error_text" default="">
+<cfparam name="url.kingdom" default="">
+<cfparam name="url.phylclass" default="">
+<cfparam name="url.phylorder" default="">
+<cfparam name="url.family" default="">
+<cfparam name="url.nomenclatural_code" default="">
+<cfparam name="url.collection_id" default="">
+<cfparam name="url.used" default="">
+<cfparam name="url.fixed" default="">
+<cfparam name="url.status" default="">
+<cfset variables.scientific_name = trim(url.scientific_name)>
+<cfset variables.error_text = trim(url.error_text)>
+<cfset variables.kingdom = trim(url.kingdom)>
+<cfset variables.phylclass = trim(url.phylclass)>
+<cfset variables.phylorder = trim(url.phylorder)>
+<cfset variables.family = trim(url.family)>
+<cfset variables.nomenclatural_code = url.nomenclatural_code>
+<cfset variables.collection_id = url.collection_id>
+<cfif NOT isNumeric(variables.collection_id)>
+	<cfset variables.collection_id = "">
 </cfif>
-<cfif variables.action is "showBad">
-	<cfoutput>
-		<cfquery name="d" datasource="uam_god">
-			select * from bad_taxonomy
-		</cfquery>
-		Da Rulez:
-		<ol>
-			<li>genus must start with #chr(215)# + uppercase A-Z, or an uppercase A-Z character</li>
-			<li>genus must contain only #chr(215)#, upper- and lowercase A-Z characters, and -</li>
-			<li>genus must end with a lowercase a-z character</li>
-		</ol>
-		<ol>
-			<li>species/subspecies must start with #chr(215)# or a lowercase a-z character</li>
-			<li>species/subspecies must contain only #chr(215)#, lowercase a-z characters, and -</li>
-			<li>species/subspecies must end with a lowercase a-z character</li>
-		</ol>
-		
-		<ol>
-			<li>higher taxa must start with uppercase A-Z</li>
-			<li>all subsequent characters must be lowercase a-z</li>
-		</ol>
-		<ul>
-			<li>Nomenclatural code is ignored here</li>
-			<li>Check leading/trailing spaces and nonprinting characters if something doesn't make sense</li>
-		</ul>	
-		
-		<table border id="t" class="sortable">
-			<tr>
-				<th>edit</th>
-				<th>name</th>
-				<th>problem</th>
-				<th>family</th>
-				<th>genus</th>
-				<th>species</th>
-				<th>subspecies</th>
-				<th>used?</th>
-			</tr>
-			<cfloop query="d">
-				<tr>
-					<td><a href="/taxonomy/Taxonomy.cfm?action=edit&taxon_name_id=#encodeForUrl(d.taxon_name_id)#">edit</a></td>
-					<td><a href="/name/#encodeForUrl(d.scientific_name)#">#encodeForHtml(d.scientific_name)#</a></td>
-					<td>#encodeForHtml(d.probcode)#</td>
-					<td>
-						<div 
-						<cfif d.probcode is "badfamily">
-							style="color:red;"
-						</cfif>
-						>#encodeForHtml(d.family)#</div>
-					</td>
-					<td>
-						<div 
-						<cfif d.probcode is "badgenus">
-							style="color:red;"
-						</cfif>
-						>#encodeForHtml(d.genus)#</div>
-					</td>
-					<td>
-						<div 
-						<cfif d.probcode is "badspecies">
-							style="color:red;"
-						</cfif>
-						>#encodeForHtml(d.species)#</div>
-					</td>
-					<td>
-						<div 
-						<cfif d.probcode is "badsubspecies">
-							style="color:red;"
-						</cfif>
-						>#encodeForHtml(d.subspecies)#</div>
-					</td>
-					<td>#encodeForHtml(d.used_in_id)#</td>
-				</tr>
-			</cfloop>
-		</table>
-	</cfoutput>
+<cfset variables.used = url.used>
+<cfif NOT listFind("yes,no", variables.used)>
+	<cfset variables.used = "">
+</cfif>
+<cfset variables.fixed = url.fixed>
+<cfif NOT listFind("yes,no", variables.fixed)>
+	<cfset variables.fixed = "">
+</cfif>
+<cfset variables.status = url.status>
+<cfif NOT listFind("Unchanged,Changed,Taxon deleted,Unknown", variables.status)>
+	<cfset variables.status = "">
 </cfif>
 
-<cfif variables.action contains "findBad">
-<cfoutput>
-	<cfset variables.rank = replace(variables.action,"findBad","")>
-	<cfif NOT listFind("Genus,Subspecies,Species,Family", variables.rank)>
-		Unknown check.
-		<cfabort>
-	</cfif>
-	<cfset variables.probcode = "bad" & lcase(variables.rank)>
-	<!--- the test for each rank is fixed SQL, chosen here rather than built as a string --->
-	<cfquery name="i" datasource="uam_god">
-		insert into bad_taxonomy (
+<!--- taxonomy columns an error can name; the current value of the named column is compared with the logged one --->
+<cfset variables.RANK_COLUMNS = "KINGDOM,PHYLUM,SUBPHYLUM,SUPERCLASS,PHYLCLASS,SUBCLASS,INFRACLASS,SUPERORDER,PHYLORDER,SUBORDER,INFRAORDER,SUPERFAMILY,FAMILY,SUBFAMILY,TRIBE,SUBSECTION,GENUS,SUBGENUS,SPECIES,SUBSPECIES,DIVISION,SUBDIVISION">
+
+<cfset pageTitle = "Invalid Taxonomy">
+<cfinclude template="/shared/_header.cfm">
+
+<cfquery name="ctnomenclatural_code" datasource="uam_god" result="ctnomenclatural_code_result">
+	SELECT nomenclatural_code
+	FROM ctnomenclatural_code
+	ORDER BY sort_order
+</cfquery>
+<cfquery name="collections" datasource="uam_god" result="collections_result">
+	SELECT collection_id, collection
+	FROM collection
+	ORDER BY collection
+</cfquery>
+<!--- the log repeats an error each time the same change is tried, so rows are grouped --->
+<cfquery name="getLogged" datasource="uam_god" result="getLogged_result">
+	WITH logged AS (
+		SELECT
 			taxon_name_id,
 			scientific_name,
-			family,
-			genus,
-			species,
-			subspecies,
-			probcode
-		) (
-			select
-				taxon_name_id,
-				scientific_name,
-				family,
-				genus,
-				species,
-				subspecies,
-				<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.probcode#">
-			from taxonomy
-			where
-				<cfif variables.rank EQ "Genus">
-					not (
-						regexp_like(genus,'^[A-Z][a-z-]*[a-z]+$') or
-						(substr(genus,1,1) = CHR (215 USING NCHAR_CS) and regexp_like(genus,'^.[A-Z][a-z-]*[a-z]+$')))
-				<cfelseif variables.rank EQ "Subspecies">
-					not(regexp_like(replace(subspecies,CHR (215 USING NCHAR_CS)),'^[a-z][a-z-]*[a-z]$'))
-				<cfelseif variables.rank EQ "Species">
-					not(regexp_like(replace(SPECIES,CHR (215 USING NCHAR_CS)),'^[a-z][a-z-]*[a-z]$'))
-				<cfelse>
-					not (regexp_like(family,'^[A-Z][a-z]*$'))
-				</cfif>
-		)
-	</cfquery>
-	spiffy. Use your back button
-</cfoutput>	
-</cfif>
-<cfif variables.action is "resetAll">
-	<cfquery name="d" datasource="uam_god">
-		delete from bad_taxonomy
-	</cfquery>
-	spiffy. Use your back button
-</cfif>
-<cfif variables.action is "setUsedInIds">
-	<cfquery name="d" datasource="uam_god">
-		update bad_taxonomy set used_in_id=1 where 
-		taxon_name_id in (select taxon_name_id from identification_taxonomy)
-	</cfquery>
-	spiffy. Use your back button
-</cfif>
-<cfinclude template="/includes/_footer.cfm">
+			error_text,
+			fixed,
+			error_type,
+			count(*) log_count
+		FROM bad_taxonomy
+		GROUP BY taxon_name_id, scientific_name, error_text, fixed, error_type
+	),
+	usage AS (
+		SELECT
+			identification_taxonomy.taxon_name_id,
+			collection.collection_id,
+			collection.collection,
+			count(*) id_count
+		FROM identification_taxonomy
+			JOIN identification ON identification_taxonomy.identification_id = identification.identification_id
+			JOIN cataloged_item ON identification.collection_object_id = cataloged_item.collection_object_id
+			JOIN collection ON cataloged_item.collection_id = collection.collection_id
+		WHERE identification_taxonomy.taxon_name_id IN (SELECT taxon_name_id FROM logged)
+		GROUP BY identification_taxonomy.taxon_name_id, collection.collection_id, collection.collection
+	),
+	usage_summary AS (
+		SELECT
+			taxon_name_id,
+			sum(id_count) id_count,
+			LISTAGG(collection, ', ') WITHIN GROUP (ORDER BY collection) collections
+		FROM usage
+		GROUP BY taxon_name_id
+	)
+	SELECT
+		logged.taxon_name_id,
+		logged.scientific_name logged_name,
+		logged.error_text,
+		logged.fixed,
+		logged.error_type,
+		logged.log_count,
+		taxonomy.taxon_name_id current_taxon_name_id,
+		taxonomy.scientific_name,
+		taxonomy.nomenclatural_code,
+		taxonomy.kingdom, taxonomy.phylum, taxonomy.subphylum, taxonomy.superclass, taxonomy.phylclass,
+		taxonomy.subclass, taxonomy.infraclass, taxonomy.superorder, taxonomy.phylorder, taxonomy.suborder,
+		taxonomy.infraorder, taxonomy.superfamily, taxonomy.family, taxonomy.subfamily, taxonomy.tribe,
+		taxonomy.subsection, taxonomy.genus, taxonomy.subgenus, taxonomy.species, taxonomy.subspecies,
+		taxonomy.division, taxonomy.subdivision,
+		nvl(usage_summary.id_count, 0) id_count,
+		usage_summary.collections
+	FROM logged
+		LEFT JOIN taxonomy ON logged.taxon_name_id = taxonomy.taxon_name_id
+		LEFT JOIN usage_summary ON logged.taxon_name_id = usage_summary.taxon_name_id
+	WHERE 1 = 1
+		<cfif len(variables.scientific_name) GT 0>
+			AND (
+				upper(logged.scientific_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(variables.scientific_name)#%">
+				OR upper(taxonomy.scientific_name) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(variables.scientific_name)#%">
+			)
+		</cfif>
+		<cfif len(variables.error_text) GT 0>
+			AND upper(logged.error_text) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(variables.error_text)#%">
+		</cfif>
+		<cfif len(variables.kingdom) GT 0>
+			AND upper(taxonomy.kingdom) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(variables.kingdom)#%">
+		</cfif>
+		<cfif len(variables.phylclass) GT 0>
+			AND upper(taxonomy.phylclass) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(variables.phylclass)#%">
+		</cfif>
+		<cfif len(variables.phylorder) GT 0>
+			AND upper(taxonomy.phylorder) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(variables.phylorder)#%">
+		</cfif>
+		<cfif len(variables.family) GT 0>
+			AND upper(taxonomy.family) LIKE <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="%#ucase(variables.family)#%">
+		</cfif>
+		<cfif len(variables.nomenclatural_code) GT 0>
+			AND taxonomy.nomenclatural_code = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.nomenclatural_code#">
+		</cfif>
+		<cfif len(variables.collection_id) GT 0>
+			AND logged.taxon_name_id IN (
+				SELECT taxon_name_id
+				FROM usage
+				WHERE collection_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.collection_id#">
+			)
+		</cfif>
+		<cfif variables.used EQ "yes">
+			AND usage_summary.id_count > 0
+		<cfelseif variables.used EQ "no">
+			AND usage_summary.id_count IS NULL
+		</cfif>
+		<cfif variables.fixed EQ "yes">
+			AND logged.fixed IS NOT NULL
+		<cfelseif variables.fixed EQ "no">
+			AND logged.fixed IS NULL
+		</cfif>
+	ORDER BY taxonomy.family, logged.scientific_name, logged.error_text
+</cfquery>
+
+<!--- Compare the value the error named with the record's current value, to show whether it has been changed since. --->
+<cfset variables.reportRows = arrayNew(1)>
+<cfloop query="getLogged">
+	<cfset variables.field = "">
+	<cfset variables.loggedValue = "">
+	<cfset variables.currentValue = "">
+	<cfset variables.parsed = REFind("^ORA-20001: ([A-Za-z_]+) \((.*)\) must be", getLogged.error_text, 1, true)>
+	<cfif arrayLen(variables.parsed.match) EQ 3 AND len(variables.parsed.match[1]) GT 0>
+		<cfset variables.field = ucase(variables.parsed.match[2])>
+		<cfset variables.loggedValue = variables.parsed.match[3]>
+	</cfif>
+	<cfif len(getLogged.current_taxon_name_id) EQ 0>
+		<cfset variables.rowStatus = "Taxon deleted">
+	<cfelseif listFind(variables.RANK_COLUMNS, variables.field) EQ 0>
+		<cfset variables.rowStatus = "Unknown">
+	<cfelse>
+		<cfset variables.currentValue = getLogged[variables.field][getLogged.currentRow]>
+		<cfif compare(variables.currentValue, variables.loggedValue) EQ 0>
+			<cfset variables.rowStatus = "Unchanged">
+		<cfelse>
+			<cfset variables.rowStatus = "Changed">
+		</cfif>
+	</cfif>
+	<cfif len(variables.status) EQ 0 OR variables.status EQ variables.rowStatus>
+		<cfset arrayAppend(variables.reportRows, {
+			taxon_name_id = getLogged.taxon_name_id,
+			currentTaxonNameId = getLogged.current_taxon_name_id,
+			loggedName = getLogged.logged_name,
+			scientific_name = getLogged.scientific_name,
+			errorText = REReplace(getLogged.error_text, "^ORA-20001: ", ""),
+			field = variables.field,
+			loggedValue = variables.loggedValue,
+			currentValue = variables.currentValue,
+			rowStatus = variables.rowStatus,
+			logCount = getLogged.log_count,
+			fixed = getLogged.fixed,
+			error_type = getLogged.error_type,
+			nomenclatural_code = getLogged.nomenclatural_code,
+			phylclass = getLogged.phylclass,
+			phylorder = getLogged.phylorder,
+			family = getLogged.family,
+			idCount = getLogged.id_count,
+			collections = getLogged.collections
+		})>
+	</cfif>
+</cfloop>
+
+<cfoutput>
+<main class="container-fluid py-3 px-xl-5" id="content">
+	<h1 class="h2">Invalid Taxonomy</h1>
+	<p>
+		Changes to taxonomy records that broke the rules on taxon names, as logged by the database when the change was refused.
+		Status compares the value the error named with the record's current value: Unchanged means the record still holds the
+		logged value, Changed means it has been edited since.
+	</p>
+	<section role="search" class="border rounded bg-light p-2 mb-3" aria-labelledby="filterHeading">
+		<h2 class="h4" id="filterHeading">Filter</h2>
+		<form name="filterForm" id="filterForm" method="get" action="/Admin/bad_taxonomy.cfm">
+			<div class="form-row">
+				<div class="col-12 col-md-4 col-xl-3 mb-1">
+					<label for="scientific_name" class="data-entry-label">Scientific Name</label>
+					<input type="text" id="scientific_name" name="scientific_name" class="data-entry-input" value="#encodeForHtml(variables.scientific_name)#">
+				</div>
+				<div class="col-12 col-md-4 col-xl-3 mb-1">
+					<label for="error_text" class="data-entry-label">Error Text</label>
+					<input type="text" id="error_text" name="error_text" class="data-entry-input" value="#encodeForHtml(variables.error_text)#" placeholder="e.g. FAMILY">
+				</div>
+				<div class="col-12 col-md-4 col-xl-2 mb-1">
+					<label for="kingdom" class="data-entry-label">Kingdom</label>
+					<input type="text" id="kingdom" name="kingdom" class="data-entry-input" value="#encodeForHtml(variables.kingdom)#">
+				</div>
+				<div class="col-12 col-md-4 col-xl-2 mb-1">
+					<label for="phylclass" class="data-entry-label">Class</label>
+					<input type="text" id="phylclass" name="phylclass" class="data-entry-input" value="#encodeForHtml(variables.phylclass)#">
+				</div>
+				<div class="col-12 col-md-4 col-xl-2 mb-1">
+					<label for="phylorder" class="data-entry-label">Order</label>
+					<input type="text" id="phylorder" name="phylorder" class="data-entry-input" value="#encodeForHtml(variables.phylorder)#">
+				</div>
+				<div class="col-12 col-md-4 col-xl-3 mb-1">
+					<label for="family" class="data-entry-label">Family</label>
+					<input type="text" id="family" name="family" class="data-entry-input" value="#encodeForHtml(variables.family)#">
+				</div>
+				<div class="col-12 col-md-4 col-xl-3 mb-1">
+					<label for="nomenclatural_code" class="data-entry-label">Nomenclatural Code</label>
+					<select id="nomenclatural_code" name="nomenclatural_code" class="data-entry-select">
+						<option value=""></option>
+						<cfloop query="ctnomenclatural_code">
+							<cfset variables.selected = "">
+							<cfif ctnomenclatural_code.nomenclatural_code EQ variables.nomenclatural_code>
+								<cfset variables.selected = "selected">
+							</cfif>
+							<option value="#encodeForHtml(ctnomenclatural_code.nomenclatural_code)#" #variables.selected#>#encodeForHtml(ctnomenclatural_code.nomenclatural_code)#</option>
+						</cfloop>
+					</select>
+				</div>
+				<div class="col-12 col-md-4 col-xl-3 mb-1">
+					<label for="collection_id" class="data-entry-label">Used in Identifications in</label>
+					<select id="collection_id" name="collection_id" class="data-entry-select">
+						<option value=""></option>
+						<cfloop query="collections">
+							<cfset variables.selected = "">
+							<cfif collections.collection_id EQ variables.collection_id>
+								<cfset variables.selected = "selected">
+							</cfif>
+							<option value="#encodeForHtml(collections.collection_id)#" #variables.selected#>#encodeForHtml(collections.collection)#</option>
+						</cfloop>
+					</select>
+				</div>
+				<div class="col-12 col-md-4 col-xl-1 mb-1">
+					<label for="used" class="data-entry-label">Used in IDs</label>
+					<select id="used" name="used" class="data-entry-select">
+						<cfloop list=",yes,no" index="variables.option">
+							<cfset variables.selected = "">
+							<cfif variables.option EQ variables.used>
+								<cfset variables.selected = "selected">
+							</cfif>
+							<option value="#variables.option#" #variables.selected#>#variables.option#</option>
+						</cfloop>
+					</select>
+				</div>
+				<div class="col-12 col-md-4 col-xl-1 mb-1">
+					<label for="fixed" class="data-entry-label">Marked Fixed</label>
+					<select id="fixed" name="fixed" class="data-entry-select">
+						<cfloop list=",yes,no" index="variables.option">
+							<cfset variables.selected = "">
+							<cfif variables.option EQ variables.fixed>
+								<cfset variables.selected = "selected">
+							</cfif>
+							<option value="#variables.option#" #variables.selected#>#variables.option#</option>
+						</cfloop>
+					</select>
+				</div>
+				<div class="col-12 col-md-4 col-xl-1 mb-1">
+					<label for="status" class="data-entry-label">Status</label>
+					<select id="status" name="status" class="data-entry-select">
+						<cfloop list=",Unchanged,Changed,Taxon deleted,Unknown" index="variables.option">
+							<cfset variables.selected = "">
+							<cfif variables.option EQ variables.status>
+								<cfset variables.selected = "selected">
+							</cfif>
+							<option value="#variables.option#" #variables.selected#>#variables.option#</option>
+						</cfloop>
+					</select>
+				</div>
+			</div>
+			<div class="mt-2">
+				<input type="submit" value="Filter" class="btn btn-xs btn-primary">
+				<a href="/Admin/bad_taxonomy.cfm" class="btn btn-xs btn-warning">Show All</a>
+			</div>
+		</form>
+	</section>
+
+	<section class="mb-4" aria-labelledby="resultsHeading">
+		<h2 class="h3" id="resultsHeading">#arrayLen(variables.reportRows)# Logged Error<cfif arrayLen(variables.reportRows) NEQ 1>s</cfif></h2>
+		<cfif arrayLen(variables.reportRows) GT 0>
+			<table class="table table-responsive d-xl-table table-sm table-striped sortable">
+				<thead class="thead-light">
+					<tr>
+						<th scope="col">Name</th>
+						<th scope="col">Error</th>
+						<th scope="col">Logged Value</th>
+						<th scope="col">Current Value</th>
+						<th scope="col">Status</th>
+						<th scope="col">Times Logged</th>
+						<th scope="col">Fixed</th>
+						<th scope="col">Error Type</th>
+						<th scope="col">Code</th>
+						<th scope="col">Class</th>
+						<th scope="col">Order</th>
+						<th scope="col">Family</th>
+						<th scope="col">Identifications</th>
+						<th scope="col">Collections</th>
+					</tr>
+				</thead>
+				<tbody>
+					<cfloop array="#variables.reportRows#" index="variables.reportRow">
+						<tr>
+							<td>
+								<cfif len(variables.reportRow.currentTaxonNameId) GT 0>
+									<a href="/taxonomy/showTaxonomy.cfm?taxon_name_id=#encodeForUrl(variables.reportRow.taxon_name_id)#">#encodeForHtml(variables.reportRow.scientific_name)#</a>
+									<a href="/taxonomy/Taxonomy.cfm?action=edit&taxon_name_id=#encodeForUrl(variables.reportRow.taxon_name_id)#" class="btn btn-xs btn-outline-primary ml-1" aria-label="Edit #encodeForHtml(variables.reportRow.scientific_name)#">Edit</a>
+									<cfif compare(variables.reportRow.scientific_name, variables.reportRow.loggedName) NEQ 0>
+										<div class="small">logged as #encodeForHtml(variables.reportRow.loggedName)#</div>
+									</cfif>
+								<cfelse>
+									#encodeForHtml(variables.reportRow.loggedName)#
+								</cfif>
+							</td>
+							<td>#encodeForHtml(variables.reportRow.errorText)#</td>
+							<!--- brackets show leading and trailing spaces, a common cause of these errors --->
+							<td><cfif len(variables.reportRow.field) GT 0>[#encodeForHtml(variables.reportRow.loggedValue)#]</cfif></td>
+							<td><cfif len(variables.reportRow.field) GT 0 AND len(variables.reportRow.currentTaxonNameId) GT 0>[#encodeForHtml(variables.reportRow.currentValue)#]</cfif></td>
+							<td>#encodeForHtml(variables.reportRow.rowStatus)#</td>
+							<td>#encodeForHtml(variables.reportRow.logCount)#</td>
+							<td>#encodeForHtml(variables.reportRow.fixed)#</td>
+							<td>#encodeForHtml(variables.reportRow.error_type)#</td>
+							<td>#encodeForHtml(variables.reportRow.nomenclatural_code)#</td>
+							<td>#encodeForHtml(variables.reportRow.phylclass)#</td>
+							<td>#encodeForHtml(variables.reportRow.phylorder)#</td>
+							<td>#encodeForHtml(variables.reportRow.family)#</td>
+							<td>#encodeForHtml(variables.reportRow.idCount)#</td>
+							<td>#encodeForHtml(variables.reportRow.collections)#</td>
+						</tr>
+					</cfloop>
+				</tbody>
+			</table>
+		</cfif>
+	</section>
+</main>
+<script src="/lib/misc/sorttable.js"></script>
+</cfoutput>
+<cfinclude template="/shared/_footer.cfm">
