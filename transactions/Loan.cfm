@@ -999,6 +999,22 @@ limitations under the License.
 							onClick="window.open('/containers/partLocations.cfm?transaction_id=#transaction_id#&execute=true');">
 						<input type="button" value="Refresh Item Count" class="btn btn-xs btn-info mb-2 mb-sm-0 mr-2"
 							onClick=" doItemUpdate(); ">
+						<cfset variables.showReminderButton = false>
+						<cfif isDefined("session.roles") AND listFindNoCase(session.roles, "global_admin")>
+							<cfif loanDetails.loan_status NEQ "closed" AND isDate(loanDetails.return_due_date)>
+								<cfif dateCompare(loanDetails.return_due_date, now(), "d") LT 0>
+									<cfset variables.showReminderButton = true>
+								</cfif>
+							</cfif>
+						</cfif>
+						<cfif variables.showReminderButton>
+							<!--- overdue: opens the review step of the manual reminder page for this loan --->
+							<form name="sendReminderForm" method="post" action="/tools/manualreminder.cfm" target="_blank" class="d-inline">
+								<input type="hidden" name="action" value="verify">
+								<input type="hidden" name="loannumbers" value="#encodeForHtml(loanDetails.loan_number)#">
+								<input type="submit" value="Send Overdue Reminder" class="btn btn-xs btn-secondary mb-2 mb-sm-0 mr-2">
+							</form>
+						</cfif>
 					</div>
 					<div class="col-12 row pt-2">
 						<div id="loanItemCountDiv" class="pb-3" tabindex="0"></div>

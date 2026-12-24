@@ -22,124 +22,123 @@ limitations under the License.
 <cf_rolecheck>
 
 <cfinclude template="/metrics/component/functions.cfc">
-<cfif NOT isDefined("action") OR len(action) EQ 0>
-	<cfset action = "showMetrics">
+<!--- Reached only by GET: the report forms load their results from the component by ajax, and
+	the Export Table links come back here with a download action. --->
+<cfparam name="url.action" default="">
+<cfparam name="url.beginDate" default="">
+<cfparam name="url.endDate" default="">
+<cfparam name="url.annualReport" default="no">
+<cfset variables.action = url.action>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "showMetrics">
 </cfif>
-<!--- obtain beginDate and endDate from either URL or Form scope --->
-<cfif isDefined("url.beginDate")>
-	<cfset variables.beginDate=url.beginDate>
-<cfelseif isDefined("form.beginDate")>
-	<cfset variables.beginDate=form.beginDate>
-</cfif> 
-<cfif isDefined("url.endDate")>
-	<cfset variables.endDate=url.endDate>
-<cfelseif isDefined("form.endDate")>
-	<cfset variables.endDate=form.endDate>
-</cfif> 
-	
+<cfset variables.beginDate = url.beginDate>
+<cfset variables.endDate = url.endDate>
+<cfset variables.annualReport = url.annualReport>
+
 <!--- If not provided, Set to most recent full fiscal year  --->
-<cfset currentYear = DateFormat(now(), "yyyy")>
-<cfset previousYear = DateFormat(DateAdd("yyyy", -1, now()),"yyyy")>
-<cfif NOT isDefined("endDate") OR len(endDate) EQ 0>
-	<cfif DateCompare(now(),createDate(currentYear,7,1)) LT 0> 
+<cfset variables.currentYear = DateFormat(now(), "yyyy")>
+<cfset variables.previousYear = DateFormat(DateAdd("yyyy", -1, now()),"yyyy")>
+<cfif len(variables.endDate) EQ 0>
+	<cfif DateCompare(now(),createDate(variables.currentYear,7,1)) LT 0>
 		<!--- before the end of the fiscal year, go to end of previous full fiscal year--->
-		<cfset endDate = "#previousYear#-06-30">
+		<cfset variables.endDate = "#variables.previousYear#-06-30">
 	<cfelse>
-		<cfset endDate = "#currentYear#-06-30">
+		<cfset variables.endDate = "#variables.currentYear#-06-30">
 	</cfif>
 	<!--- if we weren't provided a date range in the API call, set the end date for the arbitrary range to today --->
-	<cfset currentDate = DateFormat(now(), "yyyy-mm-dd")>
+	<cfset variables.currentDate = DateFormat(now(), "yyyy-mm-dd")>
 <cfelse>
-	<cfset currentDate = endDate>
+	<cfset variables.currentDate = variables.endDate>
 </cfif>
-<cfif NOT isDefined("beginDate")>
-	<cfset beginDate = '#DateFormat(DateAdd("d",1,DateAdd("yyyy", -1, endDate)),"yyyy-mm-dd")#'>
+<cfif len(variables.beginDate) EQ 0>
+	<cfset variables.beginDate = '#DateFormat(DateAdd("d",1,DateAdd("yyyy", -1, variables.endDate)),"yyyy-mm-dd")#'>
 </cfif>
 <!--- store most recent full fiscal year in variables available as defaults for form --->
-<cfif DateCompare(now(),createDate(currentYear,7,1)) LT 0> 
+<cfif DateCompare(now(),createDate(variables.currentYear,7,1)) LT 0>
 	<!--- before the end of the fiscal year, go to end of previous full fiscal year--->
-	<cfset endDateFiscal = "#previousYear#-06-30">
+	<cfset variables.endDateFiscal = "#variables.previousYear#-06-30">
 <cfelse>
-	<cfset endDateFiscal = "#currentYear#-06-30">
+	<cfset variables.endDateFiscal = "#variables.currentYear#-06-30">
 </cfif>
-<cfset beginDateFiscal = '#DateFormat(DateAdd("d",1,DateAdd("yyyy", -1, endDateFiscal)),"yyyy-mm-dd")#'>
+<cfset variables.beginDateFiscal = '#DateFormat(DateAdd("d",1,DateAdd("yyyy", -1, variables.endDateFiscal)),"yyyy-mm-dd")#'>
 
-<cfswitch expression="#action#">
+<cfswitch expression="#variables.action#">
 	<cfcase value="dowloadHoldings">
 		<!--- download holdings table as csv  --->
-		<cfset csv = getNumbers(beginDate="#beginDate#",endDate="#endDate#",returnAs="csv",annualReport="#annualReport#")>
+		<cfset variables.csv = getNumbers(beginDate="#variables.beginDate#",endDate="#variables.endDate#",returnAs="csv",annualReport="#variables.annualReport#")>
 		<cfheader name="Content-Type" value="text/csv">
-		<cfset beginDate = rereplace(beginDate,'[^0-9]','','all')>
-		<cfset endDate = rereplace(endDate,'[^0-9]','','all')>
-		<cfset targetFile = "Holdings_#beginDate#_to_#endDate#.csv">
-		<cfheader name="Content-disposition" value="attachment;filename=#targetFile#">
-		<cfoutput>#csv# #annualReport#</cfoutput>
+		<cfset variables.beginDate = rereplace(variables.beginDate,'[^0-9]','','all')>
+		<cfset variables.endDate = rereplace(variables.endDate,'[^0-9]','','all')>
+		<cfset variables.targetFile = "Holdings_#variables.beginDate#_to_#variables.endDate#.csv">
+		<cfheader name="Content-disposition" value="attachment;filename=#variables.targetFile#">
+		<cfoutput>#variables.csv#</cfoutput>
 		<cfabort>
 	</cfcase>
 	<cfcase value="dowloadAcquisitions">
 		<!--- download accessions table as csv  --->
-		<cfset csv = getAcquisitions(beginDate="#beginDate#",endDate="#endDate#",returnAs="csv",annualReport="#annualReport#")>
+		<cfset variables.csv = getAcquisitions(beginDate="#variables.beginDate#",endDate="#variables.endDate#",returnAs="csv",annualReport="#variables.annualReport#")>
 		<cfheader name="Content-Type" value="text/csv">
-		<cfset beginDate = rereplace(beginDate,'[^0-9]','','all')>
-		<cfset endDate = rereplace(endDate,'[^0-9]','','all')>
-		<cfset targetFile = "Acquisitions_#beginDate#_to_#endDate#.csv">
-		<cfheader name="Content-disposition" value="attachment;filename=#targetFile#">
-		<cfoutput>#csv#</cfoutput>
+		<cfset variables.beginDate = rereplace(variables.beginDate,'[^0-9]','','all')>
+		<cfset variables.endDate = rereplace(variables.endDate,'[^0-9]','','all')>
+		<cfset variables.targetFile = "Acquisitions_#variables.beginDate#_to_#variables.endDate#.csv">
+		<cfheader name="Content-disposition" value="attachment;filename=#variables.targetFile#">
+		<cfoutput>#variables.csv#</cfoutput>
 		<cfabort>
 	</cfcase>
 	<cfcase value="dowloadLoanActivity">
 		<!--- download loan table as csv  --->
-		<cfset csv = getLoanNumbers(beginDate="#beginDate#",endDate="#endDate#",returnAs="csv",annualReport="#annualReport#")>
+		<cfset variables.csv = getLoanNumbers(beginDate="#variables.beginDate#",endDate="#variables.endDate#",returnAs="csv",annualReport="#variables.annualReport#")>
 		<cfheader name="Content-Type" value="text/csv">
-		<cfset beginDate = rereplace(beginDate,'[^0-9]','','all')>
-		<cfset endDate = rereplace(endDate,'[^0-9]','','all')>
-		<cfset targetFile = "Loan_Activity_#beginDate#_to_#endDate#.csv">
-		<cfheader name="Content-disposition" value="attachment;filename=#targetFile#">
-		<cfoutput>#csv#</cfoutput>
+		<cfset variables.beginDate = rereplace(variables.beginDate,'[^0-9]','','all')>
+		<cfset variables.endDate = rereplace(variables.endDate,'[^0-9]','','all')>
+		<cfset variables.targetFile = "Loan_Activity_#variables.beginDate#_to_#variables.endDate#.csv">
+		<cfheader name="Content-disposition" value="attachment;filename=#variables.targetFile#">
+		<cfoutput>#variables.csv#</cfoutput>
 		<cfabort>
 	</cfcase>
 	<cfcase value="dowloadMediaActivity">
 		<!--- download media table as csv  --->
-		<cfset csv = getMediaNumbers(beginDate="#beginDate#",endDate="#endDate#",returnAs="csv",annualReport="#annualReport#")>
+		<cfset variables.csv = getMediaNumbers(beginDate="#variables.beginDate#",endDate="#variables.endDate#",returnAs="csv",annualReport="#variables.annualReport#")>
 		<cfheader name="Content-Type" value="text/csv">
-		<cfset beginDate = rereplace(beginDate,'[^0-9]','','all')>
-		<cfset endDate = rereplace(endDate,'[^0-9]','','all')>
-		<cfset targetFile = "Media_Activity_#beginDate#_to_#endDate#.csv">
-		<cfheader name="Content-disposition" value="attachment;filename=#targetFile#">
-		<cfoutput>#csv#</cfoutput>
+		<cfset variables.beginDate = rereplace(variables.beginDate,'[^0-9]','','all')>
+		<cfset variables.endDate = rereplace(variables.endDate,'[^0-9]','','all')>
+		<cfset variables.targetFile = "Media_Activity_#variables.beginDate#_to_#variables.endDate#.csv">
+		<cfheader name="Content-disposition" value="attachment;filename=#variables.targetFile#">
+		<cfoutput>#variables.csv#</cfoutput>
 		<cfabort>
 	</cfcase>
 	<cfcase value="dowloadCitationActivity">
 		<!--- download citation table as csv  --->
-		<cfset csv = getCitationNumbers(beginDate="#beginDate#",endDate="#endDate#",returnAs="csv",annualReport="#annualReport#")>
+		<cfset variables.csv = getCitationNumbers(beginDate="#variables.beginDate#",endDate="#variables.endDate#",returnAs="csv",annualReport="#variables.annualReport#")>
 		<cfheader name="Content-Type" value="text/csv">
-		<cfset beginDate = rereplace(beginDate,'[^0-9]','','all')>
-		<cfset endDate = rereplace(endDate,'[^0-9]','','all')>
-		<cfset targetFile = "Citation_Activity_#beginDate#_to_#endDate#.csv">
-		<cfheader name="Content-disposition" value="attachment;filename=#targetFile#">
-		<cfoutput>#csv#</cfoutput>
+		<cfset variables.beginDate = rereplace(variables.beginDate,'[^0-9]','','all')>
+		<cfset variables.endDate = rereplace(variables.endDate,'[^0-9]','','all')>
+		<cfset variables.targetFile = "Citation_Activity_#variables.beginDate#_to_#variables.endDate#.csv">
+		<cfheader name="Content-disposition" value="attachment;filename=#variables.targetFile#">
+		<cfoutput>#variables.csv#</cfoutput>
 		<cfabort>
 	</cfcase>
 	<cfcase value="dowloadGeoreferenceActivity">
 		<!--- download georeference activity table as csv  --->
-		<cfset csv = getGeorefNumbers(beginDate="#beginDate#",endDate="#endDate#",returnAs="csv",annualReport="#annualReport#")>
+		<cfset variables.csv = getGeorefNumbers(beginDate="#variables.beginDate#",endDate="#variables.endDate#",returnAs="csv",annualReport="#variables.annualReport#")>
 		<cfheader name="Content-Type" value="text/csv">
-		<cfset beginDate = rereplace(beginDate,'[^0-9]','','all')>
-		<cfset endDate = rereplace(endDate,'[^0-9]','','all')>
-		<cfset targetFile = "Georef_Activity_#beginDate#_to_#endDate#.csv">
-		<cfheader name="Content-disposition" value="attachment;filename=#targetFile#">
-		<cfoutput>#csv#</cfoutput>
+		<cfset variables.beginDate = rereplace(variables.beginDate,'[^0-9]','','all')>
+		<cfset variables.endDate = rereplace(variables.endDate,'[^0-9]','','all')>
+		<cfset variables.targetFile = "Georef_Activity_#variables.beginDate#_to_#variables.endDate#.csv">
+		<cfheader name="Content-disposition" value="attachment;filename=#variables.targetFile#">
+		<cfoutput>#variables.csv#</cfoutput>
 		<cfabort>
 	</cfcase>
 	<cfcase value="downloadVisitorsMediareqs">
 		<!--- download Visitor and Media activity table as csv  --->
-		<cfset csv = getVisitorsMediaRequests(beginDate="#beginDate#",endDate="#endDate#",returnAs="csv",annualReport="#annualReport#")>
+		<cfset variables.csv = getVisitorsMediaRequests(beginDate="#variables.beginDate#",endDate="#variables.endDate#",returnAs="csv",annualReport="#variables.annualReport#")>
 		<cfheader name="Content-Type" value="text/csv">
-		<cfset beginDate = rereplace(beginDate,'[^0-9]','','all')>
-		<cfset endDate = rereplace(endDate,'[^0-9]','','all')>
-		<cfset targetFile = "VisitorMedia_Activity_#beginDate#_to_#endDate#.csv">
-		<cfheader name="Content-disposition" value="attachment;filename=#targetFile#">
-		<cfoutput>#csv#</cfoutput>
+		<cfset variables.beginDate = rereplace(variables.beginDate,'[^0-9]','','all')>
+		<cfset variables.endDate = rereplace(variables.endDate,'[^0-9]','','all')>
+		<cfset variables.targetFile = "VisitorMedia_Activity_#variables.beginDate#_to_#variables.endDate#.csv">
+		<cfheader name="Content-disposition" value="attachment;filename=#variables.targetFile#">
+		<cfoutput>#variables.csv#</cfoutput>
 		<cfabort>
 	</cfcase>
 
@@ -264,11 +263,11 @@ limitations under the License.
 														<div class="col-12 px-0">
 															<div class="col-12 col-md-6 pl-0 pr-1 float-left">
 																<label for="beginDate" class="data-entry-label mt-2">Begin Date</label>
-																<input name="beginDate" id="beginDate" type="text" class="mb-1 datetimeinput data-entry-input" placeholder="yyyy-mm-dd" value="#beginDate#" aria-label="start of range for dates to display metrics.">
+																<input name="beginDate" id="beginDate" type="text" class="mb-1 datetimeinput data-entry-input" placeholder="yyyy-mm-dd" value="#encodeForHtml(variables.beginDate)#" aria-label="start of range for dates to display metrics.">
 															</div>
 															<div class="col-12 col-md-6 pl-1 pr-0 float-left">
 																<label for="endDate" class="data-entry-label mt-2">End Date</label>
-																<input name="endDate" id="endDate" type="text" class="mb-1 datetimeinput data-entry-input" placeholder="yyyy-mm-dd" value="#currentDate#" aria-label="end of range for dates to display metrics.">
+																<input name="endDate" id="endDate" type="text" class="mb-1 datetimeinput data-entry-input" placeholder="yyyy-mm-dd" value="#encodeForHtml(variables.currentDate)#" aria-label="end of range for dates to display metrics.">
 															</div>
 															<script>
 																$(document).ready(function() {
@@ -389,15 +388,15 @@ limitations under the License.
 							<div class="col-12 px-0 mt-4">
 								<h1 class="h2 mb-1 pb-2 px-2 pt-2 w-100">MCZbase Metrics </h1>
 								<div id="divArbitraryRangeResults" class="px-4" style="border: 2px solid ##deedec;">
-									<cfset arbitraryRangeSummaryNumbersBlock=getNumbers(endDate="#endDate#",beginDate="#beginDate#",annualReport="no")>
+									<cfset variables.arbitraryRangeSummaryNumbersBlock=getNumbers(endDate="#variables.endDate#",beginDate="#variables.beginDate#",annualReport="no")>
 									<div id="arbitraryNumbersDiv" class="py-2"> 
-										#arbitraryRangeSummaryNumbersBlock#
+										#variables.arbitraryRangeSummaryNumbersBlock#
 									</div>
 								</div>
 								<div id="divAnnualReportResults" class="px-4" style="border: 2px solid ##deedec;">
-									<cfset annualSummaryNumbersBlock=getNumbers(endDate="#endDate#",beginDate="#beginDate#",annualReport="yes")>
+									<cfset variables.annualSummaryNumbersBlock=getNumbers(endDate="#variables.endDate#",beginDate="#variables.beginDate#",annualReport="yes")>
 									<div id="annualNumbersDiv" class="py-2"> 
-										#annualSummaryNumbersBlock#
+										#variables.annualSummaryNumbersBlock#
 									</div>
 								</div>
 							</div>

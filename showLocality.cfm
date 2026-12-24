@@ -1,3 +1,10 @@
+<!--- The search form posts with action srch; links from results and elsewhere give action srch by GET. --->
+<cfparam name="url.action" default="">
+<cfparam name="form.action" default="">
+<cfset variables.action = "nothing">
+<cfif len(url.action) GT 0><cfset variables.action = url.action></cfif>
+<cfif len(form.action) GT 0><cfset variables.action = form.action></cfif>
+<cfset variables.title="Explore Localities">
 <cfinclude template="includes/_header.cfm">
 <script src="/lib/misc/sorttable.js"></script>
 <script>
@@ -72,11 +79,10 @@
 	}
 </script>
 <!---------------------------------------------------------------------------------------------------->
-<cfif action is "nothing">
+<cfif variables.action is "nothing">
 <cfoutput>
-	<cfset title="Explore Localities">
-	<cfset showLocality=1>
-	<cfset showEvent=1>
+	<cfset variables.showLocality=1>
+	<cfset variables.showEvent=1>
     <div class="basic_search_box" style="width: 52em;">
 	<h2 class="wikilink">Search Places
 	<cfif isdefined("session.roles") and listfindnocase(session.roles,"coldfusion_user")>
@@ -92,7 +98,7 @@
 </cfif>
 
 <!---------------------------------------------------------------------------------------------------->
-<cfif action is "srch">
+<cfif variables.action is "srch">
 	<cfoutput>
 		<cf_findLocality>
 
@@ -125,63 +131,63 @@
 				<th>Event</th>
 			</tr>
 			<cfloop query="localityResults">
-		        <cfif (verbatim_date is began_date) AND (verbatim_date is ended_date)>
-					<cfset thisDate = began_date>
+		        <cfif (localityResults.verbatim_date is localityResults.began_date) AND (localityResults.verbatim_date is localityResults.ended_date)>
+					<cfset variables.thisDate = localityResults.began_date>
 				<cfelseif (
-							(verbatim_date is not began_date) OR
-				 			(verbatim_date is not ended_date)
+							(localityResults.verbatim_date is not localityResults.began_date) OR
+				 			(localityResults.verbatim_date is not localityResults.ended_date)
 						)
 						AND
-						began_date is ended_date>
-						<cfset thisDate = "#verbatim_date# (#began_date#)">
+						localityResults.began_date is localityResults.ended_date>
+						<cfset variables.thisDate = "#localityResults.verbatim_date# (#localityResults.began_date#)">
 				<cfelse>
-						<cfset thisDate = "#verbatim_date# (#began_date# - #ended_date#)">
+						<cfset variables.thisDate = "#localityResults.verbatim_date# (#localityResults.began_date# - #localityResults.ended_date#)">
 				</cfif>
 		        <tr>
 					<td>
-						[<span class="infoLink" onclick="expand('geog_auth_rec_id', #geog_auth_rec_id#)">&nbsp;details&nbsp;</span>]
-						[<a class="infoLink" href="/SpecimenResults.cfm?geog_auth_rec_id=#geog_auth_rec_id#">&nbsp;specimens&nbsp;</a>]
-						<a href="showLocality.cfm?action=srch&geog_auth_rec_id=#geog_auth_rec_id#">#higher_geog#</a>
+						[<span class="infoLink" onclick="expand('geog_auth_rec_id', #localityResults.geog_auth_rec_id#)">&nbsp;details&nbsp;</span>]
+						[<a class="infoLink" href="/SpecimenResults.cfm?geog_auth_rec_id=#encodeForUrl(localityResults.geog_auth_rec_id)#">&nbsp;specimens&nbsp;</a>]
+						<a href="showLocality.cfm?action=srch&geog_auth_rec_id=#encodeForUrl(localityResults.geog_auth_rec_id)#">#encodeForHtml(localityResults.higher_geog)#</a>
 					</td>
 					<td>
-						<cfif len(locality_id) gt 0>
-							[<span class="infoLink" onclick="expand('locality_id', #locality_id#)">&nbsp;details&nbsp;</span>]
-							[<a class="infoLink" href="/SpecimenResults.cfm?locality_id=#locality_id#">&nbsp;specimens&nbsp;</a>#collcountlocality#]
-							<cfif len(spec_locality) gt 0>
-								<a href="showLocality.cfm?action=srch&locality_id=#locality_id#">#spec_locality#</a>
+						<cfif len(localityResults.locality_id) gt 0>
+							[<span class="infoLink" onclick="expand('locality_id', #localityResults.locality_id#)">&nbsp;details&nbsp;</span>]
+							[<a class="infoLink" href="/SpecimenResults.cfm?locality_id=#encodeForUrl(localityResults.locality_id)#">&nbsp;specimens&nbsp;</a>#encodeForHtml(localityResults.collcountlocality)#]
+							<cfif len(localityResults.spec_locality) gt 0>
+								<a href="showLocality.cfm?action=srch&locality_id=#encodeForUrl(localityResults.locality_id)#">#encodeForHtml(localityResults.spec_locality)#</a>
 							<cfelse>
 								[null]
 							</cfif>
-							<cfif len(geolAtts) gt 0>[#geolAtts#]</cfif>
-							<cfif len(#LatitudeString#) gt 0>
+							<cfif len(localityResults.geolAtts) gt 0>[#encodeForHtml(localityResults.geolAtts)#]</cfif>
+							<cfif len(localityResults.LatitudeString) gt 0>
 								<cfquery name="isMaskCoord" datasource="uam_god">
 									select MCZBASE.IS_MASK_LOC_COORD(<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#localityResults.locality_id#">) as mask_loc_coord from dual
 								</cfquery>
 								<cfif isMaskCoord.mask_loc_coord EQ 0>
-									<br>#LatitudeString#/#LongitudeString#
+									<br>#encodeForHtml(localityResults.LatitudeString)#/#encodeForHtml(localityResults.LongitudeString)#
 								<cfelse>
 									<br>[coordinates redacted]
 								</cfif>
 							<cfelse>
-								<br>#nogeorefbecause#
+								<br>#encodeForHtml(localityResults.nogeorefbecause)#
 							</cfif>
 						<cfelse>
 							[no localities]
 						</cfif>
 					<td>
-						<cfif len(collecting_event_id) gt 0>
-							<span class="infoLink" onclick="expand('collecting_event_id', #collecting_event_id#)">[&nbsp;details&nbsp;]</span>
-							<a class="infoLink" href="/SpecimenResults.cfm?collecting_event_id=#collecting_event_id#">[&nbsp;specimens&nbsp;]</a>
-							<a href="/localities/viewCollectingEvent.cfm?collecting_event_id=#collecting_event_id#">
-							<cfif len(verbatim_locality) gt 0>
-								#verbatim_locality#
+						<cfif len(localityResults.collecting_event_id) gt 0>
+							<span class="infoLink" onclick="expand('collecting_event_id', #localityResults.collecting_event_id#)">[&nbsp;details&nbsp;]</span>
+							<a class="infoLink" href="/SpecimenResults.cfm?collecting_event_id=#encodeForUrl(localityResults.collecting_event_id)#">[&nbsp;specimens&nbsp;]</a>
+							<a href="/localities/viewCollectingEvent.cfm?collecting_event_id=#encodeForUrl(localityResults.collecting_event_id)#">
+							<cfif len(localityResults.verbatim_locality) gt 0>
+								#encodeForHtml(localityResults.verbatim_locality)#
 							<cfelse>
 								[null]
 							</cfif>
 							</a>
-							<br>#thisDate#; #collecting_source#
-							<cfif len(collecting_method) gt 0>
-								(#collecting_method#)
+							<br>#encodeForHtml(variables.thisDate)#; #encodeForHtml(localityResults.collecting_source)#
+							<cfif len(localityResults.collecting_method) gt 0>
+								(#encodeForHtml(localityResults.collecting_method)#)
 							</cfif>
 						<cfelse>
 							[no events]

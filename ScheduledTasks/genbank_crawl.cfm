@@ -26,10 +26,12 @@ CREATE OR REPLACE TRIGGER trg_cf_genbank_crawl
 /
 sho err
 --->
+<cfparam name="url.action" default="nothing">
+<cfset variables.action = url.action>
 <cfinclude template="/includes/_header.cfm">
-<cfset ncbi_resultcount=0>
+<cfset variables.ncbi_resultcount=0>
 <cfoutput>
-	<cfif action is "nothing">
+	<cfif variables.action is "nothing">
 		<ul>
 			<li><a href="genbank_crawl.cfm?action=institution_voucher">institution_voucher</a></li>
 			<li><a href="genbank_crawl.cfm?action=collection_voucher">collection_voucher</a></li>
@@ -45,19 +47,19 @@ sho err
 	<cfquery name="inst" dbtype="query">
 		select institution_acronym from c group by institution_acronym order by institution_acronym
 	</cfquery>
-	<cfif action is "institution_wild2">
+	<cfif variables.action is "institution_wild2">
 		<cfquery name="do" datasource="uam_god">
 			delete from cf_genbank_crawl where query_type='wild2:institution'
 		</cfquery>
 		<cfloop query="inst">
-			<cfset u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
-			<cfset u=u & "specimen voucher " & institution_acronym & "*">
-			<cfhttp url="#u#" method="get" />
-			<cfset xmlDoc=xmlParse(cfhttp.filecontent)>
-			<cfloop from="1" to="#ArrayLen(xmldoc.html.head.meta)#" index="i">
-				<cfset a=xmldoc.html.head.meta[i].xmlattributes>
-				<cfif isdefined("a.name") and a.name is 'ncbi_resultcount'>
-					<cfset ncbi_resultcount=a.content>
+			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
+			<cfset variables.u=variables.u & "specimen voucher " & inst.institution_acronym & "*">
+			<cfhttp url="#variables.u#" method="get" />
+			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
+			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
+				<cfset variables.a=variables.xmlDoc.html.head.meta[variables.i].xmlattributes>
+				<cfif structKeyExists(variables.a, "name") AND variables.a.name is 'ncbi_resultcount'>
+					<cfset variables.ncbi_resultcount=variables.a.content>
 				</cfif>
 			</cfloop>
 			<cfquery name="in" datasource="uam_god">
@@ -67,27 +69,27 @@ sho err
 					found_count,
 					query_type
 				) values (
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#institution_acronym#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#u#">,
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(ncbi_resultcount)#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inst.institution_acronym#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.u#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(variables.ncbi_resultcount)#">,
 					'wild2:institution'
 				)
 			</cfquery>
 		</cfloop>
 	</cfif>
-	<cfif action is "institution_wild1">
+	<cfif variables.action is "institution_wild1">
 		<cfquery name="do" datasource="uam_god">
 			delete from cf_genbank_crawl where query_type='wild1:institution'
 		</cfquery>
 		<cfloop query="inst">
-			<cfset u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
-			<cfset u=u & "specimen voucher " & institution_acronym & " *">
-			<cfhttp url="#u#" method="get" />
-			<cfset xmlDoc=xmlParse(cfhttp.filecontent)>
-			<cfloop from="1" to="#ArrayLen(xmldoc.html.head.meta)#" index="i">
-				<cfset a=xmldoc.html.head.meta[i].xmlattributes>
-				<cfif isdefined("a.name") and a.name is 'ncbi_resultcount'>
-					<cfset ncbi_resultcount=a.content>
+			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
+			<cfset variables.u=variables.u & "specimen voucher " & inst.institution_acronym & " *">
+			<cfhttp url="#variables.u#" method="get" />
+			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
+			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
+				<cfset variables.a=variables.xmlDoc.html.head.meta[variables.i].xmlattributes>
+				<cfif structKeyExists(variables.a, "name") AND variables.a.name is 'ncbi_resultcount'>
+					<cfset variables.ncbi_resultcount=variables.a.content>
 				</cfif>
 			</cfloop>
 			<cfquery name="in" datasource="uam_god">
@@ -97,27 +99,27 @@ sho err
 					found_count,
 					query_type
 				) values (
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#institution_acronym#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#u#">,
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(ncbi_resultcount)#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inst.institution_acronym#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.u#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(variables.ncbi_resultcount)#">,
 					'wild1:institution'
 				)
 			</cfquery>
 		</cfloop>
 	</cfif>
-	<cfif action is "institution_voucher">
+	<cfif variables.action is "institution_voucher">
 		<cfquery name="do" datasource="uam_god">
 			delete from cf_genbank_crawl where query_type='specimen_voucher:institution'
 		</cfquery>
 		<cfloop query="inst">
-			<cfset u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
-			<cfset u=u & "collection%20" & institution_acronym>
-			<cfhttp url="#u#" method="get" />
-			<cfset xmlDoc=xmlParse(cfhttp.filecontent)>
-			<cfloop from="1" to="#ArrayLen(xmldoc.html.head.meta)#" index="i">
-				<cfset a=xmldoc.html.head.meta[i].xmlattributes>
-				<cfif isdefined("a.name") and a.name is 'ncbi_resultcount'>
-					<cfset ncbi_resultcount=a.content>
+			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
+			<cfset variables.u=variables.u & "collection%20" & inst.institution_acronym>
+			<cfhttp url="#variables.u#" method="get" />
+			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
+			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
+				<cfset variables.a=variables.xmlDoc.html.head.meta[variables.i].xmlattributes>
+				<cfif structKeyExists(variables.a, "name") AND variables.a.name is 'ncbi_resultcount'>
+					<cfset variables.ncbi_resultcount=variables.a.content>
 				</cfif>
 			</cfloop>
 			<cfquery name="in" datasource="uam_god">
@@ -127,27 +129,27 @@ sho err
 					found_count,
 					query_type
 				) values (
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#institution_acronym#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#u#">,
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(ncbi_resultcount)#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#inst.institution_acronym#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.u#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(variables.ncbi_resultcount)#">,
 					'specimen_voucher:institution'
 				)
 			</cfquery>
 		</cfloop>
 	</cfif>
-	<cfif action is "collection_voucher">
+	<cfif variables.action is "collection_voucher">
 		<cfquery name="do" datasource="uam_god">
 			delete from cf_genbank_crawl where query_type='specimen_voucher:collection'
 		</cfquery>
 		<cfloop query="c">
-			<cfset u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
-			<cfset u=u & "collection%20" & institution_acronym & '%3A' & collection_cde>
-			<cfhttp url="#u#" method="get" />
-			<cfset xmlDoc=xmlParse(cfhttp.filecontent)>
-			<cfloop from="1" to="#ArrayLen(xmldoc.html.head.meta)#" index="i">
-				<cfset a=xmldoc.html.head.meta[i].xmlattributes>
-				<cfif isdefined("a.name") and a.name is 'ncbi_resultcount'>
-					<cfset ncbi_resultcount=a.content>
+			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
+			<cfset variables.u=variables.u & "collection%20" & c.institution_acronym & '%3A' & c.collection_cde>
+			<cfhttp url="#variables.u#" method="get" />
+			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
+			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
+				<cfset variables.a=variables.xmlDoc.html.head.meta[variables.i].xmlattributes>
+				<cfif structKeyExists(variables.a, "name") AND variables.a.name is 'ncbi_resultcount'>
+					<cfset variables.ncbi_resultcount=variables.a.content>
 				</cfif>
 			</cfloop>
 			<cfquery name="in" datasource="uam_god">
@@ -157,27 +159,27 @@ sho err
 					found_count,
 					query_type
 				) values (
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#u#">,
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(ncbi_resultcount)#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#c.collection#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.u#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(variables.ncbi_resultcount)#">,
 					'specimen_voucher:collection'
 				)
 			</cfquery>
 		</cfloop>
 	</cfif>
-	<cfif action is "collection_wild1">
+	<cfif variables.action is "collection_wild1">
 		<cfquery name="do" datasource="uam_god">
 			delete from cf_genbank_crawl where query_type='wild1:collection'
 		</cfquery>
 		<cfloop query="c">
-			<cfset u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
-			<cfset u=u & "specimen voucher " & institution_acronym & ' ' & collection_cde & "*">
-			<cfhttp url="#u#" method="get" />
-			<cfset xmlDoc=xmlParse(cfhttp.filecontent)>
-			<cfloop from="1" to="#ArrayLen(xmldoc.html.head.meta)#" index="i">
-				<cfset a=xmldoc.html.head.meta[i].xmlattributes>
-				<cfif isdefined("a.name") and a.name is 'ncbi_resultcount'>
-					<cfset ncbi_resultcount=a.content>
+			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
+			<cfset variables.u=variables.u & "specimen voucher " & c.institution_acronym & ' ' & c.collection_cde & "*">
+			<cfhttp url="#variables.u#" method="get" />
+			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
+			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
+				<cfset variables.a=variables.xmlDoc.html.head.meta[variables.i].xmlattributes>
+				<cfif structKeyExists(variables.a, "name") AND variables.a.name is 'ncbi_resultcount'>
+					<cfset variables.ncbi_resultcount=variables.a.content>
 				</cfif>
 			</cfloop>
 			<cfquery name="in" datasource="uam_god">
@@ -187,27 +189,27 @@ sho err
 					found_count,
 					query_type
 				) values (
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#u#">,
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(ncbi_resultcount)#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#c.collection#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.u#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(variables.ncbi_resultcount)#">,
 					'wild1:collection'
 				)
 			</cfquery>
 		</cfloop>
 	</cfif>
-	<cfif action is "collection_wild2">
+	<cfif variables.action is "collection_wild2">
 		<cfquery name="do" datasource="uam_god">
 			delete from cf_genbank_crawl where query_type='wild2:collection'
 		</cfquery>
 		<cfloop query="c">
-			<cfset u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
-			<cfset u=u & "specimen voucher " & institution_acronym & ' ' & collection_cde & "* ">
-			<cfhttp url="#u#" method="get" />
-			<cfset xmlDoc=xmlParse(cfhttp.filecontent)>
-			<cfloop from="1" to="#ArrayLen(xmldoc.html.head.meta)#" index="i">
-				<cfset a=xmldoc.html.head.meta[i].xmlattributes>
-				<cfif isdefined("a.name") and a.name is 'ncbi_resultcount'>
-					<cfset ncbi_resultcount=a.content>
+			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
+			<cfset variables.u=variables.u & "specimen voucher " & c.institution_acronym & ' ' & c.collection_cde & "* ">
+			<cfhttp url="#variables.u#" method="get" />
+			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
+			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
+				<cfset variables.a=variables.xmlDoc.html.head.meta[variables.i].xmlattributes>
+				<cfif structKeyExists(variables.a, "name") AND variables.a.name is 'ncbi_resultcount'>
+					<cfset variables.ncbi_resultcount=variables.a.content>
 				</cfif>
 			</cfloop>
 			<cfquery name="in" datasource="uam_god">
@@ -217,9 +219,9 @@ sho err
 					found_count,
 					query_type
 				) values (
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#collection#">,
-					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#u#">,
-					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(ncbi_resultcount)#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#c.collection#">,
+					<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.u#">,
+					<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#val(variables.ncbi_resultcount)#">,
 					'wild2:collection'
 				)
 			</cfquery>
