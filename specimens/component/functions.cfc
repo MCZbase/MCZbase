@@ -128,11 +128,11 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 	<cfset variables.collection_object_id = arguments.collection_object_id>
 	<cfset variables.cat_num = arguments.cat_num>
 	<cfset variables.collection_id = arguments.collection_id>
-	<cfset variables.userCanChange = false>
 	<cfset data = ArrayNew(1)>
 	<!--- Trial: make the change with the user's own credentials, so the database decides whether they may make it, then
 	 always roll it back.  Users can't write flat, and one transaction can't mix datasources, so the change is made in the
 	 second transaction. --->
+	<cfset variables.userCanChange = false>
 	<cftransaction>
 		<cftry>
 			<cfif NOT (isdefined("session.roles") AND listfindnocase(session.roles,"MANAGE_COLLECTION"))>
