@@ -40,6 +40,13 @@ limitations under the License.
 	{ key = "WORMS", label = "WoRMS", shortLabel = "WoRMS" },
 	{ key = "COL", label = "Catalogue of Life", shortLabel = "Catalogue of Life" }
 ]>
+<!--- COLService is only in recent sci_name_qc jars: offer the Catalogue of Life only where it can be loaded --->
+<cftry>
+	<cfset createObject("java", "org.filteredpush.qc.sciname.services.COLService")>
+<cfcatch>
+	<cfset arrayDeleteAt(variables.NAME_SERVICES, arrayLen(variables.NAME_SERVICES))>
+</cfcatch>
+</cftry>
 
 <!---
 	Look up a scientific name, without authorship, in one of the name services in NAME_SERVICES.
