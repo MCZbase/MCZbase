@@ -209,6 +209,10 @@ limitations under the License.
 							<cfthrow message="UUID found but target coll_object not found" detail="Record found in guid_our_thing table but target specimen_part #q.sp_collection_object_id# not found in coll_object table.">
 						</cfif>
 
+					<cfelseif lookupUUID.disposition IS "exists" AND lookupUUID.target_table IS "TAXONOMY" AND lookupUUID.guid_is_a IS "taxonID">
+						<!--- a taxon's web page is its details page --->
+						<cfheader statuscode="301" statustext="Moved permanently">
+						<cfheader name="Location" value="/taxonomy/showTaxonomy.cfm?taxon_name_id=#encodeForUrl(lookupUUID.taxon_name_id)#">
 					<cfelse>
 						<cfthrow message="UUID found but cannot be resolved" detail="Record found in guid_our_thing table but target_table #lookupUUID.target_table#, guid_is_a #lookupUUID.guid_is_a# or disposition #lookupUUID.disposition# not handled.">
 					</cfif>

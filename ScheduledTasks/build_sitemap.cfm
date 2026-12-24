@@ -5,8 +5,10 @@
 		lastdate date
 	);
 --->
+<cfparam name="url.action" default="nothing">
+<cfset variables.action = url.action>
 <cfinclude template="/includes/_header.cfm">
-<cfif action is "nothing">
+<cfif variables.action is "nothing">
 <br><a href="build_sitemap.cfm?action=build_map">build_map</a>
 <br><a href="build_sitemap.cfm?action=build_index">build_index</a>
 <br><a href="build_sitemap.cfm?action=build_sitemaps_spec">build_sitemaps_spec</a>
@@ -16,8 +18,8 @@
 <br><a href="build_sitemap.cfm?action=build_sitemaps_stat">build_sitemaps_stat</a>
 <br><a href="build_sitemap.cfm?action=build_sitemaps_media">build_sitemaps_media</a>
 </cfif>
-<cfset chunkSize=45000>
-<cfif action is "build_map">
+<cfset variables.chunkSize=45000>
+<cfif variables.action is "build_map">
 <cfoutput>
 	<cfquery name="kcf_sitemaps" datasource="uam_god">
 		delete from cf_sitemaps
@@ -25,51 +27,51 @@
 	<cfquery name="t" datasource="uam_god">
 		select count(*) c from filtered_flat
 	</cfquery>
-	<cfset numSiteMaps=Ceiling(t.c/chunkSize)>
-	<cfloop from="1" to="#numSiteMaps#" index="l">
-		<cfset thisFileName="specimen#l#.xml">
+	<cfset variables.numSiteMaps=Ceiling(t.c/variables.chunkSize)>
+	<cfloop from="1" to="#variables.numSiteMaps#" index="l">
+		<cfset variables.thisFileName="specimen#variables.l#.xml">
 		<cfquery name="i" datasource="uam_god">
-			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisFileName#">)
+			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.thisFileName#">)
 		</cfquery>
 	</cfloop>
 	<cfquery name="t" datasource="uam_god">
 		select count(*) c from taxonomy
 	</cfquery>
-	<cfset numSiteMaps=Ceiling(t.c/chunkSize)>
-	<cfloop from="1" to="#numSiteMaps#" index="l">
-		<cfset thisFileName="taxonomy#l#.xml">
+	<cfset variables.numSiteMaps=Ceiling(t.c/variables.chunkSize)>
+	<cfloop from="1" to="#variables.numSiteMaps#" index="l">
+		<cfset variables.thisFileName="taxonomy#variables.l#.xml">
 		<cfquery name="i" datasource="uam_god">
-			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisFileName#">)
+			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.thisFileName#">)
 		</cfquery>
 	</cfloop>
 	<cfquery name="t" datasource="uam_god">
 		select count(*) c from publication
 	</cfquery>
-	<cfset numSiteMaps=Ceiling(t.c/chunkSize)>
-	<cfloop from="1" to="#numSiteMaps#" index="l">
-		<cfset thisFileName="publication#l#.xml">
+	<cfset variables.numSiteMaps=Ceiling(t.c/variables.chunkSize)>
+	<cfloop from="1" to="#variables.numSiteMaps#" index="l">
+		<cfset variables.thisFileName="publication#variables.l#.xml">
 		<cfquery name="i" datasource="uam_god">
-			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisFileName#">)
+			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.thisFileName#">)
 		</cfquery>
 	</cfloop>
 	<cfquery name="t" datasource="uam_god">
 		select count(*) c from project
 	</cfquery>
-	<cfset numSiteMaps=Ceiling(t.c/chunkSize)>
-	<cfloop from="1" to="#numSiteMaps#" index="l">
-		<cfset thisFileName="project#l#.xml">
+	<cfset variables.numSiteMaps=Ceiling(t.c/variables.chunkSize)>
+	<cfloop from="1" to="#variables.numSiteMaps#" index="l">
+		<cfset variables.thisFileName="project#variables.l#.xml">
 		<cfquery name="i" datasource="uam_god">
-			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisFileName#">)
+			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.thisFileName#">)
 		</cfquery>
 	</cfloop>
 	<cfquery name="t" datasource="uam_god">
 		select count(*) c from media
 	</cfquery>
-	<cfset numSiteMaps=Ceiling(t.c/chunkSize)>
-	<cfloop from="1" to="#numSiteMaps#" index="l">
-		<cfset thisFileName="media#l#.xml">
+	<cfset variables.numSiteMaps=Ceiling(t.c/variables.chunkSize)>
+	<cfloop from="1" to="#variables.numSiteMaps#" index="l">
+		<cfset variables.thisFileName="media#variables.l#.xml">
 		<cfquery name="i" datasource="uam_god">
-			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#thisFileName#">)
+			insert into cf_sitemaps (filename) values (<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.thisFileName#">)
 		</cfquery>
 	</cfloop>
 	<cfquery name="i" datasource="uam_god">
@@ -78,29 +80,29 @@
 </cfoutput>	
 </cfif>
 <!------------------------------->
-<cfif action is "build_index">
+<cfif variables.action is "build_index">
 	<cfquery name="colls" datasource="uam_god">
 		select filename from cf_sitemaps
 	</cfquery>
-	<cfset smi='<?xml version="1.0" encoding="UTF-8"?>'><!--- ' --->
-	<cfset smi=smi & chr(10) & chr(9) & '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9	http://www.sitemaps.org/schemas/sitemap/0.9/siteindex.xsd">'>
+	<cfset variables.smi='<?xml version="1.0" encoding="UTF-8"?>'><!--- ' --->
+	<cfset variables.smi=variables.smi & chr(10) & chr(9) & '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9	http://www.sitemaps.org/schemas/sitemap/0.9/siteindex.xsd">'>
 	<cfloop query="colls"><!--- ' --->
-		<cfset smi=smi & chr(10) & chr(9) & chr(9) & '<sitemap>'>
-		<cfset smi=smi & chr(10) & chr(9) & chr(9) & chr(9) & "<loc>#application.serverRootUrl#/#filename#.gz</loc>">
-		<cfset smi=smi & chr(10) & chr(9) & chr(9) & chr(9) & "<lastmod>#dateformat(now(),'yyyy-mm-dd')#</lastmod>">
-		<cfset smi=smi & chr(10) & chr(9) & chr(9) & '</sitemap>'>					
+		<cfset variables.smi=variables.smi & chr(10) & chr(9) & chr(9) & '<sitemap>'>
+		<cfset variables.smi=variables.smi & chr(10) & chr(9) & chr(9) & chr(9) & "<loc>#application.serverRootUrl#/#colls.filename#.gz</loc>">
+		<cfset variables.smi=variables.smi & chr(10) & chr(9) & chr(9) & chr(9) & "<lastmod>#dateformat(now(),'yyyy-mm-dd')#</lastmod>">
+		<cfset variables.smi=variables.smi & chr(10) & chr(9) & chr(9) & '</sitemap>'>					
 	</cfloop><!--- ' --->
-	<cfset smi=smi & chr(10) & chr(9) & '</sitemapindex>'><!--- ' --->
-	<cffile action="write" file="#Application.webDirectory#/sitemapindex.xml" addnewline="no" output="#smi#">
+	<cfset variables.smi=variables.smi & chr(10) & chr(9) & '</sitemapindex>'><!--- ' --->
+	<cffile action="write" file="#Application.webDirectory#/sitemapindex.xml" addnewline="no" output="#variables.smi#">
 	<!--- load from component/Zip.cfc --->
 	<cfscript>
-		zip = CreateObject("component", "/component.Zip");
-		status = zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/sitemapindex.xml"); 
+		variables.zip = CreateObject("component", "/component.Zip");
+		variables.status = variables.zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/sitemapindex.xml"); 
 	</cfscript>
 	<cffile action="delete" file="#Application.webDirectory#/sitemapindex.xml">
 </cfif>
 <!--------------------------------->
-<cfif action is "build_sitemaps_stat">
+<cfif variables.action is "build_sitemaps_stat">
 <cfoutput>
 	<cfquery name="colls" datasource="uam_god">
 		select filename
@@ -112,43 +114,43 @@
 	<cfif colls.recordcount is 0>
 		<cfabort>
 	</cfif>
-	<cfset formList="Specimens.cfm">
-	<cfset formList=listAppend(formList,"specimens/browseSpecimens.cfm")>
-	<cfset formList=listAppend(formList,"Projects.cfm")>
-	<cfset formList=listAppend(formList,"Taxa.cfm")>
-	<cfset formList=listAppend(formList,"MediaSearch.cfm")>
-	<cfset formList=listAppend(formList,"login.cfm")>
-	<cfset formList=listAppend(formList,"home.cfm")>
-	<cfset formList=listAppend(formList,"collections/index.cfm")>	
-	<cfset chunkNum=replace(colls.filename,".xml","","all")>
-	<cfset chunkNum=replace(chunkNum,"static","","all")>
-	<cfset maxRN=chunkNum*chunkSize>
-	<cfset minRN=maxRN-chunkSize>
+	<cfset variables.formList="Specimens.cfm">
+	<cfset variables.formList=listAppend(variables.formList,"specimens/browseSpecimens.cfm")>
+	<cfset variables.formList=listAppend(variables.formList,"Projects.cfm")>
+	<cfset variables.formList=listAppend(variables.formList,"Taxa.cfm")>
+	<cfset variables.formList=listAppend(variables.formList,"MediaSearch.cfm")>
+	<cfset variables.formList=listAppend(variables.formList,"login.cfm")>
+	<cfset variables.formList=listAppend(variables.formList,"home.cfm")>
+	<cfset variables.formList=listAppend(variables.formList,"collections/index.cfm")>	
+	<cfset variables.chunkNum=replace(colls.filename,".xml","","all")>
+	<cfset variables.chunkNum=replace(variables.chunkNum,"static","","all")>
+	<cfset variables.maxRN=variables.chunkNum*variables.chunkSize>
+	<cfset variables.minRN=variables.maxRN-variables.chunkSize>
 	<cfset variables.fileName="#Application.webDirectory#/#colls.filename#">
 	<cfset variables.encoding="UTF-8">
 	<cfscript>
 		variables.joFileWriter = createObject('Component', '/component.FileWriter').init(variables.fileName, variables.encoding, 32768);
 	</cfscript>
 	<cfscript>
-		a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
+		variables.a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
 		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">';
-		variables.joFileWriter.writeLine(a);
+		variables.joFileWriter.writeLine(variables.a);
 	</cfscript>			
-	<cfloop list="#formList#" index="fn">
+	<cfloop list="#variables.formList#" index="fn">
 		<cfscript>
-			a=chr(9) & "<url>" & chr(10) & 
-			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/#fn#</loc>" & chr(10) &
+			variables.a=chr(9) & "<url>" & chr(10) & 
+			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/#variables.fn#</loc>" & chr(10) &
 			chr(9) & chr(9) & "<changefreq>monthly</changefreq>" & chr(10) & 
 			chr(9) & "</url>";
-			variables.joFileWriter.writeLine(a);
+			variables.joFileWriter.writeLine(variables.a);
 		</cfscript>
 	</cfloop>	
 	<cfscript>
-		a="</urlset>";
-		variables.joFileWriter.writeLine(a);
+		variables.a="</urlset>";
+		variables.joFileWriter.writeLine(variables.a);
 		variables.joFileWriter.close();
-		zip = CreateObject("component", "/component.Zip");
-		status = zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
+		variables.zip = CreateObject("component", "/component.Zip");
+		variables.status = variables.zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
 	</cfscript>
 	<cffile action="delete" file="#Application.webDirectory#/#colls.filename#">
 	<cfquery name="u" datasource="uam_god">
@@ -157,7 +159,7 @@
 </cfoutput>
 </cfif>
 <!--------------------------------->
-<cfif action is "build_sitemaps_media">
+<cfif variables.action is "build_sitemaps_media">
 <cfoutput>
 	<cfquery name="colls" datasource="uam_god">
 		select filename
@@ -169,10 +171,10 @@
 	<cfif colls.recordcount is 0>
 		<cfabort>
 	</cfif>
-	<cfset chunkNum=replace(colls.filename,".xml","","all")>
-	<cfset chunkNum=replace(chunkNum,"media","","all")>
-	<cfset maxRN=chunkNum*chunkSize>
-	<cfset minRN=maxRN-chunkSize>
+	<cfset variables.chunkNum=replace(colls.filename,".xml","","all")>
+	<cfset variables.chunkNum=replace(variables.chunkNum,"media","","all")>
+	<cfset variables.maxRN=variables.chunkNum*variables.chunkSize>
+	<cfset variables.minRN=variables.maxRN-variables.chunkSize>
 	<cfquery name="d" datasource="uam_god">
 		 select * from (
          	select a.*, rownum rnum from (
@@ -182,8 +184,8 @@
 					media 
 				order by media_id
 			) a
-		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#maxRN#">)
-		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#minRN#">
+		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.maxRN#">)
+		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.minRN#">
 	</cfquery>
 	<cfset variables.fileName="#Application.webDirectory#/#colls.filename#">
 	<cfset variables.encoding="UTF-8">
@@ -191,25 +193,25 @@
 		variables.joFileWriter = createObject('Component', '/component.FileWriter').init(variables.fileName, variables.encoding, 32768);
 	</cfscript>
 	<cfscript>
-		a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
+		variables.a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
 		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">';
-		variables.joFileWriter.writeLine(a);
+		variables.joFileWriter.writeLine(variables.a);
 	</cfscript>			
 	<cfloop query="d">
 		<cfscript>
-			a=chr(9) & "<url>" & chr(10) & 
-			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/media/#media_id#</loc>" & chr(10) &
+			variables.a=chr(9) & "<url>" & chr(10) & 
+			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/media/#d.media_id#</loc>" & chr(10) &
 			chr(9) & chr(9) & "<changefreq>weekly</changefreq>" & chr(10) & 
 			chr(9) & "</url>";
-			variables.joFileWriter.writeLine(a);
+			variables.joFileWriter.writeLine(variables.a);
 		</cfscript>
 	</cfloop>	
 	<cfscript>
-		a="</urlset>";
-		variables.joFileWriter.writeLine(a);
+		variables.a="</urlset>";
+		variables.joFileWriter.writeLine(variables.a);
 		variables.joFileWriter.close();
-		zip = CreateObject("component", "/component.Zip");
-		status = zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
+		variables.zip = CreateObject("component", "/component.Zip");
+		variables.status = variables.zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
 	</cfscript>
 	<cffile action="delete" file="#Application.webDirectory#/#colls.filename#">
 	<cfquery name="u" datasource="uam_god">
@@ -218,7 +220,7 @@
 </cfoutput>
 </cfif>
 <!--------------------------------->
-<cfif action is "build_sitemaps_proj">
+<cfif variables.action is "build_sitemaps_proj">
 <cfoutput>
 	<cfquery name="colls" datasource="uam_god">
 		select filename
@@ -230,10 +232,10 @@
 	<cfif colls.recordcount is 0>
 		<cfabort>
 	</cfif>
-	<cfset chunkNum=replace(colls.filename,".xml","","all")>
-	<cfset chunkNum=replace(chunkNum,"project","","all")>
-	<cfset maxRN=chunkNum*chunkSize>
-	<cfset minRN=maxRN-chunkSize>
+	<cfset variables.chunkNum=replace(colls.filename,".xml","","all")>
+	<cfset variables.chunkNum=replace(variables.chunkNum,"project","","all")>
+	<cfset variables.maxRN=variables.chunkNum*variables.chunkSize>
+	<cfset variables.minRN=variables.maxRN-variables.chunkSize>
 	<cfquery name="d" datasource="uam_god">
 		 select * from (
          	select a.*, rownum rnum from (
@@ -245,8 +247,8 @@
 					project.mask_project_fg = 0
 				order by niceURL(project_name)
 			) a
-		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#maxRN#">)
-		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#minRN#">
+		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.maxRN#">)
+		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.minRN#">
 	</cfquery>
 	<cfset variables.fileName="#Application.webDirectory#/#colls.filename#">
 	<cfset variables.encoding="UTF-8">
@@ -254,25 +256,25 @@
 		variables.joFileWriter = createObject('Component', '/component.FileWriter').init(variables.fileName, variables.encoding, 32768);
 	</cfscript>
 	<cfscript>
-		a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
+		variables.a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
 		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">';
-		variables.joFileWriter.writeLine(a);
+		variables.joFileWriter.writeLine(variables.a);
 	</cfscript>			
 	<cfloop query="d">
 		<cfscript>
-			a=chr(9) & "<url>" & chr(10) & 
-			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/project/#project_name#</loc>" & chr(10) &
+			variables.a=chr(9) & "<url>" & chr(10) & 
+			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/project/#xmlFormat(d.project_name)#</loc>" & chr(10) &
 			chr(9) & chr(9) & "<changefreq>weekly</changefreq>" & chr(10) & 
 			chr(9) & "</url>";
-			variables.joFileWriter.writeLine(a);
+			variables.joFileWriter.writeLine(variables.a);
 		</cfscript>
 	</cfloop>	
 	<cfscript>
-		a="</urlset>";
-		variables.joFileWriter.writeLine(a);
+		variables.a="</urlset>";
+		variables.joFileWriter.writeLine(variables.a);
 		variables.joFileWriter.close();
-		zip = CreateObject("component", "/component.Zip");
-		status = zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
+		variables.zip = CreateObject("component", "/component.Zip");
+		variables.status = variables.zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
 	</cfscript>
 	<cffile action="delete" file="#Application.webDirectory#/#colls.filename#">
 	<cfquery name="u" datasource="uam_god">
@@ -281,7 +283,7 @@
 </cfoutput>
 </cfif>
 <!--------------------------------->
-<cfif action is "build_sitemaps_pub">
+<cfif variables.action is "build_sitemaps_pub">
 <cfoutput>
 	<cfquery name="colls" datasource="uam_god">
 		select filename
@@ -293,10 +295,10 @@
 	<cfif colls.recordcount is 0>
 		<cfabort>
 	</cfif>
-	<cfset chunkNum=replace(colls.filename,".xml","","all")>
-	<cfset chunkNum=replace(chunkNum,"publication","","all")>
-	<cfset maxRN=chunkNum*chunkSize>
-	<cfset minRN=maxRN-chunkSize>
+	<cfset variables.chunkNum=replace(colls.filename,".xml","","all")>
+	<cfset variables.chunkNum=replace(variables.chunkNum,"publication","","all")>
+	<cfset variables.maxRN=variables.chunkNum*variables.chunkSize>
+	<cfset variables.minRN=variables.maxRN-variables.chunkSize>
 	<cfquery name="d" datasource="uam_god">
 		 select * from (
          	select a.*, rownum rnum from (
@@ -306,8 +308,8 @@
 					publication 
 				order by publication_id
 			) a
-		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#maxRN#">)
-		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#minRN#">
+		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.maxRN#">)
+		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.minRN#">
 	</cfquery>
 	<cfset variables.fileName="#Application.webDirectory#/#colls.filename#">
 	<cfset variables.encoding="UTF-8">
@@ -315,25 +317,25 @@
 		variables.joFileWriter = createObject('Component', '/component.FileWriter').init(variables.fileName, variables.encoding, 32768);
 	</cfscript>
 	<cfscript>
-		a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
+		variables.a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
 		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">';
-		variables.joFileWriter.writeLine(a);
+		variables.joFileWriter.writeLine(variables.a);
 	</cfscript>			
 	<cfloop query="d">
 		<cfscript>
-			a=chr(9) & "<url>" & chr(10) & 
-			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/publication/#publication_id#</loc>" & chr(10) &
+			variables.a=chr(9) & "<url>" & chr(10) & 
+			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/publication/#d.publication_id#</loc>" & chr(10) &
 			chr(9) & chr(9) & "<changefreq>weekly</changefreq>" & chr(10) & 
 			chr(9) & "</url>";
-			variables.joFileWriter.writeLine(a);
+			variables.joFileWriter.writeLine(variables.a);
 		</cfscript>
 	</cfloop>	
 	<cfscript>
-		a="</urlset>";
-		variables.joFileWriter.writeLine(a);
+		variables.a="</urlset>";
+		variables.joFileWriter.writeLine(variables.a);
 		variables.joFileWriter.close();
-		zip = CreateObject("component", "/component.Zip");
-		status = zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
+		variables.zip = CreateObject("component", "/component.Zip");
+		variables.status = variables.zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
 	</cfscript>
 	<cffile action="delete" file="#Application.webDirectory#/#colls.filename#">
 	<cfquery name="u" datasource="uam_god">
@@ -342,7 +344,7 @@
 </cfoutput>
 </cfif>
 <!--------------------------------->
-<cfif action is "build_sitemaps_tax">
+<cfif variables.action is "build_sitemaps_tax">
 <cfoutput>
 	<cfquery name="colls" datasource="uam_god">
 		select filename
@@ -354,10 +356,10 @@
 	<cfif colls.recordcount is 0>
 		<cfabort>
 	</cfif>
-	<cfset chunkNum=replace(colls.filename,".xml","","all")>
-	<cfset chunkNum=replace(chunkNum,"taxonomy","","all")>
-	<cfset maxRN=chunkNum*chunkSize>
-	<cfset minRN=maxRN-chunkSize>
+	<cfset variables.chunkNum=replace(colls.filename,".xml","","all")>
+	<cfset variables.chunkNum=replace(variables.chunkNum,"taxonomy","","all")>
+	<cfset variables.maxRN=variables.chunkNum*variables.chunkSize>
+	<cfset variables.minRN=variables.maxRN-variables.chunkSize>
 	<cfquery name="d" datasource="uam_god">
 		 select * from (
          	select a.*, rownum rnum from (
@@ -368,8 +370,8 @@
 				where scientific_name not like '?%'
 				order by scientific_name
 			) a
-		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#maxRN#">)
-		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#minRN#">
+		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.maxRN#">)
+		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.minRN#">
 	</cfquery>
 	<cfset variables.fileName="#Application.webDirectory#/#colls.filename#">
 	<cfset variables.encoding="UTF-8">
@@ -377,25 +379,25 @@
 		variables.joFileWriter = createObject('Component', '/component.FileWriter').init(variables.fileName, variables.encoding, 32768);
 	</cfscript>
 	<cfscript>
-		a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
+		variables.a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
 		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">';
-		variables.joFileWriter.writeLine(a);
+		variables.joFileWriter.writeLine(variables.a);
 	</cfscript>			
 	<cfloop query="d">
 		<cfscript>
-			a=chr(9) & "<url>" & chr(10) & 
-			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/name/#URLEncodedFormat(scientific_name)#</loc>" & chr(10) &
+			variables.a=chr(9) & "<url>" & chr(10) & 
+			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/name/#URLEncodedFormat(d.scientific_name)#</loc>" & chr(10) &
 			chr(9) & chr(9) & "<changefreq>monthly</changefreq>" & chr(10) & 
 			chr(9) & "</url>";
-			variables.joFileWriter.writeLine(a);
+			variables.joFileWriter.writeLine(variables.a);
 		</cfscript>
 	</cfloop>	
 	<cfscript>
-		a="</urlset>";
-		variables.joFileWriter.writeLine(a);
+		variables.a="</urlset>";
+		variables.joFileWriter.writeLine(variables.a);
 		variables.joFileWriter.close();
-		zip = CreateObject("component", "/component.Zip");
-		status = zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
+		variables.zip = CreateObject("component", "/component.Zip");
+		variables.status = variables.zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
 	</cfscript>
 	<cffile action="delete" file="#Application.webDirectory#/#colls.filename#">
 	<cfquery name="u" datasource="uam_god">
@@ -404,7 +406,7 @@
 </cfoutput>
 </cfif>
 <!--------------------------------->
-<cfif action is "build_sitemaps_spec">
+<cfif variables.action is "build_sitemaps_spec">
 <cfoutput>
 	<cfquery name="colls" datasource="uam_god">
 		select filename
@@ -416,10 +418,10 @@
 	<cfif colls.recordcount is 0>
 		<cfabort>
 	</cfif>
-	<cfset chunkNum=replace(colls.filename,".xml","","all")>
-	<cfset chunkNum=replace(chunkNum,"specimen","","all")>
-	<cfset maxRN=chunkNum*chunkSize>
-	<cfset minRN=maxRN-chunkSize>
+	<cfset variables.chunkNum=replace(colls.filename,".xml","","all")>
+	<cfset variables.chunkNum=replace(variables.chunkNum,"specimen","","all")>
+	<cfset variables.maxRN=variables.chunkNum*variables.chunkSize>
+	<cfset variables.minRN=variables.maxRN-variables.chunkSize>
 	<cfquery name="d" datasource="uam_god">
 		 select * from (
          	select a.*, rownum rnum from (
@@ -431,8 +433,8 @@
 				where guid is not null
 				order by guid
 			) a
-		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#maxRN#">)
-		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#minRN#">
+		where rownum <= <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.maxRN#">)
+		where rnum >=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#variables.minRN#">
 	</cfquery>
 	<cfset variables.fileName="#Application.webDirectory#/#colls.filename#">
 	<cfset variables.encoding="UTF-8">
@@ -440,26 +442,26 @@
 		variables.joFileWriter = createObject('Component', '/component.FileWriter').init(variables.fileName, variables.encoding, 32768);
 	</cfscript>
 	<cfscript>
-		a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
+		variables.a='<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & 
 		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">';
-		variables.joFileWriter.writeLine(a);
+		variables.joFileWriter.writeLine(variables.a);
 	</cfscript>			
 	<cfloop query="d">
 		<cfscript>
-			a=chr(9) & "<url>" & chr(10) & 
-			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/guid/#guid#</loc>" & chr(10) &
-			chr(9) & chr(9) & "<lastmod>#lastMod#</lastmod>" & chr(10) &
+			variables.a=chr(9) & "<url>" & chr(10) & 
+			chr(9) & chr(9) & "<loc>#application.serverRootUrl#/guid/#xmlFormat(d.guid)#</loc>" & chr(10) &
+			chr(9) & chr(9) & "<lastmod>#d.lastMod#</lastmod>" & chr(10) &
 			chr(9) & chr(9) & "<changefreq>weekly</changefreq>" & chr(10) & 
 			chr(9) & "</url>";
-			variables.joFileWriter.writeLine(a);
+			variables.joFileWriter.writeLine(variables.a);
 		</cfscript>
 	</cfloop>	
 	<cfscript>
-		a="</urlset>";
-		variables.joFileWriter.writeLine(a);
+		variables.a="</urlset>";
+		variables.joFileWriter.writeLine(variables.a);
 		variables.joFileWriter.close();
-		zip = CreateObject("component", "/component.Zip");
-		status = zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
+		variables.zip = CreateObject("component", "/component.Zip");
+		variables.status = variables.zip.gzipAddFile("#Application.webDirectory#", "#Application.webDirectory#/#colls.filename#"); 
 	</cfscript>
 	<cffile action="delete" file="#Application.webDirectory#/#colls.filename#">
 	<cfquery name="u" datasource="uam_god">

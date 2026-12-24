@@ -21,22 +21,22 @@ Details page for a single project, replacing ProjectDetail.cfm.
 --->
 <cfparam name="url.project_id" default="">
 
-<!--- errors/missing.cfm's /project/{name} route sets niceProjName (unscoped), matching
+<!--- errors/missing.cfm's /project/{name} route sets variables.niceProjName, matching
       taxonomy/showTaxonomy.cfm's scientific_name convention for /name/{name}, then
       includes this page. niceURL() (shared/functionLib.cfm) is a CF UDF, not an Oracle
       function, and can't run as inline SQL text inside a query -- resolve by reversing
       its space-to-dash substitution instead, and matching project_name exactly. --->
-<cfif len(url.project_id) EQ 0 AND isdefined("niceProjName") AND len(niceProjName) GT 0>
-	<cfset earlyCanManageProjects = false>
+<cfif len(url.project_id) EQ 0 AND structKeyExists(variables, "niceProjName") AND len(variables.niceProjName) GT 0>
+	<cfset variables.earlyCanManageProjects = false>
 	<cfif isdefined("session.roles") AND listfindnocase(session.roles,"coldfusion_user")>
-		<cfset earlyCanManageProjects = true>
+		<cfset variables.earlyCanManageProjects = true>
 	</cfif>
-	<cfset decodedProjName = replace(URLDecode(niceProjName),"-"," ","all")>
+	<cfset variables.decodedProjName = replace(URLDecode(variables.niceProjName),"-"," ","all")>
 	<cfquery name="resolveNiceProjName" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#">
 		SELECT project_id
 		FROM project
-		WHERE LOWER(project_name) = LOWER(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#decodedProjName#">)
-		<cfif NOT earlyCanManageProjects>
+		WHERE LOWER(project_name) = LOWER(<cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#variables.decodedProjName#">)
+		<cfif NOT variables.earlyCanManageProjects>
 			AND mask_project_fg = 0
 		</cfif>
 	</cfquery>
