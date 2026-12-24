@@ -6,6 +6,7 @@
 	<cfset variables.action = "nothing">
 </cfif>
 <cfinclude template="/includes/_header.cfm">
+<!--- reminders are sent only from production with master checked out (see CustomTags/reminderMail.cfm); elsewhere they are shown --->
 <!--- loan numbers as a plain comma separated list, bound as a list in the queries --->
 <cfset variables.loanNumbers = REReplace(form.loannumbers, "\s", "", "all")>
 <cfif variables.action is "nothing">
@@ -376,7 +377,7 @@
 				<cfset variables.ccaddresses = ValueList(cc_agents.address,";")>
 			</cfif>
 
-			<cfmail 	<!---to="bhaley@oeb.harvard.edu;heliumcell@gmail.com"--->
+			<cf_reminderMail 	<!---to="bhaley@oeb.harvard.edu;heliumcell@gmail.com"--->
 						to="#variables.toaddresses#"
 						cc="#variables.ccaddresses#"
 						bcc="bhaley@oeb.harvard.edu"
@@ -439,7 +440,7 @@
 				<BR>
 				---------------------------------------------------------------------</P>
 				<hr><hr>
-			</cfmail>
+			</cf_reminderMail>
 		</cfloop>
 		<!--- end of loan code --->
 		<!----------- permit ------------
