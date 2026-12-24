@@ -369,7 +369,7 @@ limitations under the License.
 								</cfif>
 							</cfif>
 						</cfloop>
-						<cfif isDefined("foundHighCount") AND foundHighCount GT 0>
+						<cfif structKeyExists(variables, "foundHighCount") AND variables.foundHighCount GT 0>
 							<cfset extendedResult = reportExtended(foundHighCount=foundHighCount,foundHighAscii=foundHighAscii,foundMultiByte=foundMultiByte,linkTarget='/tools/BulkloadCollectingEvents.cfm',inHeader='yes')>
 						</cfif>
 					</cfif>

@@ -17,21 +17,35 @@ limitations under the License.
 	included: this page sets its content type with cfheader, which does not reset the output
 	buffer, so an include's whitespace would land in a document that has to parse. --->
 <cfset variables.rdfEscape = createObject("component","rdf.component.public")>
-<cfif NOT isDefined("deliver")>
-	<cfset deliver = 'application/rdf+xml'>
+<!--- errors/missing.cfm sets deliver, lookup and uuid before including this page; a direct
+	request gives them as url parameters. --->
+<cfparam name="url.deliver" default="">
+<cfparam name="url.lookup" default="">
+<cfparam name="url.uuid" default="">
+<cfif NOT structKeyExists(variables, "deliver") AND len(url.deliver) GT 0>
+	<cfset variables.deliver = url.deliver>
+</cfif>
+<cfif NOT structKeyExists(variables, "lookup")>
+	<cfset variables.lookup = url.lookup>
+</cfif>
+<cfif NOT structKeyExists(variables, "uuid")>
+	<cfset variables.uuid = url.uuid>
+</cfif>
+<cfif NOT structKeyExists(variables, "deliver")>
+	<cfset variables.deliver = 'application/rdf+xml'>
 	<cfheader name="Vary" value="Accept">
 	<cftry>
-   	<cfset accept = GetHttpRequestData().Headers['accept'] >
+		<cfset variables.accept = GetHttpRequestData().Headers['accept'] >
 	<cfcatch>
-   	<cfset accept = "application/rdf+xml">
+		<cfset variables.accept = "application/rdf+xml">
 	</cfcatch>
 	</cftry>
 <cfelse>
-	<cfset accept = deliver>
-	<cfif accept IS "json" OR accept IS "json-ld">
-   	<cfset accept = "application/ld+json">
-	<cfelseif accept IS "turtle">
-   	<cfset accept = "text/turtle">
+	<cfset variables.accept = variables.deliver>
+	<cfif variables.accept IS "json" OR variables.accept IS "json-ld">
+		<cfset variables.accept = "application/ld+json">
+	<cfelseif variables.accept IS "turtle">
+		<cfset variables.accept = "text/turtle">
 	</cfif>
 </cfif>
 <!--- Defaulted because the lookups below leave both unset on one path: if the material sample has
@@ -39,17 +53,14 @@ limitations under the License.
 	blanks them is reached, and the length test on them would then throw. --->
 <cfset variables.scientificName = "">
 <cfset variables.occurrenceID = "">
-<cfif lookup EQ "uuid">
-	<cfif NOT isDefined("uuid")>
-		<cfset uuid = "">
-	</cfif>
+<cfif variables.lookup EQ "uuid">
 	<cfquery name="lookupUUID" datasource="cf_dbuser" timeout="#Application.short_timeout#">
 		SELECT target_table, guid_our_thing_id, sp_collection_object_id,  guid_is_a, disposition, local_identifier
 		FROM guid_our_thing
 		<!--- Compared without regard to case: existing rows hold identifiers in both cases.  The
 			value is uppercased in ColdFusion rather than in SQL because a bind inside upper()
 			leaves this driver without a column type to resolve the parameter against. --->
-		WHERE upper(local_identifier) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(uuid)#">
+		WHERE upper(local_identifier) = <cfqueryparam cfsqltype="CF_SQL_VARCHAR" value="#ucase(variables.uuid)#">
 			AND scheme = 'urn' 
 			AND type = 'uuid'
 	</cfquery>
@@ -70,7 +81,7 @@ limitations under the License.
 					   AND accepted_id_fg = 1
 				</cfquery>
 				<cfif getCurrentIdentificationSP.recordCount GT 0>
-					<cfset scientificName = getCurrentIdentificationSP.scientific_name>
+					<cfset variables.scientificName = getCurrentIdentificationSP.scientific_name>
 					<cfquery name="lookupOccurrenceID" datasource="cf_dbuser" timeout="#Application.short_timeout#">
 						SELECT target_table, guid_our_thing_id, co_collection_object_id,  guid_is_a, disposition, local_identifier, assembled_identifier
 						FROM guid_our_thing
@@ -78,11 +89,11 @@ limitations under the License.
 							AND guid_is_a = 'occurrenceID'
 					</cfquery>
 					<cfif lookupOccurrenceID.recordCount GT 0 AND lookupOccurrenceID.disposition NEQ 'deleted'>
-						<cfset occurrenceID = lookupOccurrenceID.assembled_identifier>
+						<cfset variables.occurrenceID = lookupOccurrenceID.assembled_identifier>
 					</cfif>
 				<cfelse>
-					<cfset scientificName = "">
-					<cfset occurrenceID = "">
+					<cfset variables.scientificName = "">
+					<cfset variables.occurrenceID = "">
 				</cfif>
 				<!--- TODO: Assumes cataloged item is the occurrence, not true for all material samples, need support for occurrence for  --->
 				<cfquery name="getMaterialSample" datasource="user_login" username="#session.dbuser#" password="#decrypt(session.epw,cookie.cfid)#" timeout="#Application.short_timeout#">
@@ -119,7 +130,7 @@ limitations under the License.
 						join coll_object on specimen_part.collection_object_id = coll_object.collection_object_id
 						join cataloged_item on specimen_part.derived_from_cat_item = cataloged_item.collection_object_id
 						join collection on cataloged_item.collection_id = collection.collection_id
-						join <cfif ucase(#session.flatTableName#) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat on cataloged_item.collection_object_id = flat.collection_object_id
+						join <cfif ucase(session.flatTableName) EQ 'FLAT'>FLAT<cfelse>FILTERED_FLAT</cfif> flat on cataloged_item.collection_object_id = flat.collection_object_id
 					WHERE specimen_part.collection_object_id = <cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#lookupUUID.sp_collection_object_id#">
 				</cfquery>
 				<cfif getMaterialSample.recordCount EQ 0>
@@ -132,10 +143,10 @@ limitations under the License.
 	<cfthrow type="InvalidParameter" message="Invalid lookup type">
 </cfif>
 <cfsilent><cfinclude template="/shared/component/contentNegotiation.cfc" runOnce="true"></cfsilent>
-<cfset deliver = negotiateMediaType(accept, "application/rdf+xml,text/turtle,application/ld+json", "application/rdf+xml")>
+<cfset variables.deliver = negotiateMediaType(variables.accept, "application/rdf+xml,text/turtle,application/ld+json", "application/rdf+xml")>
 <!--- return RDF in requested format --->
-<cfheader name="Content-type" value=#deliver# >
-<cfif not isDefined("getMaterialSample")>
+<cfheader name="Content-type" value="#variables.deliver#">
+<cfif NOT structKeyExists(variables, "getMaterialSample")>
 	<cfthrow message="Error: No material sample record found">
 </cfif>
 <cfloop query="getMaterialSample">
@@ -149,15 +160,15 @@ limitations under the License.
 <cfif len(variables.occurrenceID) GT 0>
 	<cfset variables.outOccurrenceID = variables.occurrenceID>
 <cfelse>
-	<cfset variables.outOccurrenceID = guid_occurrence_id>
+	<cfset variables.outOccurrenceID = getMaterialSample.guid_occurrence_id>
 </cfif>
 <cfif len(variables.scientificName) GT 0>
 	<cfset variables.outScientificName = variables.scientificName>
 <cfelse>
-	<cfset variables.outScientificName = flat_scientific_name>
+	<cfset variables.outScientificName = getMaterialSample.flat_scientific_name>
 </cfif>
 </cfsilent>
-<cfif deliver IS 'application/rdf+xml'>
+<cfif variables.deliver IS 'application/rdf+xml'>
 <cfoutput><rdf:RDF
   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns##"
   xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema##"
@@ -165,64 +176,64 @@ limitations under the License.
   xmlns:dwciri="http://rs.tdwg.org/dwc/iri/"
   xmlns:dcterms="http://purl.org/dc/terms/"
   >
-<dwc:MaterialSample rdf:about="https://mczbase.mcz.harvard.edu/uuid/#xmlFormat(uuid)#">
-	<dwc:materialSampleID>#xmlFormat(uuid)#</dwc:materialSampleID>
-	<dwc:preparations>#xmlFormat(PART_NAME)# (#xmlFormat(preserve_method)#)</dwc:preparations>
-	<dwc:institutionCode>#xmlFormat(institution_acronym)#</dwc:institutionCode>
-	<dwc:collectionCode>#xmlFormat(COLLECTION_CDE)#</dwc:collectionCode>
-	<dwc:catalogNumber>#xmlFormat(CAT_NUM)#</dwc:catalogNumber>
+<dwc:MaterialSample rdf:about="https://mczbase.mcz.harvard.edu/uuid/#xmlFormat(variables.uuid)#">
+	<dwc:materialSampleID>#xmlFormat(variables.uuid)#</dwc:materialSampleID>
+	<dwc:preparations>#xmlFormat(getMaterialSample.PART_NAME)# (#xmlFormat(getMaterialSample.preserve_method)#)</dwc:preparations>
+	<dwc:institutionCode>#xmlFormat(getMaterialSample.institution_acronym)#</dwc:institutionCode>
+	<dwc:collectionCode>#xmlFormat(getMaterialSample.COLLECTION_CDE)#</dwc:collectionCode>
+	<dwc:catalogNumber>#xmlFormat(getMaterialSample.CAT_NUM)#</dwc:catalogNumber>
 	<dwc:scientificName>#xmlFormat(variables.outScientificName)#</dwc:scientificName>
 	<dcterms:rightsHolder>President and Fellows of Harvard College</dcterms:rightsHolder>
 	<dwciri:occurrenceID rdf:resource="#xmlFormat(variables.outOccurrenceID)#"/>
-	<dwc:locality>#xmlFormat(spec_locality)#</dwc:locality>
-<cfif len(country) GT 0>	<dwc:country>#xmlFormat(country)#</dwc:country>
-</cfif><cfif len(state_province) GT 0>	<dwc:stateProvince>#xmlFormat(state_province)#</dwc:stateProvince>
-</cfif><cfif len(county) GT 0>	<dwc:county>#xmlFormat(county)#</dwc:county>
+	<dwc:locality>#xmlFormat(getMaterialSample.spec_locality)#</dwc:locality>
+<cfif len(getMaterialSample.country) GT 0>	<dwc:country>#xmlFormat(getMaterialSample.country)#</dwc:country>
+</cfif><cfif len(getMaterialSample.state_province) GT 0>	<dwc:stateProvince>#xmlFormat(getMaterialSample.state_province)#</dwc:stateProvince>
+</cfif><cfif len(getMaterialSample.county) GT 0>	<dwc:county>#xmlFormat(getMaterialSample.county)#</dwc:county>
 </cfif></dwc:MaterialSample>
 </rdf:RDF> </cfoutput>
 </cfif><!--- end RDF/XML --->
-<cfif deliver IS 'text/turtle'>
+<cfif variables.deliver IS 'text/turtle'>
 <cfoutput>@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns##> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema##> .
 @prefix dwc: <http://rs.tdwg.org/dwc/terms/> .
 @prefix dwciri: <http://rs.tdwg.org/dwc/iri/> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
-<https://mczbase.mcz.harvard.edu/uuid/#variables.rdfEscape.escapeForIri(uuid)#>
+<https://mczbase.mcz.harvard.edu/uuid/#variables.rdfEscape.escapeForIri(variables.uuid)#>
    a dwc:MaterialSample;
-	dwc:materialSampleID "#variables.rdfEscape.escapeForTurtle(uuid)#";
-	dwc:preparations "#variables.rdfEscape.escapeForTurtle(PART_NAME)# (#variables.rdfEscape.escapeForTurtle(preserve_method)#)";
-	dwc:institutionCode "#variables.rdfEscape.escapeForTurtle(institution_acronym)#";
-	dwc:collectionCode "#variables.rdfEscape.escapeForTurtle(COLLECTION_CDE)#";
-	dwc:catalogNumber "#variables.rdfEscape.escapeForTurtle(CAT_NUM)#";
+	dwc:materialSampleID "#variables.rdfEscape.escapeForTurtle(variables.uuid)#";
+	dwc:preparations "#variables.rdfEscape.escapeForTurtle(getMaterialSample.PART_NAME)# (#variables.rdfEscape.escapeForTurtle(getMaterialSample.preserve_method)#)";
+	dwc:institutionCode "#variables.rdfEscape.escapeForTurtle(getMaterialSample.institution_acronym)#";
+	dwc:collectionCode "#variables.rdfEscape.escapeForTurtle(getMaterialSample.COLLECTION_CDE)#";
+	dwc:catalogNumber "#variables.rdfEscape.escapeForTurtle(getMaterialSample.CAT_NUM)#";
 	dwc:scientificName "#variables.rdfEscape.escapeForTurtle(variables.outScientificName)#";
 	dwciri:occurrenceID <#variables.rdfEscape.escapeForIri(variables.outOccurrenceID)#>;
-	dwc:locality "#variables.rdfEscape.escapeForTurtle(spec_locality)#";
-<cfif len(country) GT 0>	dwc:country "#variables.rdfEscape.escapeForTurtle(country)#";
-</cfif><cfif len(state_province) GT 0>	dwc:stateProvince "#variables.rdfEscape.escapeForTurtle(state_province)#";
-</cfif><cfif len(county) GT 0>	dwc:county "#variables.rdfEscape.escapeForTurtle(county)#";
+	dwc:locality "#variables.rdfEscape.escapeForTurtle(getMaterialSample.spec_locality)#";
+<cfif len(getMaterialSample.country) GT 0>	dwc:country "#variables.rdfEscape.escapeForTurtle(getMaterialSample.country)#";
+</cfif><cfif len(getMaterialSample.state_province) GT 0>	dwc:stateProvince "#variables.rdfEscape.escapeForTurtle(getMaterialSample.state_province)#";
+</cfif><cfif len(getMaterialSample.county) GT 0>	dwc:county "#variables.rdfEscape.escapeForTurtle(getMaterialSample.county)#";
 </cfif>	dcterms:rightsHolder "President and Fellows of Harvard College".
 </cfoutput>
 </cfif><!--- end Turtle --->
-<cfif deliver IS 'application/ld+json'>
+<cfif variables.deliver IS 'application/ld+json'>
 <cfoutput>{
   "@context": { 
      "dwc": "http://rs.tdwg.org/dwc/terms/",
      "dwciri": "http://rs.tdwg.org/dwc/iri/",
      "dcterms": "http://purl.org/dc/terms/"
   },
-  "@id": "https://mczbase.mcz.harvard.edu/uuid/#variables.rdfEscape.escapeForJson(uuid)#",
+  "@id": "https://mczbase.mcz.harvard.edu/uuid/#variables.rdfEscape.escapeForJson(variables.uuid)#",
   "@type":"dwc:MaterialSample",
-  "dwc:materialSampleID": "#variables.rdfEscape.escapeForJson(uuid)#",
-  "dwc:preparations": "#variables.rdfEscape.escapeForJson(PART_NAME)# (#variables.rdfEscape.escapeForJson(preserve_method)#)",
-  "dwc:institutionCode": "#variables.rdfEscape.escapeForJson(institution_acronym)#",
-  "dwc:collectionCode": "#variables.rdfEscape.escapeForJson(COLLECTION_CDE)#",
-  "dwc:catalogNumber": "#variables.rdfEscape.escapeForJson(CAT_NUM)#",
+  "dwc:materialSampleID": "#variables.rdfEscape.escapeForJson(variables.uuid)#",
+  "dwc:preparations": "#variables.rdfEscape.escapeForJson(getMaterialSample.PART_NAME)# (#variables.rdfEscape.escapeForJson(getMaterialSample.preserve_method)#)",
+  "dwc:institutionCode": "#variables.rdfEscape.escapeForJson(getMaterialSample.institution_acronym)#",
+  "dwc:collectionCode": "#variables.rdfEscape.escapeForJson(getMaterialSample.COLLECTION_CDE)#",
+  "dwc:catalogNumber": "#variables.rdfEscape.escapeForJson(getMaterialSample.CAT_NUM)#",
   "dwc:scientificName": "#variables.rdfEscape.escapeForJson(variables.outScientificName)#",
   "dwciri:occurrenceID": { "@id": "#variables.rdfEscape.escapeForJson(variables.outOccurrenceID)#" },
-  "dwc:locality": "#variables.rdfEscape.escapeForJson(spec_locality)#",
-<cfif len(country) GT 0>  "dwc:country": "#variables.rdfEscape.escapeForJson(country)#",
-</cfif><cfif len(state_province) GT 0>  "dwc:stateProvince": "#variables.rdfEscape.escapeForJson(state_province)#",
-</cfif><cfif len(county) GT 0>  "dwc:county": "#variables.rdfEscape.escapeForJson(county)#",
+  "dwc:locality": "#variables.rdfEscape.escapeForJson(getMaterialSample.spec_locality)#",
+<cfif len(getMaterialSample.country) GT 0>  "dwc:country": "#variables.rdfEscape.escapeForJson(getMaterialSample.country)#",
+</cfif><cfif len(getMaterialSample.state_province) GT 0>  "dwc:stateProvince": "#variables.rdfEscape.escapeForJson(getMaterialSample.state_province)#",
+</cfif><cfif len(getMaterialSample.county) GT 0>  "dwc:county": "#variables.rdfEscape.escapeForJson(getMaterialSample.county)#",
 </cfif>  "dcterms:rightsHolder": "President and Fellows of Harvard College"
 }
 </cfoutput>
