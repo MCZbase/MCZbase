@@ -350,8 +350,8 @@ limitations under the License.
 						<tr>
 							<td>
 								<cfif len(variables.reportRow.currentTaxonNameId) GT 0>
-									<a href="/taxonomy/showTaxonomy.cfm?taxon_name_id=#encodeForUrl(variables.reportRow.taxon_name_id)#">#encodeForHtml(variables.reportRow.scientific_name)#</a>
-									<a href="/taxonomy/Taxonomy.cfm?action=edit&taxon_name_id=#encodeForUrl(variables.reportRow.taxon_name_id)#" class="btn btn-xs btn-outline-primary ml-1" aria-label="Edit #encodeForHtml(variables.reportRow.scientific_name)#">Edit</a>
+									<a href="/taxonomy/showTaxonomy.cfm?taxon_name_id=#encodeForUrl(variables.reportRow.taxon_name_id)#" target="_blank">#encodeForHtml(variables.reportRow.scientific_name)#</a>
+									<a href="/taxonomy/Taxonomy.cfm?action=edit&taxon_name_id=#encodeForUrl(variables.reportRow.taxon_name_id)#" target="_blank" class="btn btn-xs btn-outline-primary ml-1" aria-label="Edit #encodeForHtml(variables.reportRow.scientific_name)#">Edit</a>
 									<cfif compare(variables.reportRow.scientific_name, variables.reportRow.loggedName) NEQ 0>
 										<div class="small">logged as #encodeForHtml(variables.reportRow.loggedName)#</div>
 									</cfif>
