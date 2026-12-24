@@ -54,6 +54,7 @@ sho err
 		<cfloop query="inst">
 			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
 			<cfset variables.u=variables.u & "specimen voucher " & inst.institution_acronym & "*">
+			<cfset variables.ncbi_resultcount=0>
 			<cfhttp url="#variables.u#" method="get" />
 			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
 			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
@@ -84,6 +85,7 @@ sho err
 		<cfloop query="inst">
 			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
 			<cfset variables.u=variables.u & "specimen voucher " & inst.institution_acronym & " *">
+			<cfset variables.ncbi_resultcount=0>
 			<cfhttp url="#variables.u#" method="get" />
 			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
 			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
@@ -114,6 +116,7 @@ sho err
 		<cfloop query="inst">
 			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
 			<cfset variables.u=variables.u & "collection%20" & inst.institution_acronym>
+			<cfset variables.ncbi_resultcount=0>
 			<cfhttp url="#variables.u#" method="get" />
 			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
 			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
@@ -144,6 +147,7 @@ sho err
 		<cfloop query="c">
 			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
 			<cfset variables.u=variables.u & "collection%20" & c.institution_acronym & '%3A' & c.collection_cde>
+			<cfset variables.ncbi_resultcount=0>
 			<cfhttp url="#variables.u#" method="get" />
 			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
 			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
@@ -174,6 +178,7 @@ sho err
 		<cfloop query="c">
 			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
 			<cfset variables.u=variables.u & "specimen voucher " & c.institution_acronym & ' ' & c.collection_cde & "*">
+			<cfset variables.ncbi_resultcount=0>
 			<cfhttp url="#variables.u#" method="get" />
 			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
 			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
@@ -204,6 +209,7 @@ sho err
 		<cfloop query="c">
 			<cfset variables.u="https://www.ncbi.nlm.nih.gov/sites/entrez?db=nuccore&cmd=search&term=">
 			<cfset variables.u=variables.u & "specimen voucher " & c.institution_acronym & ' ' & c.collection_cde & "* ">
+			<cfset variables.ncbi_resultcount=0>
 			<cfhttp url="#variables.u#" method="get" />
 			<cfset variables.xmlDoc=xmlParse(cfhttp.filecontent)>
 			<cfloop from="1" to="#ArrayLen(variables.xmlDoc.html.head.meta)#" index="i">
