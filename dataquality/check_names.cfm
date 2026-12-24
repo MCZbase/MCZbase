@@ -33,6 +33,57 @@ limitations under the License.
 	<cfset variables.action = "entryPoint">
 </cfif>
 
+<!--- Name services that can be checked as well as MCZbase, in the order of their columns; key is the
+	value posted by the form and the column prefix in CSV output. --->
+<cfset variables.NAME_SERVICES = [
+	{ key = "GBIF", label = "GBIF Backbone Taxonomy", shortLabel = "GBIF" },
+	{ key = "WORMS", label = "WoRMS", shortLabel = "WoRMS" },
+	{ key = "COL", label = "Catalogue of Life", shortLabel = "Catalogue of Life" }
+]>
+
+<!---
+	Look up a scientific name, without authorship, in one of the name services in NAME_SERVICES.
+
+	@param serviceKey the key of the service: GBIF, WORMS, or COL.
+	@param scientificName the name to look up.
+	@return struct with NAME (the matched name), NAMEWITHAUTH (the matched name with its authorship),
+		and MATCHDESCRIPTION (the kind of match, Not Found, or Error).
+--->
+<cffunction name="lookupInNameService" access="private" returntype="struct">
+	<cfargument name="serviceKey" type="string" required="yes">
+	<cfargument name="scientificName" type="string" required="yes">
+	<cfset var result = { NAME = "", NAMEWITHAUTH = "", MATCHDESCRIPTION = "Not Found" }>
+	<cfset var authority = "">
+	<cfset var lookupName = "">
+	<cftry>
+		<cfswitch expression="#arguments.serviceKey#">
+			<cfcase value="GBIF">
+				<cfset authority = createObject("java", "org.filteredpush.qc.sciname.services.GBIFService").init()>
+			</cfcase>
+			<cfcase value="WORMS">
+				<cfset authority = createObject("java", "org.filteredpush.qc.sciname.services.WoRMSService").init(false)>
+			</cfcase>
+			<cfcase value="COL">
+				<cfset authority = createObject("java", "org.filteredpush.qc.sciname.services.COLService").init()>
+			</cfcase>
+		</cfswitch>
+		<cfset lookupName = createObject("java", "edu.harvard.mcz.nametools.NameUsage").init()>
+		<cfset lookupName.setScientificName(arguments.scientificName)>
+		<cfset lookupName.setAuthorship("")>
+		<!--- validate returns null when nothing matches, which leaves local.returnName undefined --->
+		<cfset local.returnName = authority.validate(lookupName)>
+		<cfif structKeyExists(local, "returnName")>
+			<cfset result.MATCHDESCRIPTION = local.returnName.getMatchDescription()>
+			<cfset result.NAME = local.returnName.getScientificName()>
+			<cfset result.NAMEWITHAUTH = trim("#local.returnName.getScientificName()# #local.returnName.getAuthorship()#")>
+		</cfif>
+	<cfcatch>
+		<cfset result = { NAME = "", NAMEWITHAUTH = "", MATCHDESCRIPTION = "Error" }>
+	</cfcatch>
+	</cftry>
+	<cfreturn result>
+</cffunction>
+
 <cfswitch expression="#variables.action#">
 	<cfcase value="entryPoint">
 		<cfinclude template="/shared/_header.cfm">
@@ -43,11 +94,11 @@ limitations under the License.
 				<div>
 					<h2 class="h4 mt-4">Upload a comma-delimited text file (csv) containing a SCIENTIFIC_NAME column</h2>
 					<p>
-						This tool will check if the names exist as taxon records in MCZbase, and optionally in the GBIF backbone taxonomy and/or WoRMS.
+						This tool will check if the names exist as taxon records in MCZbase, and optionally in the GBIF backbone taxonomy, WoRMS, and/or the Catalogue of Life.
 						Any columns other than SCIENTIFIC_NAME will be ignored.  SCIENTIFIC_NAME should contain just the canonical name 
 						of the taxon, and should not include the authorship.  The tool will return a list of the names checked, and whether
-						exact matches for them exist in MCZbase.  If the GBIF option is selected, it will also return matches to the name 
-						in the GBIF backbone taxonomy.  If the WoRMS options is selected, it will also return matches to the name in WoRMS.
+						exact matches for them exist in MCZbase.  For each of GBIF, WoRMS, and the Catalogue of Life
+						that is selected, it will also return the match to the name in that source and a description of the match.
 						The results can be returned as an HTML table or as a CSV file.  This tool does
 						not alter the MCZbase database.  It may be used to check if all names in list of names exist as MCZbase taxonomy
 						records before attempting to add them in an specimen bulkload or an identification upload.  A list of unique
@@ -78,14 +129,14 @@ limitations under the License.
 									<option value="csv">CSV</option>
 								</select>
 							</div>
-							<div class="col-12 col-md-4 mt-2">
-								<label for="remoteLookup">Also Look up in:</label>
-								<select name="remoteLookup" id="remoteLookup">
-									<option value="" selected></option>
-									<option value="GBIF">GBIF Backbone Taxonomy</option>
-									<option value="WoRMS">WoRMS</option>
-									<option value="ALL">GBIF Backbone Taxonomy and WoRMS</option>
-								</select>
+							<div class="col-12 col-md-6 mt-2" role="group" aria-labelledby="remoteLookupLabel">
+								<span id="remoteLookupLabel" class="d-block">Also look up in:</span>
+								<cfloop array="#variables.NAME_SERVICES#" index="variables.nameService">
+									<span class="form-check form-check-inline">
+										<input type="checkbox" class="form-check-input" name="remoteLookup" id="remoteLookup#variables.nameService.key#" value="#variables.nameService.key#">
+										<label for="remoteLookup#variables.nameService.key#" class="form-check-label">#variables.nameService.label#</label>
+									</span>
+								</cfloop>
 							</div>
 							<div class="col-12 col-md-2 mt-2">
 								<label for="submitButton" class="data-entry-label">&nbsp;</label>
@@ -117,16 +168,13 @@ limitations under the License.
 		<cfset variables.fileToUpload = form.fileToUpload>
 		<cfset variables.format = form.format>
 		<cfset variables.characterSet = form.characterSet>
-		<cfif form.remoteLookup EQ "GBIF" or form.remoteLookup EQ "ALL">
-			<cfset variables.gbifLookup = true>
-		<cfelse>
-			<cfset variables.gbifLookup = false>
-		</cfif>
-		<cfif form.remoteLookup EQ "WoRMS" or form.remoteLookup EQ "ALL">
-			<cfset variables.wormsLookup = true>
-		<cfelse>
-			<cfset variables.wormsLookup = false>
-		</cfif>
+		<!--- the selected name services, in column order --->
+		<cfset variables.services = arrayNew(1)>
+		<cfloop array="#variables.NAME_SERVICES#" index="variables.nameService">
+			<cfif listFindNoCase(form.remoteLookup, variables.nameService.key) GT 0>
+				<cfset arrayAppend(variables.services, variables.nameService)>
+			</cfif>
+		</cfloop>
 
 		<!--- if not returning as csv, include header --->
 		<cfset variables.asCSV = false>
@@ -178,15 +226,11 @@ limitations under the License.
 			<cfset variables.resultsArray = ArrayNew(1)>
 			<!--- Create an HTML table to display the results --->
 			<cfif variables.asCSV>
-				<cfif variables.gbifLookup AND NOT variables.wormsLookup>
-					<cfset ArrayAppend(variables.resultsArray, "SCIENTIFIC_NAME,MCZBASE,MCZBASE_FORMULA,GBIF,GBIFWITHAUTH,MATCHDESCRIPTION")>
-				<cfelseif variables.wormsLookup AND NOT variables.gbifLookup>
-					<cfset ArrayAppend(variables.resultsArray, "SCIENTIFIC_NAME,MCZBASE,MCZBASE_FORMULA,WORMS,WORMSWITHAUTH,MATCHDESCRIPTION")>
-				<cfelseif variables.wormsLookup AND variables.gbifLookup>
-					<cfset ArrayAppend(variables.resultsArray, "SCIENTIFIC_NAME,MCZBASE,MCZBASE_FORMULA,GBIF,WORMS,GBIFWITHAUTH,WORMSWITHAUTH,GBIFMATCHDESCRIPTION,WORMSMATCHDESCRIPTION")>
-				<cfelse>
-					<cfset ArrayAppend(variables.resultsArray, "SCIENTIFIC_NAME,MCZBASE,MCZBASE_FORMULA")>
-				</cfif>
+				<cfset variables.csvHeader = "SCIENTIFIC_NAME,MCZBASE,MCZBASE_FORMULA">
+				<cfloop array="#variables.services#" index="variables.nameService">
+					<cfset variables.csvHeader = variables.csvHeader & ",#variables.nameService.key#,#variables.nameService.key#WITHAUTH,#variables.nameService.key#MATCHDESCRIPTION">
+				</cfloop>
+				<cfset ArrayAppend(variables.resultsArray, variables.csvHeader)>
 			<cfelse>
 				<cfoutput>
 					<table border="1">
@@ -194,14 +238,10 @@ limitations under the License.
 							<tr>
 								<th>Scientific Name</th>
 								<th>MCZbase</th>
-								<cfif variables.gbifLookup>
-									<th>GBIF</th>
-									<th>GBIF Match Description</th>
-								</cfif>
-								<cfif variables.wormsLookup>
-									<th>WoRMS</th>
-									<th>WoRMS Match Description</th>
-								</cfif>
+								<cfloop array="#variables.services#" index="variables.nameService">
+									<th>#variables.nameService.shortLabel#</th>
+									<th>#variables.nameService.shortLabel# Match Description</th>
+								</cfloop>
 							</tr>
 						</thead>
 				</cfoutput>
@@ -276,118 +316,10 @@ limitations under the License.
 							</cfif>
 						</cfloop>
 					</cfif>
-					<cfset variables.gbifName = "">
-					<cfset variables.gbifNameWithAuth = "">
-					<cfset variables.wormsName = "">
-					<cfset variables.wormsNameWithAuth = "">
-					<cfset variables.gbifMatchDescription = "">
-					<cfset variables.wormsMatchDescription = "">
-					<cfif variables.gbifLookup>
-						<!--- Lookup name in GBIF Backbone taxonomy --->
-						<cfobject type="Java" class="org.filteredpush.qc.sciname.services.Validator" name="validator">
-						<!---
-						<cfobject type="Java" class="org.filteredpush.qc.sciname.services.WoRMSService" name="wormsService">
-						<cfobject type="Java" class="org.filteredpush.qc.sciname.services.IRMNGService" name="irmngService">
-						--->
-						<cfobject type="Java" class="org.filteredpush.qc.sciname.services.GBIFService" name="gbifService">
-						<cfobject type="Java" class="edu.harvard.mcz.nametools.NameUsage" name="nameUsage">
-						<cfobject type="Java" class="edu.harvard.mcz.nametools.ICZNAuthorNameComparator" name="icznComparator">
-		
-						<cfset variables.comparator = variables.icznComparator.init(.75,.5)>
-						<cfset variables.lookupName = variables.nameUsage.init()>
-						<cfset variables.lookupName.setScientificName(variables.scientificName)>
-						<cfset variables.lookupName.setAuthorship("")>
-
-						<!--- lookup in GBIF Backbone --->
-						<cfset variables.gbifAuthority = variables.gbifService.init()>
-						<cfset variables.r=structNew()>
-						<cftry>
-							<cfset variables.returnName = variables.gbifAuthority.validate(variables.lookupName)>
-							<cfif isDefined("variables.returnName")>
-								<cfset variables.r.MATCHDESCRIPTION = variables.returnName.getMatchDescription()>
-								<cfset variables.r.SCIENTIFICNAME = variables.returnName.getScientificName()>
-								<cfset variables.r.AUTHORSHIP = variables.returnName.getAuthorship()>
-								<cfset variables.r.GUID = variables.returnName.getGuid()>
-								<cfset variables.r.AUTHORSTRINGDISTANCE = variables.returnName.getAuthorshipStringEditDistance()>
-								<cfset variables.r.HABITATFLAGS = "">
-								<cfset variables.gbifName = "#variables.returnName.getScientificName()#">
-								<cfset variables.gbifNameWithAuth = "#variables.returnName.getScientificName()# #variables.returnName.getAuthorship()#">
-							<cfelse>
-								<cfset variables.r.MATCHDESCRIPTION = "Not Found">
-								<cfset variables.r.SCIENTIFICNAME = "">
-								<cfset variables.r.AUTHORSHIP = "">
-								<cfset variables.r.GUID = "">
-								<cfset variables.r.AUTHORSTRINGDISTANCE = "">
-								<cfset variables.r.HABITATFLAGS = "">
-								<cfset variables.gbifName = "">
-								<cfset variables.gbifNameWithAuth = "">
-							</cfif>
-						<cfcatch>
-							<cfset variables.r.MATCHDESCRIPTION = "Error">
-							<cfset variables.r.SCIENTIFICNAME = "">
-							<cfset variables.r.AUTHORSHIP = "">
-							<cfset variables.r.GUID = "">
-							<cfset variables.r.AUTHORSTRINGDISTANCE = "">
-							<cfset variables.r.HABITATFLAGS = "">
-							<cfset variables.gbifName="">
-							<cfset variables.gbifNameWithAuth = "">
-						</cfcatch>
-						</cftry>
-						<cfset variables.gbifMatchDescription = variables.r.MATCHDESCRIPTION>
-						<cfset variables.result["GBIF Backbone"] = variables.r>
-					</cfif>
-					<cfif variables.wormsLookup>
-						<!--- Lookup name in WoRMS --->
-						<cfobject type="Java" class="org.filteredpush.qc.sciname.services.Validator" name="validator">
-						<cfobject type="Java" class="org.filteredpush.qc.sciname.services.WoRMSService" name="wormsService">
-						<!---
-						<cfobject type="Java" class="org.filteredpush.qc.sciname.services.IRMNGService" name="irmngService">
-						<cfobject type="Java" class="org.filteredpush.qc.sciname.services.GBIFService" name="gbifService">
-						--->
-						<cfobject type="Java" class="edu.harvard.mcz.nametools.NameUsage" name="nameUsage">
-						<cfobject type="Java" class="edu.harvard.mcz.nametools.ICZNAuthorNameComparator" name="icznComparator">
-		
-						<cfset variables.comparator = variables.icznComparator.init(.75,.5)>
-						<cfset variables.lookupName = variables.nameUsage.init()>
-						<cfset variables.lookupName.setScientificName(variables.scientificName)>
-						<cfset variables.lookupName.setAuthorship("")>
-
-						<!--- lookup in WoRMS --->
-						<cfset variables.wormsAuthority = variables.wormsService.init(false)>
-						<cfset variables.r=structNew()>
-						<cftry>
-							<cfset variables.returnName = variables.wormsAuthority.validate(variables.lookupName)>
-							<cfif isDefined("variables.returnName")>
-								<cfset variables.r.MATCHDESCRIPTION = variables.returnName.getMatchDescription()>
-								<cfset variables.r.SCIENTIFICNAME = variables.returnName.getScientificName()>
-								<cfset variables.r.AUTHORSHIP = variables.returnName.getAuthorship()>
-								<cfset variables.r.GUID = variables.returnName.getGuid()>
-								<cfset variables.r.AUTHORSTRINGDISTANCE = variables.returnName.getAuthorshipStringEditDistance()>
-								<cfset variables.r.HABITATFLAGS = "">
-								<cfset variables.wormsName = "#variables.returnName.getScientificName()#">
-								<cfset variables.wormsNameWithAuth = "#variables.returnName.getScientificName()# #variables.returnName.getAuthorship()#">
-							<cfelse>
-								<cfset variables.r.MATCHDESCRIPTION = "Not Found">
-								<cfset variables.r.SCIENTIFICNAME = "">
-								<cfset variables.r.AUTHORSHIP = "">
-								<cfset variables.r.GUID = "">
-								<cfset variables.r.AUTHORSTRINGDISTANCE = "">
-								<cfset variables.r.HABITATFLAGS = "">
-								<cfset variables.wormsName = "">
-								<cfset variables.wormsNameWithAuth = "">
-							</cfif>
-						<cfcatch>
-							<cfset variables.r.MATCHDESCRIPTION = "Error">
-							<cfset variables.r.SCIENTIFICNAME = "">
-							<cfset variables.r.AUTHORSHIP = "">
-							<cfset variables.r.GUID = "">
-							<cfset variables.r.AUTHORSTRINGDISTANCE = "">
-							<cfset variables.r.HABITATFLAGS = "">
-						</cfcatch>
-						</cftry>
-						<cfset variables.wormsMatchDescription = variables.r.MATCHDESCRIPTION>
-						<cfset variables.result["WoRMS"] = variables.r>
-					</cfif>
+					<cfset variables.lookups = arrayNew(1)>
+					<cfloop array="#variables.services#" index="variables.nameService">
+						<cfset arrayAppend(variables.lookups, lookupInNameService(serviceKey=variables.nameService.key, scientificName=variables.scientificName))>
+					</cfloop>
 
 					<cfif checkScientificName.found EQ 1>
 						<cfset variables.matchedNameCount = variables.matchedNameCount + 1>
@@ -403,19 +335,14 @@ limitations under the License.
 								<cfset variables.formula = variables.matchedFormula>
 							</cfif>
 						</cfif>
-						<cfset variables.gbifMatchDescription = replace(variables.gbifMatchDescription, '"', '""', 'all')><!--- escape quotes for CSV --->
-						<cfset variables.wormsMatchDescription = replace(variables.wormsMatchDescription, '"', '""', 'all')><!--- escape quotes for CSV --->
-						<cfset variables.gbifNameWithAuth = replace(variables.gbifNameWithAuth, '"', '""', 'all')><!--- escape quotes for CSV --->
-						<cfset variables.wormsNameWithAuth = replace(variables.wormsNameWithAuth, '"', '""', 'all')><!--- escape quotes for CSV --->
-						<cfif variables.gbifLookup AND NOT variables.wormsLookup>
-							<cfset ArrayAppend(variables.resultsArray, '#variables.scientificName#,#variables.foundState#,#variables.formula#,#variables.gbifName#,"#variables.gbifNameWithAuth#","#variables.gbifMatchDescription#"')>
-						<cfelseif variables.wormsLookup AND NOT variables.gbifLookup>
-							<cfset ArrayAppend(variables.resultsArray, '#variables.scientificName#,#variables.foundState#,#variables.formula#,#variables.wormsName#,"#variables.wormsNameWithAuth#","#variables.wormsMatchDescription#"')>
-						<cfelseif variables.wormsLookup AND variables.gbifLookup>
-							<cfset ArrayAppend(variables.resultsArray, '#variables.scientificName#,#variables.foundState#,#variables.formula#,#variables.gbifName#,#variables.wormsName#,"#variables.gbifNameWithAuth#","#variables.wormsNameWithAuth#","#variables.gbifMatchDescription#","#variables.wormsMatchDescription#"')>
-						<cfelse>
-							<cfset ArrayAppend(variables.resultsArray, "#variables.scientificName#,#variables.foundState#,#variables.formula#")>
-						</cfif>
+						<cfset variables.csvLine = "#variables.scientificName#,#variables.foundState#,#variables.formula#">
+						<cfloop array="#variables.lookups#" index="variables.lookup">
+							<!--- double quotes inside quoted CSV values --->
+							<cfset variables.nameWithAuth = replace(variables.lookup.NAMEWITHAUTH, '"', '""', 'all')>
+							<cfset variables.matchDescription = replace(variables.lookup.MATCHDESCRIPTION, '"', '""', 'all')>
+							<cfset variables.csvLine = variables.csvLine & ',#variables.lookup.NAME#,"#variables.nameWithAuth#","#variables.matchDescription#"'>
+						</cfloop>
+						<cfset ArrayAppend(variables.resultsArray, variables.csvLine)>
 					<cfelse>
 						<cfoutput>
 							<tr>
@@ -431,22 +358,14 @@ limitations under the License.
 										Not Found
 									</cfif>
 								</td>
-								<cfif variables.gbifLookup>
-									<td>#encodeForHtml(variables.gbifNameWithAuth)#</td>
-									<td>#encodeForHtml(variables.gbifMatchDescription)#</td>
-								</cfif>
-								<cfif variables.wormsLookup>
-									<td>#encodeForHtml(variables.wormsNameWithAuth)#</td>
-									<td>#encodeForHtml(variables.wormsMatchDescription)#</td>
-								</cfif>
+								<cfloop array="#variables.lookups#" index="variables.lookup">
+									<td>#encodeForHtml(variables.lookup.NAMEWITHAUTH)#</td>
+									<td>#encodeForHtml(variables.lookup.MATCHDESCRIPTION)#</td>
+								</cfloop>
 							</tr>
 						</cfoutput>
 					</cfif>
 					<cfset variables.formula="">
-					<cfset variables.gbifName =  "">
-					<cfset variables.wormsName =  "">
-					<cfset variables.gbifNameWithAuth =  "">
-					<cfset variables.wormsNameWithAuth =  "">
 				</cfif>
 			</cfloop>
 			<cfif variables.asCSV>
