@@ -132,7 +132,7 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 	<!--- Trial: make the change with the user's own credentials, so the database decides whether they may make it, then
 	 always roll it back.  Users can't write flat, and one transaction can't mix datasources, so the change is made in the
 	 second transaction. --->
-	<cfset variables.userCanChange = false>
+	<cfset variables.testUpdatePassFlag = false>
 	<cftransaction>
 		<cftry>
 			<cfif NOT (isdefined("session.roles") AND listfindnocase(session.roles,"MANAGE_COLLECTION"))>
@@ -161,7 +161,7 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 			<cfif tryUpdateCatNum_result.recordcount NEQ 1>
 				<cfthrow message="Error other than one row affected.">
 			</cfif>
-			<cfset variables.userCanChange = true>
+			<cfset variables.testUpdatePassFlag = true>
 			<cftransaction action="rollback">
 		<cfcatch>
 			<cftransaction action="rollback">
@@ -175,7 +175,7 @@ explicitly which was intended via a move_scope argument ("part" or "jar").
 	<!--- Change: only once the trial succeeded, make the change and copy the new guid into flat (so a redirect to the new guid
 	 works before updateFlat runs) with uam_god, committing only if each affects one row, so the two can't disagree.  The old
 	 values in the where clause stop this if the record was changed after the trial. --->
-	<cfif variables.userCanChange>
+	<cfif variables.testUpdatePassFlag>
 		<cftransaction>
 			<cftry>
 				<cfquery name="updateCatNum" datasource="uam_god" result="updateCatNum_result">
