@@ -63,7 +63,6 @@ Landing pad page with lists of various self service reports.
 						<li><a href="/info/mia_in_genbank.cfm">Genbank Missing Data</a></li>
 						<li><a href="/info/slacker.cfm">Suspect Data in publications, projects, etc</a></li>
 						<li><a href="/Admin/bad_taxonomy.cfm">Invalid Taxonomy</a></li>
-						<li><a href="/tools/TaxonomyScriptGap.cfm">Taxonomy Gaps</a></li>
 					</cfif>
 				</ul>
 			</div>
