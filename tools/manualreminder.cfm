@@ -1,8 +1,14 @@
-<cfinclude template="/includes/_header.cfm">
+<!--- The page is opened with a GET; its forms post back with action verify, then send. --->
+<cfparam name="form.action" default="">
 <cfparam name="form.loannumbers" default="">
+<cfset variables.action = form.action>
+<cfif len(variables.action) EQ 0>
+	<cfset variables.action = "nothing">
+</cfif>
+<cfinclude template="/includes/_header.cfm">
 <!--- loan numbers as a plain comma separated list, bound as a list in the queries --->
 <cfset variables.loanNumbers = REReplace(form.loannumbers, "\s", "", "all")>
-<cfif action is "nothing">
+<cfif variables.action is "nothing">
 	<form name="getLoanNums" method="post" action="manualreminder.cfm">
 				<label for="loannumbers">Loan Numbers to Send Reminders</label>
 				<input type="textarea" name="loannumbers" size="150">
@@ -10,7 +16,7 @@
 				<br><input type="submit" value="submit" class="lnkBtn">
 	</form>
 </cfif>
-<cfif action is "verify">
+<cfif variables.action is "verify">
 		<cfoutput>#encodeForHtml(variables.loanNumbers)#</cfoutput>
 		<cfquery name="expLoan" datasource="uam_god">
 			select
@@ -67,11 +73,11 @@
 				<input type="submit" value="send emails" class="lnkBtn">
 	</form>
 </cfif>
-<cfif action is "send">
+<cfif variables.action is "send">
 	<cfoutput>
 		<!--- start of loan code --->
 		<!--- days after and before return_due_date on which to send email. Negative is after ---->
-		<cfset eid="-365,-180,-150,-120,-90,-60,-30,-7,0,7,30">
+		<cfset variables.eid="-365,-180,-150,-120,-90,-60,-30,-7,0,7,30">
 		<!---
 			Query to get all loan data from the server. Use GOD query so we can ignore collection partitions.
 			This form has no output and relies on system time to run, so only danger is in sending multiple copies
@@ -165,7 +171,7 @@
 				from
 					expLoan
 				where
-					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#"> and
+					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan.transaction_id#"> and
 					trans_agent_role in ('in-house contact', 'additional in-house contact') and
 					address is not null
 				group by
@@ -179,7 +185,7 @@
 				from
 					expLoan
 				where
-					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#"> and
+					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan.transaction_id#"> and
 					trans_agent_role in ('in-house contact') and
 					address is not null
 				group by
@@ -193,7 +199,7 @@
 				from
 					expLoan
 				where
-					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#"> and
+					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan.transaction_id#"> and
 					trans_agent_role in ('additional outside contact', 'for use by', 'received by') and
 					address is not null
 				group by
@@ -207,7 +213,7 @@
 				from
 					expLoan
 				where
-					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#"> and
+					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan.transaction_id#"> and
 					collection_email is not null
 				group by
 					collection_agent_name,
@@ -221,7 +227,7 @@
 				from
 					expLoan
 				where
-					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#"> and
+					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan.transaction_id#"> and
 					trans_agent_role = 'received by'
 				group by
 					last_name,
@@ -236,7 +242,7 @@
 				from
 					expLoan
 				where
-					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#"> and
+					transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan.transaction_id#"> and
 					trans_agent_role = 'for use by'
 				group by
 					last_name,
@@ -249,7 +255,7 @@
 				from
 					loan, loan_item, coll_object
 				where
-					loan.transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#transaction_id#"> and
+					loan.transaction_id=<cfqueryparam cfsqltype="CF_SQL_DECIMAL" value="#loan.transaction_id#"> and
 					loan.transaction_id = loan_item.transaction_id and
 					loan_item.collection_object_id = coll_object.collection_object_id
 				group by
@@ -356,34 +362,34 @@
 					</cfmail>
 				</cfloop>
 			</cfif--->
-			<cfset specialmail="">
+			<cfset variables.specialmail="">
 			<cfif loan.loan_status EQ "open under-review">
-				<cfset toaddresses = ValueList(cc_agents.address,";")>
-				<cfset ccaddresses = "">
-				<cfset specialmail="underreview">
+				<cfset variables.toaddresses = ValueList(cc_agents.address,";")>
+				<cfset variables.ccaddresses = "">
+				<cfset variables.specialmail="underreview">
 			<cfelseif to_agents.recordcount EQ 0>
-				<cfset toaddresses = ValueList(cc_agents.address,";")>
-				<cfset ccaddresses = "">
-				<cfset specialmail="noemails">
+				<cfset variables.toaddresses = ValueList(cc_agents.address,";")>
+				<cfset variables.ccaddresses = "">
+				<cfset variables.specialmail="noemails">
 			<cfelse>
-				<cfset toaddresses = ValueList(to_agents.address,";")>
-				<cfset ccaddresses = ValueList(cc_agents.address,";")>
+				<cfset variables.toaddresses = ValueList(to_agents.address,";")>
+				<cfset variables.ccaddresses = ValueList(cc_agents.address,";")>
 			</cfif>
 
 			<cfmail 	<!---to="bhaley@oeb.harvard.edu;heliumcell@gmail.com"--->
-						to="#toaddresses#"
-						cc="#ccaddresses#"
+						to="#variables.toaddresses#"
+						cc="#variables.ccaddresses#"
 						bcc="bhaley@oeb.harvard.edu"
 						subject="MCZbase Notification for Loan Number: #loan.loan_number#"
 						from="no_reply_loan_notification@#Application.fromEmail#"
 						replyto="#ValueList(inhouse.address,";")#"
 						type="html">
-				<cfif specialmail EQ "noemails">
+				<cfif variables.specialmail EQ "noemails">
 					<font color="red">
 					<<< MCZbase UNABLE TO SEND THE FOLLOWING LOAN NOTIFICATION >>><br>
 	             	<<< ENTER EXTERNAL CONTACTS FOR THIS LOAN  >>><br>
 					</font>
-				<cfelseif specialmail EQ "underreview">
+				<cfelseif variables.specialmail EQ "underreview">
 					<font color="red">
 					<<< MCZbase UNABLE TO SEND THE FOLLOWING LOAN NOTIFICATION &mdash; LOAN "OPEN UNDER-REVIEW" >>><br>
              		<<< ENTER EXTERNAL CONTACTS FOR THIS LOAN. ORIGINAL BORROWER IS NOT VALID >>><br>
@@ -399,37 +405,37 @@
 				<br><br>
 				Dear Colleague,
 				<br><br>
-				This is an MCZbase notification report regarding an MCZ Loan due for RETURN to the #collection# Collection.
+				This is an MCZbase notification report regarding an MCZ Loan due for RETURN to the #encodeForHtml(loan.collection)# Collection.
 				<br><br>
 				LOAN DUE TO BE RETURNED:
 				<br><br>
-				Loan Number: #loan_number#
+				Loan Number: #encodeForHtml(loan.loan_number)#
 				<br>
-				Loan Type: #loan_type#
+				Loan Type: #encodeForHtml(loan.loan_type)#
 				<br>
-				Loan Date: #DateFormat(trans_date, "DD-mmmm-YYYY")#
+				Loan Date: #DateFormat(loan.trans_date, "DD-mmmm-YYYY")#
 				<br>
-				Due Date: #DateFormat(return_due_date, "DD-mmmm-YYYY")#
+				Due Date: #DateFormat(loan.return_due_date, "DD-mmmm-YYYY")#
 				<br><br>
 
-				Approved Borrower: #receivedby.agent_name#
+				Approved Borrower: #encodeForHtml(receivedBy.agent_name)#
 				<br>
 				<br>
 				Shipped to:<br>
-				#formatted_addr#
+				#loan.formatted_addr#
 				<br>
-				<cfif len(#ValueList(forUseBy.agent_name)#) GT 0 >
-				For Use By:	#ValueList(forUseBy.agent_name)#
+				<cfif len(ValueList(forUseBy.agent_name)) GT 0>
+				For Use By:	#encodeForHtml(ValueList(forUseBy.agent_name))#
 				<br>
 				</cfif>
 				<br>
-				Nature of Material: #nature_of_material#
+				Nature of Material: #encodeForHtml(loan.nature_of_material)#
 				<br>
 				Original Total Number of Items:	#counts.total#
 				<br>
-				Partial Return of Loaned Items: <cfif loan_status EQ "open partially returned">Yes<cfelse>No</cfif>
+				Partial Return of Loaned Items: <cfif loan.loan_status EQ "open partially returned">Yes<cfelse>No</cfif>
 				<br><br>
-				We request that you please return the above loan by the Due Date. For more information on this loan, contact the  #collection# Collection (#ValueList(inhouse.address)#).  Your attention to this matter will be greatly appreciated. Thank you.
+				We request that you please return the above loan by the Due Date. For more information on this loan, contact the  #encodeForHtml(loan.collection)# Collection (#encodeForHtml(ValueList(inhouse.address))#).  Your attention to this matter will be greatly appreciated. Thank you.
 				<BR>
 				---------------------------------------------------------------------</P>
 				<hr><hr>
